@@ -1,0 +1,282 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Inkspace · Local drawing and optional cloud",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "system.html"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "pen",
+      "type": "external",
+      "label": "Artist",
+      "sublabel": "Tablet or mouse",
+      "icon": "person"
+    },
+    {
+      "id": "input",
+      "type": "frontend",
+      "label": "Input controller",
+      "sublabel": "Pointer Events"
+    },
+    {
+      "id": "engine",
+      "type": "frontend",
+      "label": "Drawing engine",
+      "sublabel": "Vue 3 · Vite · TypeScript",
+      "brand": "vue"
+    },
+    {
+      "id": "brush",
+      "type": "frontend",
+      "label": "Rust / WASM",
+      "sublabel": "Browser rasterizer",
+      "brand": "rust"
+    },
+    {
+      "id": "canvas",
+      "type": "frontend",
+      "label": "Canvas 2D",
+      "sublabel": "Layer compositing"
+    },
+    {
+      "id": "doc",
+      "type": "frontend",
+      "label": "Layers & document",
+      "sublabel": "Undo / redo · 12 strokes"
+    },
+    {
+      "id": "local",
+      "type": "database",
+      "label": "IndexedDB",
+      "sublabel": "Autosave & recovery"
+    },
+    {
+      "id": "cloud",
+      "type": "frontend",
+      "label": "Manual cloud save",
+      "sublabel": "Upload & open"
+    },
+    {
+      "id": "proxy",
+      "type": "cloud",
+      "label": "Nginx",
+      "sublabel": "Reverse proxy",
+      "brand": "docker"
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "REST API",
+      "sublabel": "JWT & owner checks",
+      "brand": "spring"
+    },
+    {
+      "id": "projects",
+      "type": "backend",
+      "label": "Project management",
+      "sublabel": "Owner-scoped CRUD"
+    },
+    {
+      "id": "storage",
+      "type": "backend",
+      "label": "Cloud storage",
+      "sublabel": "Object management"
+    },
+    {
+      "id": "pg",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "Users & projects",
+      "brand": "postgresql"
+    },
+    {
+      "id": "minio",
+      "type": "database",
+      "label": "MinIO",
+      "sublabel": "Editable .inkproj"
+    }
+  ],
+  "connections": [
+    {
+      "id": "pen-input",
+      "from": "pen",
+      "to": "input",
+      "variant": "emphasis"
+    },
+    {
+      "id": "input-engine",
+      "from": "input",
+      "to": "engine",
+      "variant": "emphasis"
+    },
+    {
+      "id": "engine-brush",
+      "from": "engine",
+      "to": "brush",
+      "variant": "emphasis",
+      "label": "if loaded"
+    },
+    {
+      "id": "brush-canvas",
+      "from": "brush",
+      "to": "canvas",
+      "variant": "emphasis",
+      "label": "pixels"
+    },
+    {
+      "id": "engine-canvas",
+      "from": "engine",
+      "to": "canvas",
+      "variant": "emphasis",
+      "label": "fallback"
+    },
+    {
+      "id": "engine-doc",
+      "from": "engine",
+      "to": "doc",
+      "variant": "emphasis",
+      "label": "edits"
+    },
+    {
+      "id": "doc-local",
+      "from": "doc",
+      "to": "local",
+      "variant": "default",
+      "label": "save"
+    },
+    {
+      "id": "local-doc",
+      "from": "local",
+      "to": "doc",
+      "variant": "default",
+      "label": "restore"
+    },
+    {
+      "id": "doc-cloud",
+      "from": "doc",
+      "to": "cloud",
+      "variant": "security",
+      "label": "manual"
+    },
+    {
+      "id": "cloud-proxy",
+      "from": "cloud",
+      "to": "proxy",
+      "variant": "security",
+      "label": "/api"
+    },
+    {
+      "id": "proxy-api",
+      "from": "proxy",
+      "to": "api",
+      "variant": "security"
+    },
+    {
+      "id": "api-projects",
+      "from": "api",
+      "to": "projects",
+      "variant": "security",
+      "label": "JWT"
+    },
+    {
+      "id": "api-pg",
+      "from": "api",
+      "to": "pg",
+      "variant": "security",
+      "label": "accounts"
+    },
+    {
+      "id": "projects-pg",
+      "from": "projects",
+      "to": "pg",
+      "variant": "security",
+      "label": "metadata"
+    },
+    {
+      "id": "projects-storage",
+      "from": "projects",
+      "to": "storage",
+      "variant": "security",
+      "label": "file"
+    },
+    {
+      "id": "storage-minio",
+      "from": "storage",
+      "to": "minio",
+      "variant": "security",
+      "label": "ZIP"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Client · Browser",
+      "wraps": [
+        "pen",
+        "input",
+        "engine",
+        "brush",
+        "canvas",
+        "doc",
+        "local",
+        "cloud"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Infrastructure · Docker Compose",
+      "wraps": [
+        "proxy"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Backend · Spring Boot / Java",
+      "wraps": [
+        "api",
+        "projects",
+        "storage"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Data storage",
+      "wraps": [
+        "pg",
+        "minio"
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Browser only",
+      "items": [
+        "Drawing needs no API after load.",
+        "Tablet targets include Wacom, XP-Pen and Huion."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Planned in the browser",
+      "items": [
+        "OPFS and archive Web Workers · T067, T071",
+        "GPU evaluation · T106–109"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Planned cloud features",
+      "items": [
+        "Version management and references · T080–083",
+        "Opt-in sync queue · T087–090"
+      ]
+    }
+  ]
+}

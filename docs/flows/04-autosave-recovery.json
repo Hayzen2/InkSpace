@@ -1,0 +1,317 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Local autosave and recovery",
+    "subtitle": "The browser saves the latest project to IndexedDB. Retaining older checkpoints is planned.",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "04-autosave-recovery.html"
+  },
+  "lanes": [
+    {
+      "id": "step1",
+      "label": "Autosave"
+    },
+    {
+      "id": "step2",
+      "label": "Result"
+    },
+    {
+      "id": "step3",
+      "label": "Recovery"
+    },
+    {
+      "id": "step4",
+      "label": "Alternatives"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "dirty",
+      "lane": "step1",
+      "col": 0,
+      "type": "frontend",
+      "label": "Document modified",
+      "sublabel": "New revision"
+    },
+    {
+      "id": "timer",
+      "lane": "step1",
+      "col": 1,
+      "type": "frontend",
+      "label": "Schedule save",
+      "sublabel": "1.4 s after last edit"
+    },
+    {
+      "id": "capture",
+      "lane": "step1",
+      "col": 2,
+      "type": "frontend",
+      "label": "Capture snapshot",
+      "sublabel": "No active stroke"
+    },
+    {
+      "id": "pack",
+      "lane": "step1",
+      "col": 3,
+      "type": "frontend",
+      "label": "Serialize project",
+      "sublabel": "JSON + PNGs in ZIP",
+      "icon": "active"
+    },
+    {
+      "id": "write",
+      "lane": "step1",
+      "col": 4,
+      "type": "database",
+      "label": "Write IndexedDB",
+      "sublabel": "Project by ID"
+    },
+    {
+      "id": "ok",
+      "lane": "step1",
+      "col": 5,
+      "type": "database",
+      "label": "Saved?",
+      "icon": "decision"
+    },
+    {
+      "id": "retry",
+      "lane": "step2",
+      "col": 0,
+      "type": "frontend",
+      "label": "Retry on edit",
+      "sublabel": "Or manual save"
+    },
+    {
+      "id": "failed",
+      "lane": "step2",
+      "col": 1,
+      "type": "frontend",
+      "label": "Keep unsaved edits",
+      "sublabel": "Show save error"
+    },
+    {
+      "id": "quota",
+      "lane": "step2",
+      "col": 2,
+      "type": "database",
+      "label": "Report quota limit",
+      "sublabel": "Storage full",
+      "tag": "Planned"
+    },
+    {
+      "id": "prior",
+      "lane": "step2",
+      "col": 3,
+      "type": "database",
+      "label": "Keep prior snapshot",
+      "sublabel": "Failed checkpoint",
+      "tag": "Planned"
+    },
+    {
+      "id": "opfs",
+      "lane": "step2",
+      "col": 4,
+      "type": "database",
+      "label": "Stage and validate",
+      "sublabel": "OPFS or IndexedDB",
+      "tag": "Planned"
+    },
+    {
+      "id": "confirm",
+      "lane": "step2",
+      "col": 5,
+      "type": "database",
+      "label": "Confirm local save",
+      "sublabel": "Revision saved"
+    },
+    {
+      "id": "open",
+      "lane": "step3",
+      "col": 0,
+      "type": "external",
+      "label": "Reopen editor"
+    },
+    {
+      "id": "find",
+      "lane": "step3",
+      "col": 1,
+      "type": "database",
+      "label": "Find latest save",
+      "sublabel": "By update time"
+    },
+    {
+      "id": "check",
+      "lane": "step3",
+      "col": 2,
+      "type": "frontend",
+      "label": "Valid archive?",
+      "icon": "decision"
+    },
+    {
+      "id": "restore",
+      "lane": "step3",
+      "col": 3,
+      "type": "frontend",
+      "label": "Restore document",
+      "sublabel": "Layers + artwork"
+    },
+    {
+      "id": "resume",
+      "lane": "step3",
+      "col": 4,
+      "type": "frontend",
+      "label": "Continue drawing"
+    },
+    {
+      "id": "library",
+      "lane": "step4",
+      "col": 1,
+      "type": "database",
+      "label": "Browse local saves",
+      "sublabel": "Project library",
+      "tag": "Planned"
+    },
+    {
+      "id": "blank",
+      "lane": "step4",
+      "col": 2,
+      "type": "frontend",
+      "label": "Start blank",
+      "sublabel": "Missing or invalid"
+    },
+    {
+      "id": "recover",
+      "lane": "step4",
+      "col": 3,
+      "type": "database",
+      "label": "Last valid checkpoint",
+      "sublabel": "After failed write",
+      "tag": "Planned"
+    }
+  ],
+  "edges": [
+    {
+      "id": "dirty-timer",
+      "from": "dirty",
+      "to": "timer",
+      "variant": "emphasis"
+    },
+    {
+      "id": "timer-capture",
+      "from": "timer",
+      "to": "capture",
+      "variant": "emphasis"
+    },
+    {
+      "id": "capture-pack",
+      "from": "capture",
+      "to": "pack",
+      "variant": "emphasis"
+    },
+    {
+      "id": "pack-write",
+      "from": "pack",
+      "to": "write",
+      "variant": "emphasis"
+    },
+    {
+      "id": "write-ok",
+      "from": "write",
+      "to": "ok",
+      "variant": "emphasis"
+    },
+    {
+      "id": "ok-confirm",
+      "from": "ok",
+      "to": "confirm",
+      "variant": "emphasis",
+      "label": "Yes"
+    },
+    {
+      "id": "ok-failed",
+      "from": "ok",
+      "to": "failed",
+      "variant": "dashed",
+      "label": "No"
+    },
+    {
+      "id": "failed-retry",
+      "from": "failed",
+      "to": "retry",
+      "variant": "dashed"
+    },
+    {
+      "id": "pack-opfs",
+      "from": "pack",
+      "to": "opfs",
+      "variant": "dashed"
+    },
+    {
+      "id": "opfs-prior",
+      "from": "opfs",
+      "to": "prior",
+      "variant": "dashed",
+      "label": "Fail"
+    },
+    {
+      "id": "prior-quota",
+      "from": "prior",
+      "to": "quota",
+      "variant": "dashed",
+      "label": "Full"
+    },
+    {
+      "id": "open-find",
+      "from": "open",
+      "to": "find",
+      "variant": "dashed"
+    },
+    {
+      "id": "find-check",
+      "from": "find",
+      "to": "check",
+      "variant": "dashed"
+    },
+    {
+      "id": "check-restore",
+      "from": "check",
+      "to": "restore",
+      "variant": "dashed",
+      "label": "Yes"
+    },
+    {
+      "id": "restore-resume",
+      "from": "restore",
+      "to": "resume",
+      "variant": "emphasis"
+    },
+    {
+      "id": "check-blank",
+      "from": "check",
+      "to": "blank",
+      "variant": "dashed",
+      "label": "No"
+    },
+    {
+      "id": "find-library",
+      "from": "find",
+      "to": "library",
+      "variant": "dashed"
+    },
+    {
+      "id": "recover-restore",
+      "from": "recover",
+      "to": "restore",
+      "variant": "dashed"
+    },
+    {
+      "id": "opfs-confirm",
+      "from": "opfs",
+      "to": "confirm",
+      "variant": "dashed"
+    }
+  ]
+}

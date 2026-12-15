@@ -1,0 +1,281 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Drawing and rendering",
+    "subtitle": "All brush processing and rendering run in the browser. No account or API call is required.",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "02-drawing-rendering.html"
+  },
+  "lanes": [
+    {
+      "id": "step1",
+      "label": "Input"
+    },
+    {
+      "id": "step2",
+      "label": "Brush"
+    },
+    {
+      "id": "step3",
+      "label": "Rendering"
+    },
+    {
+      "id": "step4",
+      "label": "Stroke end"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "device",
+      "lane": "step1",
+      "col": 0,
+      "type": "external",
+      "label": "Pen or mouse",
+      "sublabel": "Wacom · XP-Pen · Huion"
+    },
+    {
+      "id": "pointer",
+      "lane": "step1",
+      "col": 1,
+      "type": "frontend",
+      "label": "Pointer Events",
+      "sublabel": "Position + pressure"
+    },
+    {
+      "id": "normalize",
+      "lane": "step1",
+      "col": 2,
+      "type": "frontend",
+      "label": "Normalize input",
+      "sublabel": "Canvas coordinates",
+      "icon": "active"
+    },
+    {
+      "id": "smooth",
+      "lane": "step1",
+      "col": 3,
+      "type": "frontend",
+      "label": "Stabilize stroke",
+      "sublabel": "Smooth movement",
+      "icon": "active"
+    },
+    {
+      "id": "control",
+      "lane": "step1",
+      "col": 4,
+      "type": "frontend",
+      "label": "Drawing controller",
+      "sublabel": "Route samples"
+    },
+    {
+      "id": "wasm",
+      "lane": "step1",
+      "col": 5,
+      "type": "frontend",
+      "label": "WASM ready?",
+      "icon": "decision"
+    },
+    {
+      "id": "tilt",
+      "lane": "step2",
+      "col": 1,
+      "type": "frontend",
+      "label": "Capture tilt",
+      "sublabel": "Pen samples",
+      "tag": "Planned"
+    },
+    {
+      "id": "module",
+      "lane": "step2",
+      "col": 3,
+      "type": "frontend",
+      "label": "Separate controller",
+      "sublabel": "Tool commands",
+      "tag": "Planned"
+    },
+    {
+      "id": "fallback",
+      "lane": "step2",
+      "col": 4,
+      "type": "frontend",
+      "label": "Canvas 2D brush",
+      "sublabel": "TypeScript stamps",
+      "icon": "active"
+    },
+    {
+      "id": "rust",
+      "lane": "step2",
+      "col": 5,
+      "type": "frontend",
+      "label": "Rust + WASM",
+      "sublabel": "Paint pixel patch",
+      "icon": "active"
+    },
+    {
+      "id": "show",
+      "lane": "step3",
+      "col": 0,
+      "type": "frontend",
+      "label": "Render canvas",
+      "sublabel": "Canvas 2D"
+    },
+    {
+      "id": "mix",
+      "lane": "step3",
+      "col": 2,
+      "type": "frontend",
+      "label": "Composite layers",
+      "sublabel": "Visibility + opacity",
+      "icon": "active"
+    },
+    {
+      "id": "pixels",
+      "lane": "step3",
+      "col": 4,
+      "type": "frontend",
+      "label": "Update pixels",
+      "sublabel": "Active layer",
+      "icon": "active"
+    },
+    {
+      "id": "end",
+      "lane": "step4",
+      "col": 0,
+      "type": "frontend",
+      "label": "Finish stroke",
+      "sublabel": "Pointer up or cancel"
+    },
+    {
+      "id": "history",
+      "lane": "step4",
+      "col": 1,
+      "type": "frontend",
+      "label": "Record history",
+      "sublabel": "Before + after"
+    },
+    {
+      "id": "dirty",
+      "lane": "step4",
+      "col": 2,
+      "type": "frontend",
+      "label": "Mark modified",
+      "sublabel": "New revision"
+    },
+    {
+      "id": "timer",
+      "lane": "step4",
+      "col": 3,
+      "type": "database",
+      "label": "Schedule autosave",
+      "sublabel": "After 1.4 seconds"
+    }
+  ],
+  "edges": [
+    {
+      "id": "device-pointer",
+      "from": "device",
+      "to": "pointer",
+      "variant": "emphasis"
+    },
+    {
+      "id": "pointer-normalize",
+      "from": "pointer",
+      "to": "normalize",
+      "variant": "emphasis"
+    },
+    {
+      "id": "normalize-smooth",
+      "from": "normalize",
+      "to": "smooth",
+      "variant": "emphasis"
+    },
+    {
+      "id": "smooth-control",
+      "from": "smooth",
+      "to": "control",
+      "variant": "emphasis"
+    },
+    {
+      "id": "control-wasm",
+      "from": "control",
+      "to": "wasm",
+      "variant": "emphasis"
+    },
+    {
+      "id": "wasm-rust",
+      "from": "wasm",
+      "to": "rust",
+      "variant": "emphasis",
+      "label": "Yes"
+    },
+    {
+      "id": "rust-pixels",
+      "from": "rust",
+      "to": "pixels",
+      "variant": "emphasis"
+    },
+    {
+      "id": "pixels-mix",
+      "from": "pixels",
+      "to": "mix",
+      "variant": "emphasis"
+    },
+    {
+      "id": "mix-show",
+      "from": "mix",
+      "to": "show",
+      "variant": "emphasis"
+    },
+    {
+      "id": "wasm-fallback",
+      "from": "wasm",
+      "to": "fallback",
+      "variant": "dashed",
+      "label": "No"
+    },
+    {
+      "id": "fallback-pixels",
+      "from": "fallback",
+      "to": "pixels",
+      "variant": "dashed"
+    },
+    {
+      "id": "show-end",
+      "from": "show",
+      "to": "end",
+      "variant": "emphasis"
+    },
+    {
+      "id": "end-history",
+      "from": "end",
+      "to": "history",
+      "variant": "emphasis"
+    },
+    {
+      "id": "history-dirty",
+      "from": "history",
+      "to": "dirty",
+      "variant": "emphasis"
+    },
+    {
+      "id": "dirty-timer",
+      "from": "dirty",
+      "to": "timer",
+      "variant": "emphasis"
+    },
+    {
+      "id": "pointer-tilt",
+      "from": "pointer",
+      "to": "tilt",
+      "variant": "dashed"
+    },
+    {
+      "id": "control-module",
+      "from": "control",
+      "to": "module",
+      "variant": "dashed"
+    }
+  ]
+}

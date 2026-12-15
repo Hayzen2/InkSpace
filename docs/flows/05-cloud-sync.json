@@ -1,0 +1,352 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Cloud save and synchronization",
+    "subtitle": "Local drawing and autosave continue independently. Today, the browser discovers connectivity failures during upload.",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "05-cloud-sync.html"
+  },
+  "lanes": [
+    {
+      "id": "step1",
+      "label": "Upload"
+    },
+    {
+      "id": "step2",
+      "label": "Storage"
+    },
+    {
+      "id": "step3",
+      "label": "Opt-in sync"
+    },
+    {
+      "id": "step4",
+      "label": "Exceptions"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "local",
+      "lane": "step1",
+      "col": 1,
+      "type": "database",
+      "label": "Save locally",
+      "sublabel": "Attempt local write"
+    },
+    {
+      "id": "auth",
+      "lane": "step1",
+      "col": 0,
+      "type": "frontend",
+      "label": "Signed in?",
+      "icon": "decision"
+    },
+    {
+      "id": "upload",
+      "lane": "step1",
+      "col": 2,
+      "type": "cloud",
+      "label": "Upload via REST",
+      "sublabel": "POST or PUT"
+    },
+    {
+      "id": "online",
+      "lane": "step1",
+      "col": 3,
+      "type": "cloud",
+      "label": "API reachable?",
+      "icon": "decision"
+    },
+    {
+      "id": "check",
+      "lane": "step1",
+      "col": 4,
+      "type": "backend",
+      "label": "Validate upload",
+      "sublabel": "Spring Boot · JWT + ZIP"
+    },
+    {
+      "id": "owner",
+      "lane": "step1",
+      "col": 5,
+      "type": "backend",
+      "label": "Check ownership",
+      "sublabel": "Set or verify owner"
+    },
+    {
+      "id": "login",
+      "lane": "step2",
+      "col": 0,
+      "type": "security",
+      "label": "Sign in",
+      "sublabel": "Then retry save"
+    },
+    {
+      "id": "retry",
+      "lane": "step2",
+      "col": 1,
+      "type": "frontend",
+      "label": "Retry manually",
+      "sublabel": "When connected"
+    },
+    {
+      "id": "error",
+      "lane": "step2",
+      "col": 2,
+      "type": "cloud",
+      "label": "Show save error",
+      "sublabel": "Offline or failed"
+    },
+    {
+      "id": "done",
+      "lane": "step2",
+      "col": 3,
+      "type": "frontend",
+      "label": "Confirm cloud save",
+      "sublabel": "Save project ID"
+    },
+    {
+      "id": "pg",
+      "lane": "step2",
+      "col": 4,
+      "type": "database",
+      "label": "Update PostgreSQL",
+      "sublabel": "Project metadata"
+    },
+    {
+      "id": "minio",
+      "lane": "step2",
+      "col": 5,
+      "type": "database",
+      "label": "Write to MinIO",
+      "sublabel": "Editable .inkproj"
+    },
+    {
+      "id": "queue",
+      "lane": "step3",
+      "col": 0,
+      "type": "database",
+      "label": "Queue snapshot",
+      "sublabel": "After local save",
+      "tag": "Planned"
+    },
+    {
+      "id": "ready",
+      "lane": "step3",
+      "col": 1,
+      "type": "frontend",
+      "label": "Online?",
+      "tag": "Planned",
+      "icon": "decision"
+    },
+    {
+      "id": "attempt",
+      "lane": "step3",
+      "col": 2,
+      "type": "cloud",
+      "label": "Retry upload",
+      "sublabel": "Back off on failure",
+      "tag": "Planned"
+    },
+    {
+      "id": "version",
+      "lane": "step3",
+      "col": 3,
+      "type": "backend",
+      "label": "Revision current?",
+      "tag": "Planned",
+      "icon": "decision"
+    },
+    {
+      "id": "object",
+      "lane": "step3",
+      "col": 4,
+      "type": "database",
+      "label": "Write new object",
+      "sublabel": "MinIO + checksum",
+      "tag": "Planned"
+    },
+    {
+      "id": "publish",
+      "lane": "step3",
+      "col": 5,
+      "type": "database",
+      "label": "Publish version",
+      "sublabel": "PostgreSQL reference",
+      "tag": "Planned"
+    },
+    {
+      "id": "wait",
+      "lane": "step4",
+      "col": 1,
+      "type": "frontend",
+      "label": "Keep queued",
+      "sublabel": "Retry when online",
+      "tag": "Planned"
+    },
+    {
+      "id": "conflict",
+      "lane": "step4",
+      "col": 3,
+      "type": "cloud",
+      "label": "Resolve conflict",
+      "sublabel": "Copy or keep cloud",
+      "tag": "Planned"
+    },
+    {
+      "id": "overwrite",
+      "lane": "step4",
+      "col": 4,
+      "type": "cloud",
+      "label": "Confirm overwrite",
+      "sublabel": "Use fresh revision",
+      "tag": "Planned"
+    }
+  ],
+  "edges": [
+    {
+      "id": "auth-local",
+      "from": "auth",
+      "to": "local",
+      "variant": "emphasis",
+      "label": "Yes"
+    },
+    {
+      "id": "local-upload",
+      "from": "local",
+      "to": "upload",
+      "variant": "emphasis"
+    },
+    {
+      "id": "upload-online",
+      "from": "upload",
+      "to": "online",
+      "variant": "emphasis"
+    },
+    {
+      "id": "online-check",
+      "from": "online",
+      "to": "check",
+      "variant": "emphasis",
+      "label": "Yes"
+    },
+    {
+      "id": "check-owner",
+      "from": "check",
+      "to": "owner",
+      "variant": "emphasis"
+    },
+    {
+      "id": "owner-minio",
+      "from": "owner",
+      "to": "minio",
+      "variant": "emphasis"
+    },
+    {
+      "id": "minio-pg",
+      "from": "minio",
+      "to": "pg",
+      "variant": "emphasis"
+    },
+    {
+      "id": "pg-done",
+      "from": "pg",
+      "to": "done",
+      "variant": "emphasis"
+    },
+    {
+      "id": "auth-login",
+      "from": "auth",
+      "to": "login",
+      "variant": "dashed",
+      "label": "No"
+    },
+    {
+      "id": "online-error",
+      "from": "online",
+      "to": "error",
+      "variant": "dashed",
+      "label": "No"
+    },
+    {
+      "id": "error-retry",
+      "from": "error",
+      "to": "retry",
+      "variant": "dashed"
+    },
+    {
+      "id": "queue-ready",
+      "from": "queue",
+      "to": "ready",
+      "variant": "dashed"
+    },
+    {
+      "id": "ready-attempt",
+      "from": "ready",
+      "to": "attempt",
+      "variant": "dashed",
+      "label": "Yes"
+    },
+    {
+      "id": "attempt-version",
+      "from": "attempt",
+      "to": "version",
+      "variant": "dashed"
+    },
+    {
+      "id": "version-object",
+      "from": "version",
+      "to": "object",
+      "variant": "dashed",
+      "label": "Yes"
+    },
+    {
+      "id": "object-publish",
+      "from": "object",
+      "to": "publish",
+      "variant": "dashed"
+    },
+    {
+      "id": "ready-wait",
+      "from": "ready",
+      "to": "wait",
+      "variant": "dashed",
+      "label": "No"
+    },
+    {
+      "id": "version-conflict",
+      "from": "version",
+      "to": "conflict",
+      "variant": "dashed",
+      "label": "No"
+    },
+    {
+      "id": "conflict-overwrite",
+      "from": "conflict",
+      "to": "overwrite",
+      "variant": "dashed",
+      "label": "Or"
+    },
+    {
+      "id": "attempt-wait",
+      "from": "attempt",
+      "to": "wait",
+      "variant": "dashed",
+      "label": "Failed"
+    },
+    {
+      "id": "login-auth",
+      "from": "login",
+      "to": "auth",
+      "variant": "dashed"
+    },
+    {
+      "id": "upload-error",
+      "from": "upload",
+      "to": "error",
+      "variant": "dashed"
+    }
+  ]
+}

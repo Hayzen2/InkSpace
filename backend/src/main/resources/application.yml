@@ -1,0 +1,29 @@
+server:
+  port: 8080
+  error:
+    include-message: always
+spring:
+  application:
+    name: inkspace-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/inkspace}
+    username: ${DB_USERNAME:inkspace}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 26MB
+app:
+  jwt-secret-base64: ${JWT_SECRET_BASE64}
+  cors-origin: ${CORS_ALLOWED_ORIGIN:http://localhost:5173}
+  minio:
+    url: ${MINIO_URL:http://localhost:9000}
+    access-key: ${MINIO_ACCESS_KEY}
+    secret-key: ${MINIO_SECRET_KEY}
+    bucket: ${MINIO_BUCKET:inkspace-projects}

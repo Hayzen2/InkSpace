@@ -1,0 +1,300 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Layer editing and history",
+    "subtitle": "Visibility gates painting. The current history holds up to 12 strokes and clears when a layer is removed.",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "03-layer-editing.html"
+  },
+  "lanes": [
+    {
+      "id": "step1",
+      "label": "Paint"
+    },
+    {
+      "id": "step2",
+      "label": "Layer edits"
+    },
+    {
+      "id": "step3",
+      "label": "History"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "select",
+      "lane": "step1",
+      "col": 0,
+      "type": "external",
+      "label": "Select active layer"
+    },
+    {
+      "id": "tool",
+      "lane": "step1",
+      "col": 1,
+      "type": "external",
+      "label": "Choose tool",
+      "sublabel": "Brush or eraser"
+    },
+    {
+      "id": "visible",
+      "lane": "step1",
+      "col": 2,
+      "type": "frontend",
+      "label": "Visible?",
+      "icon": "decision"
+    },
+    {
+      "id": "paint",
+      "lane": "step1",
+      "col": 3,
+      "type": "frontend",
+      "label": "Apply stroke",
+      "sublabel": "Visible layer only",
+      "icon": "active"
+    },
+    {
+      "id": "pixels",
+      "lane": "step1",
+      "col": 4,
+      "type": "frontend",
+      "label": "Update pixels",
+      "sublabel": "Active layer",
+      "icon": "active"
+    },
+    {
+      "id": "record",
+      "lane": "step1",
+      "col": 5,
+      "type": "frontend",
+      "label": "Record stroke",
+      "sublabel": "Clear redo stack"
+    },
+    {
+      "id": "props",
+      "lane": "step2",
+      "col": 0,
+      "type": "frontend",
+      "label": "Edit properties",
+      "sublabel": "Opacity or visibility"
+    },
+    {
+      "id": "update",
+      "lane": "step2",
+      "col": 1,
+      "type": "frontend",
+      "label": "Update layer",
+      "sublabel": "Apply properties"
+    },
+    {
+      "id": "blocked",
+      "lane": "step2",
+      "col": 2,
+      "type": "frontend",
+      "label": "Skip stroke",
+      "sublabel": "Hidden layer"
+    },
+    {
+      "id": "lock",
+      "lane": "step2",
+      "col": 3,
+      "type": "frontend",
+      "label": "Unlocked?",
+      "tag": "Planned",
+      "icon": "decision"
+    },
+    {
+      "id": "reject",
+      "lane": "step2",
+      "col": 4,
+      "type": "frontend",
+      "label": "Block edit",
+      "sublabel": "Locked layer",
+      "tag": "Planned"
+    },
+    {
+      "id": "mix",
+      "lane": "step2",
+      "col": 5,
+      "type": "frontend",
+      "label": "Composite layers",
+      "sublabel": "Visible layers",
+      "icon": "active"
+    },
+    {
+      "id": "undo",
+      "lane": "step3",
+      "col": 0,
+      "type": "external",
+      "label": "Undo stroke"
+    },
+    {
+      "id": "before",
+      "lane": "step3",
+      "col": 1,
+      "type": "frontend",
+      "label": "Restore before",
+      "sublabel": "Move to redo"
+    },
+    {
+      "id": "redo",
+      "lane": "step3",
+      "col": 2,
+      "type": "external",
+      "label": "Redo stroke"
+    },
+    {
+      "id": "after",
+      "lane": "step3",
+      "col": 3,
+      "type": "frontend",
+      "label": "Restore after",
+      "sublabel": "Move to undo"
+    },
+    {
+      "id": "commands",
+      "lane": "step3",
+      "col": 4,
+      "type": "frontend",
+      "label": "Property history",
+      "sublabel": "Unified commands",
+      "tag": "Planned"
+    },
+    {
+      "id": "refresh",
+      "lane": "step3",
+      "col": 5,
+      "type": "frontend",
+      "label": "Refresh canvas",
+      "sublabel": "Canvas 2D"
+    }
+  ],
+  "edges": [
+    {
+      "id": "select-tool",
+      "from": "select",
+      "to": "tool",
+      "variant": "emphasis"
+    },
+    {
+      "id": "tool-visible",
+      "from": "tool",
+      "to": "visible",
+      "variant": "emphasis"
+    },
+    {
+      "id": "visible-paint",
+      "from": "visible",
+      "to": "paint",
+      "variant": "emphasis",
+      "label": "Yes"
+    },
+    {
+      "id": "paint-pixels",
+      "from": "paint",
+      "to": "pixels",
+      "variant": "emphasis"
+    },
+    {
+      "id": "pixels-record",
+      "from": "pixels",
+      "to": "record",
+      "variant": "emphasis"
+    },
+    {
+      "id": "record-mix",
+      "from": "record",
+      "to": "mix",
+      "variant": "emphasis"
+    },
+    {
+      "id": "mix-refresh",
+      "from": "mix",
+      "to": "refresh",
+      "variant": "emphasis"
+    },
+    {
+      "id": "visible-blocked",
+      "from": "visible",
+      "to": "blocked",
+      "variant": "dashed",
+      "label": "No"
+    },
+    {
+      "id": "lock-paint",
+      "from": "lock",
+      "to": "paint",
+      "variant": "dashed",
+      "label": "Yes"
+    },
+    {
+      "id": "lock-reject",
+      "from": "lock",
+      "to": "reject",
+      "variant": "dashed",
+      "label": "No"
+    },
+    {
+      "id": "select-props",
+      "from": "select",
+      "to": "props",
+      "variant": "dashed"
+    },
+    {
+      "id": "props-update",
+      "from": "props",
+      "to": "update",
+      "variant": "emphasis"
+    },
+    {
+      "id": "update-mix",
+      "from": "update",
+      "to": "mix",
+      "variant": "emphasis"
+    },
+    {
+      "id": "update-commands",
+      "from": "update",
+      "to": "commands",
+      "variant": "dashed"
+    },
+    {
+      "id": "commands-mix",
+      "from": "commands",
+      "to": "mix",
+      "variant": "dashed"
+    },
+    {
+      "id": "undo-before",
+      "from": "undo",
+      "to": "before",
+      "variant": "dashed"
+    },
+    {
+      "id": "before-mix",
+      "from": "before",
+      "to": "mix",
+      "variant": "dashed"
+    },
+    {
+      "id": "redo-after",
+      "from": "redo",
+      "to": "after",
+      "variant": "dashed"
+    },
+    {
+      "id": "after-mix",
+      "from": "after",
+      "to": "mix",
+      "variant": "dashed"
+    },
+    {
+      "id": "visible-lock",
+      "from": "visible",
+      "to": "lock",
+      "variant": "dashed"
+    }
+  ]
+}

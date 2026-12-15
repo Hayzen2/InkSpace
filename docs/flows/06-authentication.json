@@ -1,0 +1,327 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Authentication and project access",
+    "subtitle": "Guest drawing stays local. Only cloud projects require a session and an ownership check.",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "06-authentication.html"
+  },
+  "lanes": [
+    {
+      "id": "step1",
+      "label": "Sign-in"
+    },
+    {
+      "id": "step2",
+      "label": "Account"
+    },
+    {
+      "id": "step3",
+      "label": "Project API"
+    },
+    {
+      "id": "step4",
+      "label": "Denied"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "guest",
+      "lane": "step1",
+      "col": 0,
+      "type": "external",
+      "label": "Open editor"
+    },
+    {
+      "id": "cloud",
+      "lane": "step1",
+      "col": 1,
+      "type": "frontend",
+      "label": "Use cloud?",
+      "icon": "decision"
+    },
+    {
+      "id": "login",
+      "lane": "step1",
+      "col": 2,
+      "type": "frontend",
+      "label": "Sign in",
+      "sublabel": "Email + password"
+    },
+    {
+      "id": "input",
+      "lane": "step1",
+      "col": 3,
+      "type": "backend",
+      "label": "Validate input",
+      "sublabel": "Spring Boot"
+    },
+    {
+      "id": "lookup",
+      "lane": "step1",
+      "col": 4,
+      "type": "database",
+      "label": "Find account",
+      "sublabel": "PostgreSQL"
+    },
+    {
+      "id": "password",
+      "lane": "step1",
+      "col": 5,
+      "type": "backend",
+      "label": "Valid login?",
+      "icon": "decision"
+    },
+    {
+      "id": "draw",
+      "lane": "step2",
+      "col": 0,
+      "type": "frontend",
+      "label": "Draw as guest",
+      "sublabel": "No sign-in"
+    },
+    {
+      "id": "register",
+      "lane": "step2",
+      "col": 1,
+      "type": "frontend",
+      "label": "Register",
+      "sublabel": "Email + password"
+    },
+    {
+      "id": "create",
+      "lane": "step2",
+      "col": 2,
+      "type": "backend",
+      "label": "Validate and hash",
+      "sublabel": "Spring Boot · BCrypt"
+    },
+    {
+      "id": "insert",
+      "lane": "step2",
+      "col": 3,
+      "type": "database",
+      "label": "Create user",
+      "sublabel": "PostgreSQL"
+    },
+    {
+      "id": "deny",
+      "lane": "step2",
+      "col": 5,
+      "type": "security",
+      "label": "Reject request",
+      "sublabel": "Bad login or duplicate"
+    },
+    {
+      "id": "issue",
+      "lane": "step2",
+      "col": 4,
+      "type": "backend",
+      "label": "Issue JWT",
+      "sublabel": "8-hour lifetime"
+    },
+    {
+      "id": "grant",
+      "lane": "step3",
+      "col": 0,
+      "type": "backend",
+      "label": "Grant access",
+      "sublabel": "Owned project"
+    },
+    {
+      "id": "owner",
+      "lane": "step3",
+      "col": 1,
+      "type": "backend",
+      "label": "Owner match?",
+      "icon": "decision"
+    },
+    {
+      "id": "query",
+      "lane": "step3",
+      "col": 2,
+      "type": "database",
+      "label": "Find project",
+      "sublabel": "PostgreSQL · ID + owner"
+    },
+    {
+      "id": "token",
+      "lane": "step3",
+      "col": 3,
+      "type": "backend",
+      "label": "JWT valid?",
+      "icon": "decision"
+    },
+    {
+      "id": "request",
+      "lane": "step3",
+      "col": 4,
+      "type": "frontend",
+      "label": "Request project",
+      "sublabel": "Bearer token"
+    },
+    {
+      "id": "session",
+      "lane": "step3",
+      "col": 5,
+      "type": "frontend",
+      "label": "Store session",
+      "sublabel": "Browser tab"
+    },
+    {
+      "id": "missing",
+      "lane": "step4",
+      "col": 1,
+      "type": "security",
+      "label": "Deny access",
+      "sublabel": "404 · Missing or foreign"
+    },
+    {
+      "id": "invalid",
+      "lane": "step4",
+      "col": 3,
+      "type": "security",
+      "label": "Deny access",
+      "sublabel": "401 · Invalid token"
+    }
+  ],
+  "edges": [
+    {
+      "id": "guest-cloud",
+      "from": "guest",
+      "to": "cloud",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cloud-login",
+      "from": "cloud",
+      "to": "login",
+      "variant": "emphasis",
+      "label": "Yes"
+    },
+    {
+      "id": "login-input",
+      "from": "login",
+      "to": "input",
+      "variant": "emphasis"
+    },
+    {
+      "id": "input-lookup",
+      "from": "input",
+      "to": "lookup",
+      "variant": "emphasis"
+    },
+    {
+      "id": "lookup-password",
+      "from": "lookup",
+      "to": "password",
+      "variant": "emphasis"
+    },
+    {
+      "id": "password-issue",
+      "from": "password",
+      "to": "issue",
+      "variant": "emphasis",
+      "label": "Yes"
+    },
+    {
+      "id": "issue-session",
+      "from": "issue",
+      "to": "session",
+      "variant": "emphasis"
+    },
+    {
+      "id": "session-request",
+      "from": "session",
+      "to": "request",
+      "variant": "emphasis"
+    },
+    {
+      "id": "request-token",
+      "from": "request",
+      "to": "token",
+      "variant": "emphasis"
+    },
+    {
+      "id": "token-query",
+      "from": "token",
+      "to": "query",
+      "variant": "emphasis",
+      "label": "Yes"
+    },
+    {
+      "id": "query-owner",
+      "from": "query",
+      "to": "owner",
+      "variant": "emphasis"
+    },
+    {
+      "id": "owner-grant",
+      "from": "owner",
+      "to": "grant",
+      "variant": "emphasis",
+      "label": "Yes"
+    },
+    {
+      "id": "cloud-draw",
+      "from": "cloud",
+      "to": "draw",
+      "variant": "dashed",
+      "label": "No"
+    },
+    {
+      "id": "cloud-register",
+      "from": "cloud",
+      "to": "register",
+      "variant": "dashed"
+    },
+    {
+      "id": "register-create",
+      "from": "register",
+      "to": "create",
+      "variant": "emphasis"
+    },
+    {
+      "id": "create-insert",
+      "from": "create",
+      "to": "insert",
+      "variant": "emphasis"
+    },
+    {
+      "id": "insert-issue",
+      "from": "insert",
+      "to": "issue",
+      "variant": "emphasis"
+    },
+    {
+      "id": "password-deny",
+      "from": "password",
+      "to": "deny",
+      "variant": "dashed",
+      "label": "No"
+    },
+    {
+      "id": "token-invalid",
+      "from": "token",
+      "to": "invalid",
+      "variant": "dashed",
+      "label": "No"
+    },
+    {
+      "id": "owner-missing",
+      "from": "owner",
+      "to": "missing",
+      "variant": "dashed",
+      "label": "No"
+    },
+    {
+      "id": "insert-deny",
+      "from": "insert",
+      "to": "deny",
+      "variant": "dashed",
+      "label": "Duplicate"
+    }
+  ]
+}

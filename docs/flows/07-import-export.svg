@@ -1,0 +1,224 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="986" viewBox="0 0 1600 986" font-family="Segoe UI, Arial, sans-serif" role="img" aria-labelledby="title desc">
+<title id="title">Inkspace · Project import and export</title><desc id="desc">Native .inkproj files keep editable layers. PNG export flattens visible artwork onto white. The native importer checks the ZIP and project manifest, then opens a new local copy. Planned PSD support covers selected raster features.</desc><defs>
+<marker id="a225cc9" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#225cc9"/></marker>
+<marker id="a007c70" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#007c70"/></marker>
+<marker id="abb4c0a" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#bb4c0a"/></marker>
+<marker id="a49627d" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#49627d"/></marker>
+<marker id="aad384d" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#ad384d"/></marker>
+</defs>
+<rect x="0" y="0" width="1600" height="986" rx="0" fill="#fbfcfe" stroke="none" stroke-width="1.6"/>
+<text x="36" y="36" text-anchor="start" font-size="17" font-weight="700" fill="#225cc9">INKSPACE   /   FLOW 07</text>
+<text x="34" y="84" text-anchor="start" font-size="38" font-weight="700" fill="#142941">Project import and export</text>
+<text x="36" y="120" text-anchor="start" font-size="19" font-weight="500" fill="#475d74">Native .inkproj files keep editable layers. PNG export flattens visible artwork onto white.</text>
+<polyline points="837,69 879,69" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+<text x="890" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Main path</text>
+<polyline points="994,69 1036,69" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+<text x="1047" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Alternate</text>
+<rect x="1154" y="57" width="36" height="24" rx="5" fill="white" stroke="#49627d" stroke-width="2"/>
+<text x="1207" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Implemented</text>
+<rect x="1364" y="57" width="36" height="24" rx="5" fill="white" stroke="#49627d" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="1417" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Planned</text>
+<rect x="28" y="156" width="1544" height="158" rx="19" fill="#225cc908" stroke="#225cc944" stroke-width="1.6"/>
+<g transform="translate(85.5 205.5) scale(1.2083333333333333)"><path d="M5 2h9l5 5v15H5zM13 2v6h6M9 12h6M9 16h6" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="100" y="257" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Import</text>
+<rect x="28" y="350" width="1544" height="158" rx="19" fill="#225cc908" stroke="#225cc944" stroke-width="1.6"/>
+<g transform="translate(85.5 399.5) scale(1.2083333333333333)"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="100" y="451" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Other inputs</text>
+<rect x="28" y="544" width="1544" height="158" rx="19" fill="#225cc908" stroke="#225cc944" stroke-width="1.6"/>
+<g transform="translate(85.5 593.5) scale(1.2083333333333333)"><path d="M2 4h20v16H2zM2 16l6-6 6 6 4-4 4 4M16 8h1" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="100" y="645" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Export</text>
+<rect x="28" y="738" width="1544" height="158" rx="19" fill="#007c7008" stroke="#007c7044" stroke-width="1.6"/>
+<g transform="translate(85.5 787.5) scale(1.2083333333333333)"><path d="M2 5h8l2 3h10v12H2z" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="100" y="839" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Other</text>
+<text x="100" y="859" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">outputs</text>
+<g id="route-file-validate">
+<polyline points="374,235 414,235" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+</g>
+<g id="route-validate-valid">
+<polyline points="610,235 647,235" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+</g>
+<g id="route-valid-decode">
+<polyline points="849,235 886,235" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+</g>
+<g id="route-decode-doc">
+<polyline points="1082,235 1122,235" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+</g>
+<g id="route-doc-render">
+<polyline points="1318,235 1358,235" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+</g>
+<g id="route-valid-reject">
+<polyline points="748,297 748,316.48 276,316.48 276,380" fill="none" stroke="#ad384d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#aad384d)"/>
+</g>
+<g id="route-import-images">
+<polyline points="610,429 650,429" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+</g>
+<g id="route-images-build">
+<polyline points="748,380 748,353.34000000000003 1220,351.4 1220,380" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+</g>
+<g id="route-build-render">
+<polyline points="1318,429 1456,429 1456,284" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+</g>
+<g id="route-import-psd">
+<polyline points="512,478 512,502.71999999999997 984,502.71999999999997 984,478" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+</g>
+<g id="route-psd-build">
+<polyline points="1082,429 1122,429" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+</g>
+<g id="route-choose-capture">
+<polyline points="374,623 414,623" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+</g>
+<g id="route-capture-flat">
+<polyline points="610,623 647,623" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+</g>
+<g id="route-flat-merge">
+<polyline points="849,623 886,623" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+</g>
+<g id="route-merge-encode">
+<polyline points="1082,623 1122,623" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+</g>
+<g id="route-encode-download">
+<polyline points="1318,623 1358,623" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+</g>
+<g id="route-flat-layers">
+<polyline points="748,685 748,768" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+</g>
+<g id="route-layers-pack">
+<polyline points="846,817 886,817" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+</g>
+<g id="route-pack-download">
+<polyline points="984,866 984,896.5400000000001 1456,896.5400000000001 1456,672" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+</g>
+<g id="route-merge-more">
+<polyline points="984,672 984,720 1220,720 1220,768" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+</g>
+<g id="route-layers-out">
+<polyline points="650,817 374,817" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+</g>
+<g id="file">
+<rect x="179" y="187" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(264 197) scale(1)"><path d="M4 3l16 9-7 1 4 7-3 2-4-8-5 5z" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="276" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Select file</text>
+<text x="276" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">.inkproj archive</text>
+</g>
+<g id="validate">
+<rect x="415" y="187" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(500 197) scale(1)"><path d="M5 2h9l5 5v15H5zM13 2v6h6M9 12h6M9 16h6" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="512" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Check size and ZIP</text>
+<text x="512" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">25 MiB maximum</text>
+</g>
+<g id="valid">
+<path d="M748 174l100 61-100 61-100-61Z" fill="#225cc90b" stroke="#225cc9" stroke-width="2"/>
+<text x="748" y="230.5" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Valid</text>
+<text x="748" y="251.5" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">project?</text>
+</g>
+<g id="decode">
+<rect x="887" y="187" width="194" height="96" rx="13" fill="white" stroke="#7442be" stroke-width="1.8"/>
+<g transform="translate(972 197) scale(1)"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#7442be" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="984" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Decode layers</text>
+<text x="984" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">PNG from project.json</text>
+</g>
+<g id="doc">
+<rect x="1123" y="187" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(1208 197) scale(1)"><path d="M5 2h9l5 5v15H5zM13 2v6h6M9 12h6M9 16h6" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="1220" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Rebuild document</text>
+<text x="1220" y="266" text-anchor="middle" font-size="14.5" font-weight="500" fill="#475d74">New ID · no cloud link</text>
+</g>
+<g id="render">
+<rect x="1359" y="187" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(1444 197) scale(1)"><path d="M2 4h20v16H2zM2 16l6-6 6 6 4-4 4 4M16 8h1" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="1456" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Render artwork</text>
+<text x="1456" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Canvas 2D</text>
+</g>
+<g id="images">
+<rect x="651" y="381" width="194" height="96" rx="13" fill="white" stroke="#7442be" stroke-width="1.8" stroke-dasharray="7 5"/>
+<g transform="translate(736 391) scale(1)"><path d="M2 4h20v16H2zM2 16l6-6 6 6 4-4 4 4M16 8h1" fill="none" stroke="#7442be" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="748" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Decode image</text>
+<text x="748" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">PNG · JPEG · WebP</text>
+</g>
+<g id="psd">
+<rect x="887" y="381" width="194" height="96" rx="13" fill="white" stroke="#7442be" stroke-width="1.8" stroke-dasharray="7 5"/>
+<g transform="translate(972 391) scale(1)"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#7442be" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="984" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Read raster PSD</text>
+<text x="984" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Supported layers</text>
+</g>
+<g id="reject">
+<rect x="179" y="381" width="194" height="96" rx="13" fill="white" stroke="#ad384d" stroke-width="1.8"/>
+<g transform="translate(264 391) scale(1)"><path d="M5 2h9l5 5v15H5zM13 2v6h6M9 12h6M9 16h6" fill="none" stroke="#ad384d" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="276" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Show import error</text>
+<text x="276" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Invalid or oversized</text>
+</g>
+<g id="import">
+<rect x="415" y="381" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8" stroke-dasharray="7 5"/>
+<g transform="translate(500 391) scale(1)"><path d="M5 2h9l5 5v15H5zM13 2v6h6M9 12h6M9 16h6" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="512" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Check other files</text>
+<text x="512" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Format and size</text>
+</g>
+<g id="build">
+<rect x="1123" y="381" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8" stroke-dasharray="7 5"/>
+<g transform="translate(1208 391) scale(1)"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="1220" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Build layers</text>
+<text x="1220" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Document or layer</text>
+</g>
+<g id="choose">
+<rect x="179" y="575" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(264 585) scale(1)"><path d="M4 3l16 9-7 1 4 7-3 2-4-8-5 5z" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="276" y="630" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Choose format</text>
+<text x="276" y="654" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">PNG or .inkproj</text>
+</g>
+<g id="capture">
+<rect x="415" y="575" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(500 585) scale(1)"><path d="M3 7h18M3 17h18M8 4v6M16 14v6" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="512" y="630" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Capture document</text>
+<text x="512" y="654" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Full resolution</text>
+</g>
+<g id="flat">
+<path d="M748 562l100 61-100 61-100-61Z" fill="#225cc90b" stroke="#225cc9" stroke-width="2"/>
+<text x="748" y="629" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Flatten?</text>
+</g>
+<g id="merge">
+<rect x="887" y="575" width="194" height="96" rx="13" fill="white" stroke="#7442be" stroke-width="1.8"/>
+<g transform="translate(972 585) scale(1)"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#7442be" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="984" y="630" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Composite layers</text>
+<text x="984" y="654" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">White for PNG</text>
+</g>
+<g id="encode">
+<rect x="1123" y="575" width="194" height="96" rx="13" fill="white" stroke="#7442be" stroke-width="1.8"/>
+<g transform="translate(1208 585) scale(1)"><path d="M2 4h20v16H2zM2 16l6-6 6 6 4-4 4 4M16 8h1" fill="none" stroke="#7442be" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="1220" y="630" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Encode PNG</text>
+<text x="1220" y="654" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Full canvas</text>
+</g>
+<g id="download">
+<rect x="1359" y="575" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(1444 596) scale(1)"><path d="M5 2h9l5 5v15H5zM13 2v6h6M9 12h6M9 16h6" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="1456" y="645" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Download file</text>
+</g>
+<g id="layers">
+<rect x="651" y="769" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(736 779) scale(1)"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="748" y="824" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Preserve layers</text>
+<text x="748" y="848" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Native project</text>
+</g>
+<g id="pack">
+<rect x="887" y="769" width="194" height="96" rx="13" fill="white" stroke="#7442be" stroke-width="1.8"/>
+<g transform="translate(972 779) scale(1)"><path d="M5 2h9l5 5v15H5zM13 2v6h6M9 12h6M9 16h6" fill="none" stroke="#7442be" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="984" y="824" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Encode .inkproj</text>
+<text x="984" y="848" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">ZIP + project.json</text>
+</g>
+<g id="more">
+<rect x="1123" y="769" width="194" height="96" rx="13" fill="white" stroke="#7442be" stroke-width="1.8" stroke-dasharray="7 5"/>
+<g transform="translate(1208 779) scale(1)"><path d="M5 2h9l5 5v15H5zM13 2v6h6M9 12h6M9 16h6" fill="none" stroke="#7442be" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="1220" y="824" text-anchor="middle" font-size="16" font-weight="700" fill="#142941">Encode and download</text>
+<text x="1220" y="848" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">JPEG · WebP</text>
+</g>
+<g id="out">
+<rect x="179" y="769" width="194" height="96" rx="13" fill="white" stroke="#7442be" stroke-width="1.8" stroke-dasharray="7 5"/>
+<g transform="translate(264 779) scale(1)"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#7442be" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="276" y="824" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Download PSD</text>
+<text x="276" y="848" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Encode raster layers</text>
+</g>
+<text x="867.5" y="225" text-anchor="middle" font-size="15" font-weight="700" fill="#225cc9">Yes</text>
+<text x="653.6" y="306.48" text-anchor="middle" font-size="15" font-weight="700" fill="#ad384d">No</text>
+<text x="867.5" y="613" text-anchor="middle" font-size="15" font-weight="700" fill="#225cc9">Yes</text>
+<text x="758" y="731.5" text-anchor="start" font-size="15" font-weight="700" fill="#225cc9">No</text>
+<text x="36" y="962" text-anchor="start" font-size="17" font-weight="500" fill="#475d74">The native importer checks the ZIP and project manifest, then opens a new local copy. Planned PSD support covers selected raster features.</text>
+</svg>

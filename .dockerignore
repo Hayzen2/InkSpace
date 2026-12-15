@@ -1,0 +1,8 @@
+.git
+.env
+**/node_modules
+**/target
+**/dist
+frontend/public/wasm
+**/.DS_Store
+**/.idea

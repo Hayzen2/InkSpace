@@ -1,0 +1,352 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Project import and export",
+    "subtitle": "Native .inkproj files keep editable layers. PNG export flattens visible artwork onto white.",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "07-import-export.html"
+  },
+  "lanes": [
+    {
+      "id": "step1",
+      "label": "Import"
+    },
+    {
+      "id": "step2",
+      "label": "Other inputs"
+    },
+    {
+      "id": "psd",
+      "label": "PSD import"
+    },
+    {
+      "id": "step3",
+      "label": "Export"
+    },
+    {
+      "id": "step4",
+      "label": "Other outputs"
+    },
+    {
+      "id": "psdout",
+      "label": "PSD export"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "file",
+      "lane": "step1",
+      "col": 0,
+      "type": "external",
+      "label": "Select file",
+      "sublabel": ".inkproj archive"
+    },
+    {
+      "id": "validate",
+      "lane": "step1",
+      "col": 1,
+      "type": "frontend",
+      "label": "Check size and ZIP",
+      "sublabel": "25 MiB maximum"
+    },
+    {
+      "id": "valid",
+      "lane": "step1",
+      "col": 2,
+      "type": "frontend",
+      "label": "Valid project?",
+      "icon": "decision"
+    },
+    {
+      "id": "decode",
+      "lane": "step1",
+      "col": 3,
+      "type": "frontend",
+      "label": "Decode layers",
+      "sublabel": "PNG from project.json",
+      "icon": "active"
+    },
+    {
+      "id": "doc",
+      "lane": "step1",
+      "col": 4,
+      "type": "frontend",
+      "label": "Rebuild document",
+      "sublabel": "New ID · no cloud link"
+    },
+    {
+      "id": "render",
+      "lane": "step1",
+      "col": 5,
+      "type": "frontend",
+      "label": "Render artwork",
+      "sublabel": "Canvas 2D"
+    },
+    {
+      "id": "images",
+      "lane": "step2",
+      "col": 4,
+      "type": "frontend",
+      "label": "Decode image",
+      "sublabel": "PNG · JPEG · WebP",
+      "tag": "Planned",
+      "icon": "active"
+    },
+    {
+      "id": "psd",
+      "lane": "psd",
+      "col": 4,
+      "type": "frontend",
+      "label": "Read raster PSD",
+      "sublabel": "Supported layers",
+      "tag": "Planned",
+      "icon": "active"
+    },
+    {
+      "id": "reject",
+      "lane": "step2",
+      "col": 2,
+      "type": "frontend",
+      "label": "Show import error",
+      "sublabel": "Invalid or oversized"
+    },
+    {
+      "id": "import",
+      "lane": "step2",
+      "col": 3,
+      "type": "frontend",
+      "label": "Check other files",
+      "sublabel": "Format and size",
+      "tag": "Planned"
+    },
+    {
+      "id": "build",
+      "lane": "step2",
+      "col": 5,
+      "type": "frontend",
+      "label": "Build layers",
+      "sublabel": "Document or layer",
+      "tag": "Planned"
+    },
+    {
+      "id": "choose",
+      "lane": "step3",
+      "col": 0,
+      "type": "external",
+      "label": "Choose format",
+      "sublabel": "PNG or .inkproj"
+    },
+    {
+      "id": "capture",
+      "lane": "step3",
+      "col": 1,
+      "type": "frontend",
+      "label": "Capture document",
+      "sublabel": "Full resolution"
+    },
+    {
+      "id": "flat",
+      "lane": "step3",
+      "col": 2,
+      "type": "frontend",
+      "label": "Flatten?",
+      "icon": "decision"
+    },
+    {
+      "id": "merge",
+      "lane": "step3",
+      "col": 3,
+      "type": "frontend",
+      "label": "Composite layers",
+      "sublabel": "White for PNG",
+      "icon": "active"
+    },
+    {
+      "id": "encode",
+      "lane": "step3",
+      "col": 4,
+      "type": "frontend",
+      "label": "Encode PNG",
+      "sublabel": "Full canvas",
+      "icon": "active"
+    },
+    {
+      "id": "download",
+      "lane": "step3",
+      "col": 5,
+      "type": "frontend",
+      "label": "Download file"
+    },
+    {
+      "id": "layers",
+      "lane": "step4",
+      "col": 2,
+      "type": "frontend",
+      "label": "Preserve layers",
+      "sublabel": "Native project"
+    },
+    {
+      "id": "pack",
+      "lane": "step4",
+      "col": 3,
+      "type": "frontend",
+      "label": "Encode .inkproj",
+      "sublabel": "ZIP + project.json",
+      "icon": "active"
+    },
+    {
+      "id": "more",
+      "lane": "step4",
+      "col": 4,
+      "type": "frontend",
+      "label": "Encode and download",
+      "sublabel": "JPEG · WebP",
+      "tag": "Planned",
+      "icon": "active"
+    },
+    {
+      "id": "out",
+      "lane": "psdout",
+      "col": 2,
+      "type": "frontend",
+      "label": "Download PSD",
+      "sublabel": "Encode raster layers",
+      "tag": "Planned",
+      "icon": "active"
+    }
+  ],
+  "edges": [
+    {
+      "id": "file-validate",
+      "from": "file",
+      "to": "validate",
+      "variant": "emphasis"
+    },
+    {
+      "id": "validate-valid",
+      "from": "validate",
+      "to": "valid",
+      "variant": "emphasis"
+    },
+    {
+      "id": "valid-decode",
+      "from": "valid",
+      "to": "decode",
+      "variant": "emphasis",
+      "label": "Yes"
+    },
+    {
+      "id": "decode-doc",
+      "from": "decode",
+      "to": "doc",
+      "variant": "emphasis"
+    },
+    {
+      "id": "doc-render",
+      "from": "doc",
+      "to": "render",
+      "variant": "emphasis"
+    },
+    {
+      "id": "valid-reject",
+      "from": "valid",
+      "to": "reject",
+      "variant": "dashed",
+      "label": "No"
+    },
+    {
+      "id": "import-images",
+      "from": "import",
+      "to": "images",
+      "variant": "dashed"
+    },
+    {
+      "id": "images-build",
+      "from": "images",
+      "to": "build",
+      "variant": "dashed"
+    },
+    {
+      "id": "build-render",
+      "from": "build",
+      "to": "render",
+      "variant": "dashed"
+    },
+    {
+      "id": "import-psd",
+      "from": "import",
+      "to": "psd",
+      "variant": "dashed"
+    },
+    {
+      "id": "psd-build",
+      "from": "psd",
+      "to": "build",
+      "variant": "dashed"
+    },
+    {
+      "id": "choose-capture",
+      "from": "choose",
+      "to": "capture",
+      "variant": "emphasis"
+    },
+    {
+      "id": "capture-flat",
+      "from": "capture",
+      "to": "flat",
+      "variant": "emphasis"
+    },
+    {
+      "id": "flat-merge",
+      "from": "flat",
+      "to": "merge",
+      "variant": "emphasis",
+      "label": "Yes"
+    },
+    {
+      "id": "merge-encode",
+      "from": "merge",
+      "to": "encode",
+      "variant": "emphasis"
+    },
+    {
+      "id": "encode-download",
+      "from": "encode",
+      "to": "download",
+      "variant": "emphasis"
+    },
+    {
+      "id": "flat-layers",
+      "from": "flat",
+      "to": "layers",
+      "variant": "emphasis",
+      "label": "No"
+    },
+    {
+      "id": "layers-pack",
+      "from": "layers",
+      "to": "pack",
+      "variant": "emphasis"
+    },
+    {
+      "id": "pack-download",
+      "from": "pack",
+      "to": "download",
+      "variant": "emphasis"
+    },
+    {
+      "id": "merge-more",
+      "from": "merge",
+      "to": "more",
+      "variant": "dashed"
+    },
+    {
+      "id": "layers-out",
+      "from": "layers",
+      "to": "out",
+      "variant": "dashed"
+    }
+  ]
+}

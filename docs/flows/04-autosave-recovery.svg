@@ -1,0 +1,213 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="986" viewBox="0 0 1600 986" font-family="Segoe UI, Arial, sans-serif" role="img" aria-labelledby="title desc">
+<title id="title">Inkspace · Local autosave and recovery</title><desc id="desc">The browser saves the latest project to IndexedDB. Retaining older checkpoints is planned. A failed save leaves changes pending. The current startup path opens a blank canvas if the latest archive cannot be read.</desc><defs>
+<marker id="a225cc9" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#225cc9"/></marker>
+<marker id="a007c70" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#007c70"/></marker>
+<marker id="abb4c0a" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#bb4c0a"/></marker>
+<marker id="a49627d" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#49627d"/></marker>
+<marker id="aad384d" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#ad384d"/></marker>
+</defs>
+<rect x="0" y="0" width="1600" height="986" rx="0" fill="#fbfcfe" stroke="none" stroke-width="1.6"/>
+<text x="36" y="36" text-anchor="start" font-size="17" font-weight="700" fill="#225cc9">INKSPACE   /   FLOW 04</text>
+<text x="34" y="84" text-anchor="start" font-size="38" font-weight="700" fill="#142941">Local autosave and recovery</text>
+<text x="36" y="120" text-anchor="start" font-size="19" font-weight="500" fill="#475d74">The browser saves the latest project to IndexedDB. Retaining older checkpoints is planned.</text>
+<polyline points="837,69 879,69" fill="none" stroke="#007c70" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a007c70)"/>
+<text x="890" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Main path</text>
+<polyline points="994,69 1036,69" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+<text x="1047" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Alternate</text>
+<rect x="1154" y="57" width="36" height="24" rx="5" fill="white" stroke="#49627d" stroke-width="2"/>
+<text x="1207" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Implemented</text>
+<rect x="1364" y="57" width="36" height="24" rx="5" fill="white" stroke="#49627d" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="1417" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Planned</text>
+<rect x="28" y="156" width="1544" height="158" rx="19" fill="#007c7008" stroke="#007c7044" stroke-width="1.6"/>
+<g transform="translate(85.5 205.5) scale(1.2083333333333333)"><path d="M3 3h14l4 4v14H3zM7 3v7h9V3M7 21v-7h10v7" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="100" y="257" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Autosave</text>
+<rect x="28" y="350" width="1544" height="158" rx="19" fill="#007c7008" stroke="#007c7044" stroke-width="1.6"/>
+<g transform="translate(85.5 399.5) scale(1.2083333333333333)"><path d="M3 6a9 4 0 1 0 18 0 9 4 0 1 0-18 0M3 6v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="100" y="451" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Result</text>
+<rect x="28" y="544" width="1544" height="158" rx="19" fill="#225cc908" stroke="#225cc944" stroke-width="1.6"/>
+<g transform="translate(85.5 593.5) scale(1.2083333333333333)"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v6l4 2" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="100" y="645" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Recovery</text>
+<rect x="28" y="738" width="1544" height="158" rx="19" fill="#007c7008" stroke="#007c7044" stroke-width="1.6"/>
+<g transform="translate(85.5 787.5) scale(1.2083333333333333)"><path d="M2 5h8l2 3h10v12H2z" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="100" y="839" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Alternatives</text>
+<g id="route-dirty-timer">
+<polyline points="374,235 414,235" fill="none" stroke="#007c70" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a007c70)"/>
+</g>
+<g id="route-timer-capture">
+<polyline points="610,235 650,235" fill="none" stroke="#007c70" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a007c70)"/>
+</g>
+<g id="route-capture-pack">
+<polyline points="846,235 886,235" fill="none" stroke="#007c70" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a007c70)"/>
+</g>
+<g id="route-pack-write">
+<polyline points="1082,235 1122,235" fill="none" stroke="#007c70" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a007c70)"/>
+</g>
+<g id="route-write-ok">
+<polyline points="1318,235 1355,235" fill="none" stroke="#007c70" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a007c70)"/>
+</g>
+<g id="route-ok-confirm">
+<polyline points="1456,297 1456,380" fill="none" stroke="#007c70" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a007c70)"/>
+</g>
+<g id="route-ok-failed">
+<polyline points="1408.8,267.736 1408.8,310.65999999999997 512,310.65999999999997 512,380" fill="none" stroke="#ad384d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#aad384d)"/>
+</g>
+<g id="route-failed-retry">
+<polyline points="414,429 374,429" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+</g>
+<g id="route-pack-opfs">
+<polyline points="984,284 984,347.52 1220,347.52 1220,380" fill="none" stroke="#fbfcfe" stroke-width="9"/>
+<polyline points="984,284 984,347.52 1220,347.52 1220,380" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+</g>
+<g id="route-opfs-prior">
+<polyline points="1122,429 1082,429" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+</g>
+<g id="route-prior-quota">
+<polyline points="886,429 846,429" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+</g>
+<g id="route-open-find">
+<polyline points="374,623 414,623" fill="none" stroke="#007c70" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a007c70)"/>
+</g>
+<g id="route-find-check">
+<polyline points="610,623 647,623" fill="none" stroke="#007c70" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a007c70)"/>
+</g>
+<g id="route-check-restore">
+<polyline points="849,623 886,623" fill="none" stroke="#007c70" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a007c70)"/>
+</g>
+<g id="route-restore-resume">
+<polyline points="1082,623 1122,623" fill="none" stroke="#007c70" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a007c70)"/>
+</g>
+<g id="route-check-blank">
+<polyline points="748,685 748,768" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+</g>
+<g id="route-find-library">
+<polyline points="512,672 512,768" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+</g>
+<g id="route-recover-restore">
+<polyline points="984,768 984,672" fill="none" stroke="#007c70" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a007c70)"/>
+</g>
+<g id="route-opfs-confirm">
+<polyline points="1318,429 1358,429" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+</g>
+<g id="dirty">
+<rect x="179" y="187" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(264 197) scale(1)"><path d="M3 3h14l4 4v14H3zM7 3v7h9V3M7 21v-7h10v7" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="276" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Document modified</text>
+<text x="276" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">New revision</text>
+</g>
+<g id="timer">
+<rect x="415" y="187" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(500 197) scale(1)"><path d="M3 3h14l4 4v14H3zM7 3v7h9V3M7 21v-7h10v7" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="512" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Schedule save</text>
+<text x="512" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">1.4 s after last edit</text>
+</g>
+<g id="capture">
+<rect x="651" y="187" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(736 197) scale(1)"><path d="M3 3h14l4 4v14H3zM7 3v7h9V3M7 21v-7h10v7" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="748" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Capture snapshot</text>
+<text x="748" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">No active stroke</text>
+</g>
+<g id="pack">
+<rect x="887" y="187" width="194" height="96" rx="13" fill="white" stroke="#7442be" stroke-width="1.8"/>
+<g transform="translate(972 197) scale(1)"><path d="M5 2h9l5 5v15H5zM13 2v6h6M9 12h6M9 16h6" fill="none" stroke="#7442be" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="984" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Serialize project</text>
+<text x="984" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">JSON + PNGs in ZIP</text>
+</g>
+<g id="write">
+<rect x="1123" y="187" width="194" height="96" rx="13" fill="white" stroke="#007c70" stroke-width="1.8"/>
+<g transform="translate(1208 197) scale(1)"><path d="M3 6a9 4 0 1 0 18 0 9 4 0 1 0-18 0M3 6v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="1220" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Write IndexedDB</text>
+<text x="1220" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Project by ID</text>
+</g>
+<g id="ok">
+<path d="M1456 174l100 61-100 61-100-61Z" fill="#007c700b" stroke="#007c70" stroke-width="2"/>
+<text x="1456" y="241" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Saved?</text>
+</g>
+<g id="retry">
+<rect x="179" y="381" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(264 391) scale(1)"><path d="M3 10a9 9 0 0 1 16-4l2 3M15 9h6V3M21 14a9 9 0 0 1-16 4l-2-3M9 15H3v6" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="276" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Retry on edit</text>
+<text x="276" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Or manual save</text>
+</g>
+<g id="failed">
+<rect x="415" y="381" width="194" height="96" rx="13" fill="white" stroke="#ad384d" stroke-width="1.8"/>
+<g transform="translate(500 391) scale(1)"><path d="M3 3h14l4 4v14H3zM7 3v7h9V3M7 21v-7h10v7" fill="none" stroke="#ad384d" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="512" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Keep unsaved edits</text>
+<text x="512" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Show save error</text>
+</g>
+<g id="quota">
+<rect x="651" y="381" width="194" height="96" rx="13" fill="white" stroke="#007c70" stroke-width="1.8" stroke-dasharray="7 5"/>
+<g transform="translate(736 391) scale(1)"><path d="M3 6a9 4 0 1 0 18 0 9 4 0 1 0-18 0M3 6v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="748" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Report quota limit</text>
+<text x="748" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Storage full</text>
+</g>
+<g id="prior">
+<rect x="887" y="381" width="194" height="96" rx="13" fill="white" stroke="#007c70" stroke-width="1.8" stroke-dasharray="7 5"/>
+<g transform="translate(972 391) scale(1)"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v6l4 2" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="984" y="436" text-anchor="middle" font-size="16" font-weight="700" fill="#142941">Keep prior snapshot</text>
+<text x="984" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Failed checkpoint</text>
+</g>
+<g id="opfs">
+<rect x="1123" y="381" width="194" height="96" rx="13" fill="white" stroke="#007c70" stroke-width="1.8" stroke-dasharray="7 5"/>
+<g transform="translate(1208 391) scale(1)"><path d="M3 6a9 4 0 1 0 18 0 9 4 0 1 0-18 0M3 6v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="1220" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Stage and validate</text>
+<text x="1220" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">OPFS or IndexedDB</text>
+</g>
+<g id="confirm">
+<rect x="1359" y="381" width="194" height="96" rx="13" fill="white" stroke="#007c70" stroke-width="1.8"/>
+<g transform="translate(1444 391) scale(1)"><path d="M3 3h14l4 4v14H3zM7 3v7h9V3M7 21v-7h10v7" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="1456" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Confirm local save</text>
+<text x="1456" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Revision saved</text>
+</g>
+<g id="open">
+<rect x="179" y="575" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(264 596) scale(1)"><path d="M24,1.61H14.06L12,5.16,9.94,1.61H0L12,22.39ZM12,14.08,5.16,2.23H9.59L12,6.41l2.41-4.18h4.43Z" fill="#059669"/></g>
+<text x="276" y="645" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Reopen editor</text>
+</g>
+<g id="find">
+<rect x="415" y="575" width="194" height="96" rx="13" fill="white" stroke="#007c70" stroke-width="1.8"/>
+<g transform="translate(500 585) scale(1)"><path d="M3 3h14l4 4v14H3zM7 3v7h9V3M7 21v-7h10v7" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="512" y="630" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Find latest save</text>
+<text x="512" y="654" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">By update time</text>
+</g>
+<g id="check">
+<path d="M748 562l100 61-100 61-100-61Z" fill="#225cc90b" stroke="#225cc9" stroke-width="2"/>
+<text x="748" y="618.5" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Valid</text>
+<text x="748" y="639.5" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">archive?</text>
+</g>
+<g id="restore">
+<rect x="887" y="575" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(972 585) scale(1)"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="984" y="630" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Restore document</text>
+<text x="984" y="654" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Layers + artwork</text>
+</g>
+<g id="resume">
+<rect x="1123" y="575" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(1208 596) scale(1)"><path d="M3 21l2-7L17 2l5 5-12 12z M14 5l5 5M5 14l5 5" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="1220" y="645" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Continue drawing</text>
+</g>
+<g id="library">
+<rect x="415" y="769" width="194" height="96" rx="13" fill="white" stroke="#007c70" stroke-width="1.8" stroke-dasharray="7 5"/>
+<g transform="translate(500 779) scale(1)"><path d="M3 3h14l4 4v14H3zM7 3v7h9V3M7 21v-7h10v7" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="512" y="824" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Browse local saves</text>
+<text x="512" y="848" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Project library</text>
+</g>
+<g id="blank">
+<rect x="651" y="769" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(736 779) scale(1)"><path d="M3 7h18M3 17h18M8 4v6M16 14v6" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="748" y="824" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Start blank</text>
+<text x="748" y="848" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Missing or invalid</text>
+</g>
+<g id="recover">
+<rect x="887" y="769" width="194" height="96" rx="13" fill="white" stroke="#007c70" stroke-width="1.8" stroke-dasharray="7 5"/>
+<g transform="translate(972 779) scale(1)"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v6l4 2" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="984" y="824" text-anchor="middle" font-size="16" font-weight="700" fill="#142941">Last valid checkpoint</text>
+<text x="984" y="848" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">After failed write</text>
+</g>
+<text x="1484.32" y="339.46" text-anchor="middle" font-size="15" font-weight="700" fill="#007c70">Yes</text>
+<text x="1361.6" y="300.65999999999997" text-anchor="middle" font-size="15" font-weight="700" fill="#ad384d">No</text>
+<text x="1102" y="419" text-anchor="middle" font-size="15" font-weight="700" fill="#49627d">Fail</text>
+<text x="866" y="419" text-anchor="middle" font-size="15" font-weight="700" fill="#49627d">Full</text>
+<text x="867.5" y="613" text-anchor="middle" font-size="15" font-weight="700" fill="#007c70">Yes</text>
+<text x="758" y="731.5" text-anchor="start" font-size="15" font-weight="700" fill="#49627d">No</text>
+<text x="36" y="962" text-anchor="start" font-size="17" font-weight="500" fill="#475d74">A failed save leaves changes pending. The current startup path opens a blank canvas if the latest archive cannot be read.</text>
+</svg>

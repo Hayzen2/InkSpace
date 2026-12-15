@@ -1,0 +1,23 @@
+# Secrets
+.env
+.env.*
+!.env.example
+# JS
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+# Java
+**/target/
+*.class
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+# Generated
+*.log
+
+# wasm-pack compiled artifacts (built by Docker or locally)
+frontend/public/wasm/
+rust/**/target/

@@ -1,0 +1,275 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Artist journey",
+    "subtitle": "Guests and signed-in artists can keep drawing without a connection once the editor is loaded.",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "01-user-journey.html"
+  },
+  "lanes": [
+    {
+      "id": "step1",
+      "label": "Start"
+    },
+    {
+      "id": "step2",
+      "label": "Workspace"
+    },
+    {
+      "id": "step3",
+      "label": "Cloud"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "open",
+      "lane": "step1",
+      "col": 0,
+      "type": "external",
+      "label": "Open Inkspace"
+    },
+    {
+      "id": "recent",
+      "lane": "step1",
+      "col": 1,
+      "type": "frontend",
+      "label": "Local save?",
+      "icon": "decision"
+    },
+    {
+      "id": "restore",
+      "lane": "step1",
+      "col": 2,
+      "type": "database",
+      "label": "Open document",
+      "sublabel": "Restore latest if saved"
+    },
+    {
+      "id": "edit",
+      "lane": "step1",
+      "col": 3,
+      "type": "frontend",
+      "label": "Draw and edit",
+      "sublabel": "Guest or signed in"
+    },
+    {
+      "id": "save",
+      "lane": "step1",
+      "col": 4,
+      "type": "database",
+      "label": "Autosave locally",
+      "sublabel": "IndexedDB"
+    },
+    {
+      "id": "again",
+      "lane": "step1",
+      "col": 5,
+      "type": "frontend",
+      "label": "Reopen locally",
+      "sublabel": "Continue editing"
+    },
+    {
+      "id": "offline",
+      "lane": "step2",
+      "col": 0,
+      "type": "frontend",
+      "label": "Offline startup",
+      "sublabel": "Cached editor",
+      "tag": "Planned"
+    },
+    {
+      "id": "blank",
+      "lane": "step2",
+      "col": 1,
+      "type": "frontend",
+      "label": "New canvas",
+      "sublabel": "1280 × 800"
+    },
+    {
+      "id": "import",
+      "lane": "step2",
+      "col": 2,
+      "type": "frontend",
+      "label": "Import .inkproj",
+      "sublabel": "Open a local copy"
+    },
+    {
+      "id": "auth",
+      "lane": "step2",
+      "col": 3,
+      "type": "security",
+      "label": "Signed in?",
+      "icon": "decision"
+    },
+    {
+      "id": "export",
+      "lane": "step2",
+      "col": 4,
+      "type": "frontend",
+      "label": "Export artwork",
+      "sublabel": "PNG or .inkproj"
+    },
+    {
+      "id": "copy",
+      "lane": "step2",
+      "col": 5,
+      "type": "external",
+      "label": "Download file",
+      "sublabel": "Local copy"
+    },
+    {
+      "id": "resume",
+      "lane": "step3",
+      "col": 0,
+      "type": "frontend",
+      "label": "Resume editing",
+      "sublabel": "Local canvas"
+    },
+    {
+      "id": "load",
+      "lane": "step3",
+      "col": 1,
+      "type": "cloud",
+      "label": "Open cloud file",
+      "sublabel": "Choose a project"
+    },
+    {
+      "id": "upload",
+      "lane": "step3",
+      "col": 2,
+      "type": "cloud",
+      "label": "Save to cloud",
+      "sublabel": "Manual upload"
+    },
+    {
+      "id": "login",
+      "lane": "step3",
+      "col": 3,
+      "type": "security",
+      "label": "Sign in",
+      "sublabel": "Register or log in"
+    }
+  ],
+  "edges": [
+    {
+      "id": "open-recent",
+      "from": "open",
+      "to": "recent",
+      "variant": "emphasis"
+    },
+    {
+      "id": "recent-restore",
+      "from": "recent",
+      "to": "restore",
+      "variant": "emphasis",
+      "label": "Yes"
+    },
+    {
+      "id": "restore-edit",
+      "from": "restore",
+      "to": "edit",
+      "variant": "emphasis"
+    },
+    {
+      "id": "edit-save",
+      "from": "edit",
+      "to": "save",
+      "variant": "emphasis"
+    },
+    {
+      "id": "save-again",
+      "from": "save",
+      "to": "again",
+      "variant": "dashed"
+    },
+    {
+      "id": "recent-blank",
+      "from": "recent",
+      "to": "blank",
+      "variant": "emphasis",
+      "label": "No"
+    },
+    {
+      "id": "edit-export",
+      "from": "edit",
+      "to": "export",
+      "variant": "dashed"
+    },
+    {
+      "id": "export-copy",
+      "from": "export",
+      "to": "copy",
+      "variant": "emphasis"
+    },
+    {
+      "id": "edit-auth",
+      "from": "edit",
+      "to": "auth",
+      "variant": "dashed",
+      "label": "Cloud"
+    },
+    {
+      "id": "auth-login",
+      "from": "auth",
+      "to": "login",
+      "variant": "dashed",
+      "label": "No"
+    },
+    {
+      "id": "auth-upload",
+      "from": "auth",
+      "to": "upload",
+      "variant": "dashed",
+      "label": "Yes"
+    },
+    {
+      "id": "upload-load",
+      "from": "upload",
+      "to": "load",
+      "variant": "dashed"
+    },
+    {
+      "id": "load-resume",
+      "from": "load",
+      "to": "resume",
+      "variant": "emphasis"
+    },
+    {
+      "id": "login-upload",
+      "from": "login",
+      "to": "upload",
+      "variant": "dashed",
+      "label": "Save"
+    },
+    {
+      "id": "offline-open",
+      "from": "offline",
+      "to": "open",
+      "variant": "dashed"
+    },
+    {
+      "id": "blank-import",
+      "from": "blank",
+      "to": "import",
+      "variant": "dashed"
+    },
+    {
+      "id": "blank-restore",
+      "from": "blank",
+      "to": "restore",
+      "variant": "emphasis",
+      "toSide": "bottom",
+      "fromSide": "top"
+    },
+    {
+      "id": "import-restore",
+      "from": "import",
+      "to": "restore",
+      "variant": "emphasis",
+      "toSide": "bottom",
+      "fromSide": "top"
+    }
+  ]
+}

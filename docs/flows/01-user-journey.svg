@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="792" viewBox="0 0 1600 792" font-family="Segoe UI, Arial, sans-serif" role="img" aria-labelledby="title desc">
+<title id="title">Inkspace · Artist journey</title><desc id="desc">Guests and signed-in artists can keep drawing without a connection once the editor is loaded. Offline launch needs the planned app cache. Opening a cloud project requires a connection.</desc><defs>
+<marker id="a225cc9" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#225cc9"/></marker>
+<marker id="a007c70" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#007c70"/></marker>
+<marker id="abb4c0a" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#bb4c0a"/></marker>
+<marker id="a49627d" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#49627d"/></marker>
+<marker id="aad384d" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#ad384d"/></marker>
+</defs>
+<rect x="0" y="0" width="1600" height="792" rx="0" fill="#fbfcfe" stroke="none" stroke-width="1.6"/>
+<text x="36" y="36" text-anchor="start" font-size="17" font-weight="700" fill="#225cc9">INKSPACE   /   FLOW 01</text>
+<text x="34" y="84" text-anchor="start" font-size="38" font-weight="700" fill="#142941">Artist journey</text>
+<text x="36" y="120" text-anchor="start" font-size="19" font-weight="500" fill="#475d74">Guests and signed-in artists can keep drawing without a connection once the editor is loaded.</text>
+<polyline points="837,69 879,69" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+<text x="890" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Main path</text>
+<polyline points="994,69 1036,69" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+<text x="1047" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Alternate</text>
+<rect x="1154" y="57" width="36" height="24" rx="5" fill="white" stroke="#49627d" stroke-width="2"/>
+<text x="1207" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Implemented</text>
+<rect x="1364" y="57" width="36" height="24" rx="5" fill="white" stroke="#49627d" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="1417" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Planned</text>
+<rect x="28" y="156" width="1544" height="158" rx="19" fill="#225cc908" stroke="#225cc944" stroke-width="1.6"/>
+<g transform="translate(85.5 205.5) scale(1.2083333333333333)"><path d="M24,1.61H14.06L12,5.16,9.94,1.61H0L12,22.39ZM12,14.08,5.16,2.23H9.59L12,6.41l2.41-4.18h4.43Z" fill="#059669"/></g>
+<text x="100" y="257" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Start</text>
+<rect x="28" y="350" width="1544" height="158" rx="19" fill="#225cc908" stroke="#225cc944" stroke-width="1.6"/>
+<g transform="translate(85.5 399.5) scale(1.2083333333333333)"><path d="M2 4h20v16H2zM2 16l6-6 6 6 4-4 4 4M16 8h1" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="100" y="451" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Workspace</text>
+<rect x="28" y="544" width="1544" height="158" rx="19" fill="#bb4c0a08" stroke="#bb4c0a44" stroke-width="1.6"/>
+<g transform="translate(85.5 593.5) scale(1.2083333333333333)"><path d="M7 18H6a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 0 9h-1M12 21V11m-4 4 4-4 4 4" fill="none" stroke="#bb4c0a" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="100" y="645" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Cloud</text>
+<g id="route-open-recent">
+<polyline points="374,235 411,235" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+</g>
+<g id="route-recent-restore">
+<polyline points="613,235 650,235" fill="none" stroke="#007c70" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a007c70)"/>
+</g>
+<g id="route-restore-edit">
+<polyline points="846,235 886,235" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+</g>
+<g id="route-edit-save">
+<polyline points="1082,235 1122,235" fill="none" stroke="#007c70" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a007c70)"/>
+</g>
+<g id="route-save-again">
+<polyline points="1318,235 1358,235" fill="none" stroke="#007c70" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a007c70)"/>
+</g>
+<g id="route-recent-blank">
+<polyline points="512,297 512,380" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+</g>
+<g id="route-edit-export">
+<polyline points="1059.52,284 1059.52,341.7 1220,341.7 1220,380" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+</g>
+<g id="route-export-copy">
+<polyline points="1318,429 1358,429" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+</g>
+<g id="route-edit-auth">
+<polyline points="984,284 984,367" fill="none" stroke="#bb4c0a" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#abb4c0a)"/>
+</g>
+<g id="route-auth-login">
+<polyline points="984,491 984,574" fill="none" stroke="#bb4c0a" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#abb4c0a)"/>
+</g>
+<g id="route-auth-upload">
+<polyline points="936.8,461.736 936.8,526 748,526 748,574" fill="none" stroke="#bb4c0a" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#abb4c0a)"/>
+</g>
+<g id="route-upload-load">
+<polyline points="650,623 610,623" fill="none" stroke="#bb4c0a" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#abb4c0a)"/>
+</g>
+<g id="route-load-resume">
+<polyline points="414,623 374,623" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
+</g>
+<g id="route-login-upload">
+<polyline points="886,623 846,623" fill="none" stroke="#bb4c0a" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#abb4c0a)"/>
+</g>
+<g id="route-offline-open">
+<polyline points="276,380 276,284" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+</g>
+<g id="route-blank-import">
+<polyline points="610,429 650,429" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+</g>
+<g id="route-blank-restore">
+<polyline points="568.64,380 568.64,335.88 689,335.88 689,284" fill="none" stroke="#007c70" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a007c70)"/>
+</g>
+<g id="route-import-restore">
+<polyline points="778.68,380 778.68,284" fill="none" stroke="#007c70" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a007c70)"/>
+</g>
+<g id="open">
+<rect x="179" y="187" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(264 208) scale(1)"><path d="M24,1.61H14.06L12,5.16,9.94,1.61H0L12,22.39ZM12,14.08,5.16,2.23H9.59L12,6.41l2.41-4.18h4.43Z" fill="#059669"/></g>
+<text x="276" y="257" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Open Inkspace</text>
+</g>
+<g id="recent">
+<path d="M512 174l100 61-100 61-100-61Z" fill="#225cc90b" stroke="#225cc9" stroke-width="2"/>
+<text x="512" y="230.5" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Local</text>
+<text x="512" y="251.5" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">save?</text>
+</g>
+<g id="restore">
+<rect x="651" y="187" width="194" height="96" rx="13" fill="white" stroke="#007c70" stroke-width="1.8"/>
+<g transform="translate(736 197) scale(1)"><path d="M3 3h14l4 4v14H3zM7 3v7h9V3M7 21v-7h10v7" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="748" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Open document</text>
+<text x="748" y="266" text-anchor="middle" font-size="14.5" font-weight="500" fill="#475d74">Restore latest if saved</text>
+</g>
+<g id="edit">
+<rect x="887" y="187" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(972 197) scale(1)"><path d="M3 7h18M3 17h18M8 4v6M16 14v6" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="984" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Draw and edit</text>
+<text x="984" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Guest or signed in</text>
+</g>
+<g id="save">
+<rect x="1123" y="187" width="194" height="96" rx="13" fill="white" stroke="#007c70" stroke-width="1.8"/>
+<g transform="translate(1208 197) scale(1)"><path d="M3 6a9 4 0 1 0 18 0 9 4 0 1 0-18 0M3 6v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="1220" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Autosave locally</text>
+<text x="1220" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">IndexedDB</text>
+</g>
+<g id="again">
+<rect x="1359" y="187" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(1444 197) scale(1)"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v6l4 2" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="1456" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Reopen locally</text>
+<text x="1456" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Continue editing</text>
+</g>
+<g id="offline">
+<rect x="179" y="381" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8" stroke-dasharray="7 5"/>
+<g transform="translate(264 391) scale(1)"><path d="M7 18H6a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 0 9h-1M12 21V11m-4 4 4-4 4 4" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="276" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Offline startup</text>
+<text x="276" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Cached editor</text>
+</g>
+<g id="blank">
+<rect x="415" y="381" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(500 391) scale(1)"><path d="M2 4h20v16H2zM2 16l6-6 6 6 4-4 4 4M16 8h1" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="512" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">New canvas</text>
+<text x="512" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">1280 × 800</text>
+</g>
+<g id="import">
+<rect x="651" y="381" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(736 391) scale(1)"><path d="M3 21l2-7L17 2l5 5-12 12z M14 5l5 5M5 14l5 5" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="748" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Import .inkproj</text>
+<text x="748" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Open a local copy</text>
+</g>
+<g id="auth">
+<path d="M984 368l100 61-100 61-100-61Z" fill="#bb4c0a0b" stroke="#bb4c0a" stroke-width="2"/>
+<text x="984" y="435" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Signed in?</text>
+</g>
+<g id="export">
+<rect x="1123" y="381" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(1208 391) scale(1)"><path d="M5 2h9l5 5v15H5zM13 2v6h6M9 12h6M9 16h6" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="1220" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Export artwork</text>
+<text x="1220" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">PNG or .inkproj</text>
+</g>
+<g id="copy">
+<rect x="1359" y="381" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(1444 391) scale(1)"><path d="M5 2h9l5 5v15H5zM13 2v6h6M9 12h6M9 16h6" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="1456" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Download file</text>
+<text x="1456" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Local copy</text>
+</g>
+<g id="resume">
+<rect x="179" y="575" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<g transform="translate(264 585) scale(1)"><path d="M2 4h20v16H2zM2 16l6-6 6 6 4-4 4 4M16 8h1" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="276" y="630" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Resume editing</text>
+<text x="276" y="654" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Local canvas</text>
+</g>
+<g id="load">
+<rect x="415" y="575" width="194" height="96" rx="13" fill="white" stroke="#bb4c0a" stroke-width="1.8"/>
+<g transform="translate(500 585) scale(1)"><path d="M7 18H6a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 0 9h-1M12 21V11m-4 4 4-4 4 4" fill="none" stroke="#bb4c0a" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="512" y="630" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Open cloud file</text>
+<text x="512" y="654" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Choose a project</text>
+</g>
+<g id="upload">
+<rect x="651" y="575" width="194" height="96" rx="13" fill="white" stroke="#bb4c0a" stroke-width="1.8"/>
+<g transform="translate(736 585) scale(1)"><path d="M7 18H6a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 0 9h-1M12 21V11m-4 4 4-4 4 4" fill="none" stroke="#bb4c0a" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="748" y="630" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Save to cloud</text>
+<text x="748" y="654" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Manual upload</text>
+</g>
+<g id="login">
+<rect x="887" y="575" width="194" height="96" rx="13" fill="white" stroke="#bb4c0a" stroke-width="1.8"/>
+<g transform="translate(972 585) scale(1)"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3" fill="none" stroke="#bb4c0a" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="984" y="630" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Sign in</text>
+<text x="984" y="654" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Register or log in</text>
+</g>
+<text x="631.5" y="225" text-anchor="middle" font-size="15" font-weight="700" fill="#007c70">Yes</text>
+<text x="522" y="343.5" text-anchor="start" font-size="15" font-weight="700" fill="#225cc9">No</text>
+<text x="994" y="330.5" text-anchor="start" font-size="15" font-weight="700" fill="#bb4c0a">Cloud</text>
+<text x="994" y="537.5" text-anchor="start" font-size="15" font-weight="700" fill="#bb4c0a">No</text>
+<text x="847.12" y="514.06" text-anchor="middle" font-size="15" font-weight="700" fill="#bb4c0a">Yes</text>
+<text x="866" y="613" text-anchor="middle" font-size="15" font-weight="700" fill="#bb4c0a">Save</text>
+<text x="36" y="768" text-anchor="start" font-size="17" font-weight="500" fill="#475d74">Offline launch needs the planned app cache. Opening a cloud project requires a connection.</text>
+</svg>

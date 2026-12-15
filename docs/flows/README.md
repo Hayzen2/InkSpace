@@ -1,0 +1,28 @@
+# Inkspace system flows
+
+Solid outlines show behavior in the starter. Dashed outlines show planned work. Follow the solid arrows for the main path and the dashed arrows for alternatives, recovery, and fallbacks. A dashed arrow can lead to a feature that already works.
+
+| Flow | Archify source | What to look for |
+| --- | --- | --- |
+| [Artist journey](01-user-journey.svg) | [JSON](01-user-journey.json) | Guests can draw and save locally. Offline startup requires the planned cache. |
+| [Drawing and rendering](02-drawing-rendering.svg) | [JSON](02-drawing-rendering.json) | Rust runs inside the browser. Canvas 2D handles strokes if the module fails to load. |
+| [Layer editing and history](03-layer-editing.svg) | [JSON](03-layer-editing.json) | Hidden layers block painting. Undo and redo currently cover strokes. |
+| [Local autosave and recovery](04-autosave-recovery.svg) | [JSON](04-autosave-recovery.json) | IndexedDB holds the latest save per project. Older checkpoints and OPFS are planned. |
+| [Cloud save and synchronization](05-cloud-sync.svg) | [JSON](05-cloud-sync.json) | Manual uploads and proposed opt-in synchronization have separate paths. |
+| [Authentication and project access](06-authentication.svg) | [JSON](06-authentication.json) | A JWT identifies the caller. Existing projects also require an owner match. |
+| [Project import and export](07-import-export.svg) | [JSON](07-import-export.json) | Native archives preserve layers. PNG export flattens them. |
+
+## Editing and rebuilding
+
+Each JSON file is an Archify v2 workflow. Edit its labels, nodes, and edges. The [landscape renderer](render.mjs) uses the same models and the embedded logos from [system.svg](../architecture/system.svg). It draws decision diamonds for the decision icon, purple processing nodes for the active icon, and dashed outlines for the Planned tag. Adjust the corresponding routing entries when moving or adding branches. The native Archify viewer uses its own automatic layout.
+
+From the project root, run `node docs/flows/render.mjs` with Node 22 or later to regenerate the seven self-contained SVGs. Each SVG can also be edited directly in a vector editor. Regeneration overwrites direct edits.
+
+## Source notes
+
+- [Artist workspace](../../frontend/src/App.vue) and [document defaults](../../frontend/src/editor/model.ts) govern startup, new canvases and local recovery. A user can also choose New or Open after restoration. See [tasks](../tasks.md) T009–T012 and T072.
+- [Drawing engine](../../frontend/src/editor/engine.ts), [WASM adapter](../../frontend/src/editor/wasm-brush.ts) and [Rust brush](../../rust/ink-brush/src/lib.rs) cover the stroke pipeline. Input control is currently split between the editor and engine. T019–T025 cover input and tablet verification. T036 and T043–T046 cover locking and broader history.
+- [Project archives](../../frontend/src/lib/projects.ts) and the workspace handle local persistence. The save timer resets after each change. Serialization during a stroke fails and leaves edits pending. T062–T071 cover storage, recovery and quota handling.
+- [Cloud client](../../frontend/src/lib/cloud.ts), [project API](../../backend/src/main/java/dev/inkspace/api/project/ProjectController.java), [storage service](../../backend/src/main/java/dev/inkspace/api/storage/ObjectStorageService.java) and [schema](../architecture/database.svg) define manual saves. An update checks ownership before file validation. A create validates the file and assigns the JWT owner. Existing uploads reuse the object key. T080–T090 cover versioning and optional sync.
+- [Authentication](../../backend/src/main/java/dev/inkspace/api/auth/AuthController.java) and [Spring Security](../../backend/src/main/java/dev/inkspace/api/config/SecurityConfig.java) issue and check bearer tokens. The project access example uses an existing project. Listing filters by owner. T075–T077 cover hardening and tests.
+- [File commands](../../frontend/src/App.vue) and [archive validation](../../frontend/src/lib/projects.ts) support native import and export plus PNG export. T060–T061 cover image formats. T118–T121 limit planned PSD support to tested features.

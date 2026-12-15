@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "Inkspace · PostgreSQL project metadata",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "database.html"
+  },
+  "layout": {
+    "mode": "grid",
+    "gapX": 128
+  },
+  "entities": [
+    {
+      "id": "app_users",
+      "label": "app_users",
+      "tag": "Accounts",
+      "row": 0,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "key": "pk"
+        },
+        {
+          "name": "email",
+          "type": "VARCHAR(254)",
+          "key": "uk"
+        },
+        {
+          "name": "password_hash",
+          "type": "VARCHAR(100)"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ"
+        }
+      ]
+    },
+    {
+      "id": "projects",
+      "label": "projects",
+      "tag": "Artwork",
+      "row": 0,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "UUID",
+          "key": "pk"
+        },
+        {
+          "name": "owner_id",
+          "type": "UUID",
+          "key": "fk",
+          "references": "app_users.id"
+        },
+        {
+          "name": "title",
+          "type": "VARCHAR(120)"
+        },
+        {
+          "name": "object_key",
+          "type": "VARCHAR(300)"
+        },
+        {
+          "name": "size_bytes",
+          "type": "BIGINT"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMPTZ"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "ownership",
+      "from": "projects",
+      "to": "app_users",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "label": "owned by",
+      "identifying": false
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "PostgreSQL · Flyway V1",
+      "items": [
+        "All columns are required.",
+        "Deleting a user cascades to project rows."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "MinIO · Object storage",
+      "items": [
+        "projects.object_key resolves to {owner_id}/{id}.inkproj",
+        "The API replaces the ZIP at the same key."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Planned · T080–083",
+      "items": [
+        "Immutable versions and per-version object keys",
+        "No version table in V1."
+      ]
+    }
+  ]
+}
