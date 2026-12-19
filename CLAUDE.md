@@ -25,10 +25,46 @@ See `README.md` for how to run the app.
 ## Playwright: max 2 workers
 
 - **Never run Playwright with more than 2 workers.** `frontend/playwright.config.ts` sets `workers: 2`. Don't raise it. Don't pass `--workers` above 2, and don't pass `--fully-parallel`.
-- When you run a subset, pass the limit explicitly: `npx playwright test tests/canvas.spec.ts --project=chromium --workers=2`.
-- Run `--project=chromium` first while you iterate. Run all three browsers (chromium, firefox and webkit) only before a commit that touches the UI.
-- Visual baselines live in `tests/baselines/` and run on chromium only. Only run `--update-snapshots` when a visual change is intended, and say in the commit which baselines changed.
 - When you use the Playwright MCP browser tools, open one browser session at a time and close it when you're done (`browser_close`).
+
+### Test against a fresh build
+
+Playwright tests the built `dist` through `vite preview`, with `reuseExistingServer: true`. So:
+
+- Run `npm run build` before any targeted `npx playwright test` run. Without it you test the previous build. `npm run e2e` rebuilds, but it always runs the whole suite.
+- Make sure no old `vite preview` server is still running on port 4173. Playwright reuses it and tests whatever build it serves.
+
+### Run only what's relevant, in tiers
+
+Run these from `frontend/`:
+
+| When | What to run |
+|---|---|
+| While iterating | Only the related specs, on chromium: `npx playwright test tests/canvas.spec.ts --project=chromium --workers=2` |
+| Before a commit that touches UI | The related specs on all browsers (drop `--project`), plus the full suite on chromium: `npx playwright test --project=chromium --workers=2` |
+| Before a push, or after shared changes | The full suite on all three browsers: `npx playwright test --workers=2` |
+
+Shared changes are those that can break any screen: Pinia stores, the app or studio shell, the shared dropdown, persistence (IndexedDB or `.inkproj`), theme, global styles or Tailwind config.
+
+Pure logic changes with Vitest coverage, and backend-only or Rust-only changes, don't need E2E. If the WASM brush bridge changed, run `studio`.
+
+### Which specs cover what
+
+| Area changed | Specs |
+|---|---|
+| New-canvas dialog, presets, print units, the canvas sheet | `canvas` |
+| Studio menu commands, document tabs, closing documents | `controls` |
+| Dropdowns, comboboxes, listboxes | `dropdown` |
+| Drawing, erasing, undo/redo, layers, viewport, export, local recovery, library, account states, mobile drawer, theme | `studio` |
+| Storage failures, motion, pinch/touch navigation | `recovery` |
+| Library and gallery layout stability | `stability` |
+| Any visible layout change | `visual` (chromium only) |
+
+If a change spans several rows, run each spec they list. If no row fits, run the full chromium suite.
+
+### Visual baselines
+
+Visual baselines live in `tests/baselines/` and run on chromium only. Only run `--update-snapshots` when a visual change is intended, and say in the commit which baselines changed.
 
 ## Design and UI work: use the skills
 
@@ -55,7 +91,7 @@ Other skills to use:
   - Write the subject in the imperative and lower case, with no trailing period and at most about 72 characters.
 - Make one logical change per commit, and don't mix unrelated work.
 - Before you commit, run the checks for each area you touched:
-  - Frontend: `npm run build`, `npm test` and `npm run lint`, plus the Playwright suite (2 workers) if the UI changed.
+  - Frontend: `npm run build`, `npm test` and `npm run lint`, plus the pre-commit E2E tier above if the UI changed.
   - Rust: `cargo test`.
   - Backend: `mvn -B test`.
   - Don't commit if a check fails. Fix the cause, or tell the user.
