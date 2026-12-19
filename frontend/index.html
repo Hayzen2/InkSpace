@@ -2,10 +2,31 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#15171d" />
-    <meta name="description" content="Inkspace: a local-first painting studio in your browser." />
-    <title>Inkspace — Drawing Studio</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Inkspace · Drawing Studio</title>
+    <link rel="icon" href="/ink.svg" />
+    <script>
+      try {
+        document.documentElement.dataset.theme =
+          localStorage.getItem('ink-theme') || 'system'
+      } catch {}
+    </script>
+    <style>
+      html {
+        background: #f7f4ee;
+      }
+      html[data-theme='dark'] {
+        background: #141d22;
+      }
+      @media (prefers-color-scheme: dark) {
+        html:not([data-theme='light']) {
+          background: #141d22;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>

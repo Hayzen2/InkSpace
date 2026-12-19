@@ -1,0 +1,322 @@
+import { test, expect, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import { unzipSync, strFromU8 } from 'fflate'
+import AxeBuilder from '@axe-core/playwright'
+
+const button = (p: Page, name: string) =>
+  p.getByRole('button', { name, exact: true })
+const field = (p: Page, name: string) => p.getByLabel(name, { exact: true })
+const create = (p: Page) => button(p, 'Create canvas')
+const errors = new WeakMap<Page, string[]>()
+test.beforeEach(async ({ page }) => {
+  const problems: string[] = []
+  errors.set(page, problems)
+  page.on('pageerror', (err) => problems.push(err.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error') problems.push(m.text())
+  })
+  page.on('response', (res) => {
+    if (res.status() >= 400) problems.push(res.url())
+  })
+  await page.goto('/')
+  await expect(page.getByText('Red Fuji')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await button(page, 'New canvas').click()
+  await expect(create(page)).toBeVisible()
+})
+test.afterEach(({ page }) => expect(errors.get(page)).toEqual([]))
+
+test('print units, resolution, aspect lock and orientation', async ({
+  page: p,
+}) => {
+  const width = field(p, 'Width'),
+    height = field(p, 'Height')
+  const dpi = field(p, 'Resolution'),
+    units = field(p, 'Units')
+  await field(p, 'Preset category').selectOption('Print')
+  await button(p, 'A4').click()
+  await expect(p.getByText('2480 × 3508 px')).toBeVisible()
+  await dpi.selectOption('600')
+  await expect(p.getByText('4961 × 7016 px')).toBeVisible()
+  await expect(create(p)).toBeDisabled()
+  await dpi.selectOption('150')
+  await units.selectOption('cm')
+  await expect(width).toHaveValue('21')
+  await expect(height).toHaveValue('29.7')
+  await units.selectOption('in')
+  await width.fill('4')
+  await height.fill('6')
+  await dpi.selectOption('300')
+  await expect(p.getByText('1200 × 1800 px')).toBeVisible()
+  await units.selectOption('px')
+  await dpi.selectOption('custom')
+  await field(p, 'Custom DPI').fill('240')
+  await expect(width).toHaveValue('1200')
+  await button(p, 'Landscape orientation').click()
+  await expect(width).toHaveValue('1800')
+  await button(p, 'Lock aspect ratio').click()
+  await width.fill('900')
+  await expect(height).toHaveValue('600')
+  await button(p, 'Swap width and height').click()
+  await height.fill('1500')
+  await expect(width).toHaveValue('1000')
+  await button(p, 'Portrait orientation').click()
+  const paper = (await p.locator('.proof-paper').boundingBox())!
+  expect(paper.width / paper.height).toBeCloseTo(2 / 3, 2)
+  await field(p, 'Custom DPI').fill('0')
+  await expect(create(p)).toBeDisabled()
+})
+
+test('search, comic guidance, invalid settings and memory warnings', async ({
+  page: p,
+}) => {
+  await field(p, 'Search presets').fill('webtoon')
+  await button(p, 'Long webtoon').click()
+  await expect(p.getByText(/Print-safe areas/)).toBeVisible()
+  await expect(p.getByRole('alert')).toContainText('4096')
+  await expect(create(p)).toBeDisabled()
+  await button(p, 'Webtoon strip').click()
+  await expect(create(p)).toBeEnabled()
+  await field(p, 'Preset category').selectOption('Custom')
+  await button(p, 'Custom size').click()
+  for (const v of ['', '-1', '0', '2.5', '4097']) {
+    await field(p, 'Width').fill(v)
+    await expect(create(p)).toBeDisabled()
+  }
+  await field(p, 'Width').fill('4096')
+  await field(p, 'Height').fill('4096')
+  await expect(p.getByText('64.00 MiB / layer')).toBeVisible()
+  await expect(p.getByText(/High memory use/)).toBeVisible()
+  await expect(create(p)).toBeEnabled()
+  await field(p, 'Project name').fill('   ')
+  await expect(create(p)).toBeDisabled()
+})
+
+test('save, rename, reuse, recent settings and deletion', async ({
+  page: p,
+}) => {
+  await field(p, 'Width').fill('606')
+  await button(p, 'Transparent').click()
+  await button(p, 'Save preset').click()
+  await field(p, 'Preset name').fill('Test page')
+  await button(p, 'Save').click()
+  await button(p, 'Rename Test page').click()
+  await field(p, 'Preset name').fill('Ink page')
+  await button(p, 'Rename').click()
+  await expect(button(p, 'Ink page')).toBeVisible()
+  await p.reload()
+  await button(p, 'New canvas').click()
+  await field(p, 'Preset category').selectOption('Saved Presets')
+  await button(p, 'Ink page').click()
+  await expect(field(p, 'Width')).toHaveValue('606')
+  await expect(button(p, 'Transparent')).toHaveAttribute('aria-pressed', 'true')
+  await create(p).click()
+  await expect(p.getByText('Saved locally')).toBeVisible()
+  await button(p, 'New canvas').click()
+  await field(p, 'Preset category').selectOption('Recent')
+  await button(p, 'Ink page').click()
+  await expect(field(p, 'Width')).toHaveValue('606')
+  await field(p, 'Preset category').selectOption('Saved Presets')
+  await button(p, 'Delete Ink page').click()
+  await button(p, 'Delete').click()
+  await expect(button(p, 'Ink page')).toHaveCount(0)
+})
+
+for (const transparent of [true, false])
+  test(
+    'document and PNG preserve ' +
+      (transparent ? 'transparency' : 'custom color'),
+    async ({ page: p }) => {
+      await field(p, 'Project name').fill('Density test')
+      await field(p, 'Width').fill('96')
+      await field(p, 'Height').fill('48')
+      await field(p, 'Resolution').selectOption('350')
+      await button(p, transparent ? 'Transparent' : 'Custom').click()
+      if (!transparent)
+        await field(p, 'Background color').evaluate((e: HTMLInputElement) => {
+          e.value = '#14789a'
+          e.dispatchEvent(new Event('input', { bubbles: true }))
+        })
+      await create(p).click()
+      const canvas = p.locator('canvas')
+      await expect(canvas).toHaveAttribute('width', '96')
+      await expect(canvas).toHaveAttribute('height', '48')
+      const pixel = () =>
+        canvas.evaluate((c: HTMLCanvasElement) =>
+          Array.from(c.getContext('2d')!.getImageData(0, 0, 1, 1).data),
+        )
+      const expected = transparent ? [0, 0, 0, 0] : [20, 120, 154, 255]
+      await expect.poll(pixel).toEqual(expected)
+      await expect(p.getByText('Saved locally')).toBeVisible()
+      await p.reload()
+      await p.getByText('Density test', { exact: true }).click()
+      await expect.poll(pixel).toEqual(expected)
+      async function download(name: string) {
+        await button(p, 'Export').click()
+        const file = p.waitForEvent('download')
+        await button(p, name).click()
+        return readFile(await (await file).path())
+      }
+      const project = JSON.parse(
+        strFromU8(
+          unzipSync(await download('Download .inkproj'))['project.json'],
+        ),
+      )
+      expect(project).toMatchObject({
+        dpi: 350,
+        width: 96,
+        height: 48,
+        background: transparent ? 'transparent' : '#14789a',
+      })
+      const png = await download('Download PNG')
+      const index = png.indexOf('pHYs')
+      expect(index).toBeGreaterThan(0)
+      expect(png.readUInt32BE(index + 4)).toBe(Math.round(350 / 0.0254))
+      expect(
+        await p.evaluate(async (data) => {
+          const img = new Image()
+          img.src = 'data:image/png;base64,' + data
+          await img.decode()
+          const ctx = document.createElement('canvas').getContext('2d')!
+          ctx.drawImage(img, 0, 0)
+          return Array.from(ctx.getImageData(0, 0, 1, 1).data)
+        }, png.toString('base64')),
+      ).toEqual(expected)
+    },
+  )
+
+test('keyboard, focus restoration, and accessible dialog', async ({
+  page: p,
+  browserName,
+}) => {
+  await expect(field(p, 'Project name')).toBeFocused()
+  await p.keyboard.press('Tab')
+  await expect(field(p, 'Width')).toBeFocused()
+  if (browserName === 'chromium') {
+    const a = await new AxeBuilder({ page: p })
+      .include('dialog.creation')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+      .analyze()
+    expect(
+      a.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
+    ).toEqual([])
+  }
+  await p.keyboard.press('Escape')
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await button(p, 'New canvas').focus()
+  await p.keyboard.press('Enter')
+  await p.keyboard.press('Escape')
+  await expect(button(p, 'New canvas')).toBeFocused()
+})
+
+test('responsive canvas sheet and stable preview during edits', async ({
+  page: p,
+}) => {
+  for (const [width, height] of [
+    [1440, 900],
+    [1280, 720],
+    [1024, 768],
+    [768, 1024],
+    [430, 932],
+    [390, 844],
+    [360, 800],
+    [800, 360],
+  ]) {
+    await p.setViewportSize({ width, height })
+    await p.emulateMedia({ colorScheme: width % 3 === 0 ? 'dark' : 'light' })
+    const dialog = p.getByRole('dialog')
+    await expect(create(p)).toBeInViewport({ ratio: 1 })
+    if (width < 760) {
+      await p.getByRole('button', { name: /Presets/ }).click()
+      await field(p, 'Preset category').selectOption('Digital')
+      await button(p, '4K UHD').click()
+    }
+    const bounds = await create(p).boundingBox()
+    await field(p, 'Width').fill('1000')
+    await field(p, 'Resolution').selectOption('custom')
+    await button(p, 'Custom').click()
+    await expect(field(p, 'Background color')).toBeVisible()
+    await expect(create(p)).toHaveJSProperty('disabled', false)
+    expect(await create(p).boundingBox()).toEqual(bounds)
+    expect(
+      await dialog.evaluate((el) =>
+        [
+          el,
+          ...el.querySelectorAll(
+            '.maker,.creation-scroll,.configuration,.sizing,.maker-bottom,.resolution,.backgrounds',
+          ),
+        ].every((n) => n.scrollWidth <= n.clientWidth + 1),
+      ),
+    ).toBe(true)
+    expect(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width)
+    await button(p, 'White').click()
+    await field(p, 'Resolution').selectOption('96')
+  }
+})
+
+test('motion respects preference and edits keep a stable preview and footer', async ({
+  page: p,
+}) => {
+  const dialog = p.getByRole('dialog')
+  await expect(dialog).toHaveCSS('animation-name', 'none')
+  await p.keyboard.press('Escape')
+  await p.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'dark' })
+  await button(p, 'New canvas').click()
+  await expect(dialog).toHaveCSS('animation-name', 'enter')
+  await dialog.evaluate(async (el) => {
+    await Promise.all(
+      el.getAnimations({ subtree: true }).map((a) => a.finished),
+    )
+    const proof = el.querySelector('.proof')!,
+      footer = el.querySelector('.maker-bottom')!
+    const start = proof.getBoundingClientRect(),
+      bottom = footer.getBoundingClientRect()
+    const results = { frames: 0, unstable: 0, shift: 0 }
+    Object.assign(window, { results })
+    if (PerformanceObserver.supportedEntryTypes.includes('layout-shift')) {
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries())
+          results.shift += Reflect.get(entry, 'value')
+      }).observe({ type: 'layout-shift' })
+    }
+    function sample() {
+      const r = proof.getBoundingClientRect()
+      results.frames++
+      if (
+        !el.isConnected ||
+        r.x !== start.x ||
+        r.y !== start.y ||
+        r.width !== start.width ||
+        r.height !== start.height ||
+        footer.getBoundingClientRect().y !== bottom.y ||
+        getComputedStyle(el).opacity !== '1' ||
+        !proof.querySelector('.proof-paper')?.getBoundingClientRect().height
+      )
+        results.unstable++
+      requestAnimationFrame(sample)
+    }
+    sample()
+  })
+  for (const name of [
+    'Portrait',
+    'Square',
+    'Landscape',
+    'Transparent',
+    'White',
+  ])
+    await button(p, name).click()
+  await p.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  )
+  const results = await p.evaluate(() => Reflect.get(window, 'results'))
+  expect(results.frames).toBeGreaterThan(1)
+  expect(results.unstable).toBe(0)
+  expect(results.shift).toBe(0)
+  await button(p, 'Cancel').click()
+  await expect(dialog).toHaveCount(0)
+})

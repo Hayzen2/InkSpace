@@ -1,0 +1,498 @@
+.studio {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--panel);
+  font-size: 13px;
+  --bar: 48px;
+  --rail: 52px;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  font-variant-numeric: tabular-nums;
+}
+.studio .mobile {
+  display: none;
+}
+.studio .appbar button.primary {
+  padding-inline: 12px;
+}
+.studio .inspector-body {
+  min-height: 0;
+}
+.studio .inspector-body header input[type='search'] {
+  flex: 1;
+}
+.studio .inspector-body .preset {
+  padding: 0 4px;
+}
+.studio .inspector-body label input {
+  display: block;
+}
+.studio .inspector-body nav button {
+  padding: 0;
+}
+.studio .inspector-body nav {
+  flex-wrap: wrap;
+}
+.studio .inspector-body .layer button {
+  padding: 0 4px;
+}
+.studio .inspector-body select {
+  width: auto;
+}
+.studio .inspector-body input[type='color'] {
+  padding: 0;
+}
+.studio .context button {
+  flex: none;
+}
+.studio .rail button:last-child {
+  order: -1;
+}
+.studio :is(header, footer) {
+  gap: 4px;
+}
+.appbar,
+.context,
+.status {
+  padding: 0 12px;
+  height: var(--bar);
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.appbar img {
+  width: 28px;
+}
+.tabs {
+  flex: 1;
+  flex-wrap: nowrap;
+  overflow: auto;
+  scrollbar-width: thin;
+  gap: 2px;
+  min-width: 0;
+  overflow-y: hidden;
+}
+.tabs > div {
+  flex: none;
+  margin-inline: 2px;
+  scroll-margin-inline: 2px;
+  max-width: calc(100% - 4px);
+  gap: 0;
+  border-radius: var(--radius);
+  background-color: var(--bg);
+  transition: background-color var(--fast);
+  animation: fade var(--medium);
+}
+.tabs span {
+  max-width: 180px;
+}
+.tabs > div button:first-child {
+  justify-content: flex-start;
+  padding-inline: 12px 6px;
+}
+.tabs .tab-close {
+  flex: none;
+  --rest: transparent;
+  --hot: transparent;
+  --down: transparent;
+}
+.tabs .tab-close svg {
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  stroke-width: 2.25;
+  border-radius: 5px;
+  background-color: color-mix(in srgb, currentColor 9%, transparent);
+  transition: background-color var(--fast);
+}
+.tabs .tab-close:is(:hover, :focus-visible) svg {
+  background-color: color-mix(in srgb, currentColor 19%, transparent);
+}
+.tabs .tab-close:active svg {
+  background-color: color-mix(in srgb, currentColor 28%, transparent);
+}
+.context {
+  background: var(--bg);
+}
+.context i {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+}
+.context label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 16px;
+  min-width: 0;
+}
+.context input[type='range'] {
+  width: clamp(70px, 10vw, 160px);
+}
+output {
+  min-width: 48px;
+  text-align: center;
+}
+.bench {
+  flex: 1;
+  display: flex;
+  position: relative;
+  min-height: 0;
+}
+.rail {
+  flex: none;
+  width: var(--rail);
+  flex-direction: column;
+  flex-wrap: nowrap;
+  overflow: auto;
+  padding: 8px 0;
+  gap: 4px;
+  scrollbar-width: none;
+}
+.rail button {
+  flex: none;
+}
+.rail button:nth-child(3),
+.rail button:nth-child(6) {
+  margin-top: 12px;
+}
+.viewport {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  min-width: 0;
+  background: var(--stage);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+.viewport canvas {
+  max-width: none;
+  flex: none;
+  outline: 1px solid rgb(0 0 0 / 14%);
+}
+.status {
+  border-top: 1px solid var(--line);
+  height: 40px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.status .desktop {
+  width: 280px;
+}
+.focus :is(.rail, .appbar, .context, .status) {
+  display: none;
+}
+.exit {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: var(--panel);
+}
+.studio aside {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+}
+.flipped .bench {
+  flex-direction: row-reverse;
+}
+.handle {
+  position: absolute;
+  left: -4px;
+  width: 8px;
+  top: 0;
+  bottom: 0;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.flipped .handle {
+  right: -4px;
+  left: auto;
+}
+.handle:hover {
+  background: color-mix(in srgb, var(--muted) 32%, transparent);
+}
+aside > nav {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.inspector-body {
+  overflow: auto;
+  padding: 16px;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+.inspector-body > * + *,
+.inspector-body details > * + * {
+  margin-top: 12px;
+}
+.inspector-body > h3 {
+  color: var(--muted);
+  animation: enter var(--medium) var(--ease);
+}
+.inspector-body label {
+  text-transform: capitalize;
+}
+.inspector-body select {
+  flex: 1 0 92px;
+}
+.inspector-body nav {
+  gap: 2px;
+}
+.layer {
+  padding: 4px 0;
+  border-radius: var(--radius);
+  transition: background-color var(--fast);
+}
+.tabs > div.current,
+.layer.current {
+  background-color: var(--selected);
+}
+.tabs > div button[aria-pressed],
+.layer button[aria-pressed] {
+  --rest: transparent;
+}
+.studio .context button[aria-expanded='true'] {
+  --rest: transparent;
+  --hot: var(--hover-surface);
+  --down: var(--pressed-surface);
+}
+.layer button:first-child {
+  color: var(--muted);
+  --hot: var(--hover-surface);
+  --down: var(--pressed-surface);
+}
+.layer.current button:first-child {
+  color: var(--selection-text);
+  --hot: var(--selection-hover);
+  --down: var(--selection-pressed);
+}
+.layer.over {
+  background-color: var(--pressed-surface);
+}
+.layer button + button,
+.preset {
+  flex: 1;
+  justify-content: start;
+}
+.layer img {
+  width: 36px;
+  height: 32px;
+  background: white;
+  object-fit: contain;
+  flex: none;
+}
+.preset {
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.preset + button[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.preset svg {
+  width: 44%;
+  height: 32px;
+}
+.navigator {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.navigator button {
+  width: 100%;
+  --rest: var(--stage);
+  padding: 8px;
+}
+.navigator img {
+  height: 104px;
+  object-fit: contain;
+}
+.channel {
+  display: grid;
+  grid-template-columns: 16px 1fr 36px;
+  align-items: center;
+  gap: 8px;
+}
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+.swatches button {
+  min-width: 0;
+  padding: 0;
+  border-radius: 4px;
+  outline-offset: 1px;
+}
+.swatches button:hover:not(:focus-visible) {
+  outline: 1px solid var(--muted);
+}
+.swatches button:active {
+  outline: 2px solid var(--ink);
+}
+.swatches svg {
+  color: var(--panel);
+  background: var(--ink);
+  border-radius: 50%;
+  padding: 2px;
+}
+.sv {
+  height: 132px;
+  position: relative;
+  background-image:
+    linear-gradient(transparent, black),
+    linear-gradient(90deg, white, transparent);
+  touch-action: none;
+  cursor: crosshair;
+}
+.sv i {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid white;
+  outline: 1px solid black;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.slide-enter-active,
+.slide-leave-active {
+  transition:
+    transform var(--slow) var(--ease),
+    opacity var(--medium);
+}
+.slide-enter-from,
+.slide-leave-to {
+  transform: translateX(12px);
+  opacity: 0;
+}
+@media (max-width: 1050px) {
+  .studio {
+    --control: 44px;
+  }
+  .studio .mobile {
+    display: flex;
+  }
+  .studio .desktop,
+  .studio .context label.desktop {
+    display: none;
+  }
+  .studio aside {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    box-shadow: var(--shadow);
+    z-index: 2;
+    max-width: 95vw;
+  }
+  .studio.flipped aside {
+    right: auto;
+    left: 0;
+  }
+  .status {
+    height: 44px;
+  }
+  .studio .context label {
+    margin: 0;
+    flex: 1;
+  }
+  .context input[type='range'] {
+    flex: 1;
+    min-width: 0;
+  }
+  .tabs span {
+    max-width: 140px;
+  }
+}
+@media (max-width: 720px) {
+  .studio .bench,
+  .studio.flipped .bench {
+    flex-direction: column;
+  }
+  .studio :is(.appbar, .context, .status) {
+    gap: 0;
+    padding: 0 4px;
+  }
+  .studio .appbar img {
+    display: none;
+  }
+  .studio .appbar > button {
+    padding: 0;
+  }
+  .tabs {
+    scrollbar-width: none;
+  }
+  .tabs > div button:first-child {
+    padding-inline: 8px 0;
+  }
+  .studio .context label {
+    position: relative;
+    display: block;
+    font-size: 11px;
+    height: 44px;
+    padding: 0 4px;
+  }
+  .context label output {
+    float: right;
+    min-width: 0;
+  }
+  .context input[type='range'] {
+    position: absolute;
+    inset: 8px 4px auto;
+    width: calc(100% - 8px);
+    height: 36px;
+  }
+  .rail {
+    order: 2;
+    flex-direction: row;
+    width: 100%;
+    gap: 0;
+    padding: 2px 4px;
+    justify-content: space-between;
+  }
+  .rail button:nth-child(n) {
+    margin: 0;
+  }
+  .studio aside,
+  .studio.flipped aside {
+    top: auto;
+    left: 0;
+    right: 0;
+    width: 100% !important;
+    max-width: none;
+    max-height: 100%;
+    border-radius: 12px 12px 0 0;
+  }
+  .slide-enter-from,
+  .slide-leave-to {
+    transform: translateY(28px);
+  }
+  .status {
+    font-size: 11px;
+  }
+  .studio .status button:last-child {
+    padding: 0 6px;
+    margin-left: 6px;
+  }
+  .studio .status output {
+    min-width: 36px;
+  }
+}
+@media (max-height: 500px) {
+  .studio .status {
+    display: none;
+  }
+  .studio .rail {
+    padding: 0;
+  }
+  .studio .context {
+    height: 44px;
+  }
+}
