@@ -21,3 +21,8 @@ Thumbs.db
 # wasm-pack compiled artifacts (built by Docker or locally)
 frontend/public/wasm/
 rust/**/target/
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
