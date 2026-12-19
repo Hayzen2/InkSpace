@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Dropdown from './Dropdown.vue'
 import { computed, ref, reactive, nextTick, onMounted, onUnmounted } from 'vue'
 import {
   Search,
@@ -180,14 +181,16 @@ function edit(axis: 'width' | 'height', e: Event) {
       draft.unit === 'px' ? Math.round(other) : Number(other.toFixed(8))
   }
 }
-function changeUnit(e: Event) {
-  const unit = (e.target as HTMLSelectElement).value as Unit
+function changeUnit(unit: Unit) {
   for (const k of ['width', 'height'] as const)
     draft[k] = convert(draft[k], draft.unit, unit, draft.dpi)
   draft.unit = unit
 }
-function resolution(e: Event) {
-  const value = (e.target as HTMLSelectElement).value
+const dpiOptions = [...resolutions.map(String), 'custom']
+const dpiLabels = Object.fromEntries(
+  dpiOptions.map((d) => [d, d === 'custom' ? 'Custom' : d + ' DPI']),
+)
+function resolution(value: string) {
   customDpi.value = value === 'custom'
   if (!customDpi.value) draft.dpi = Number(value)
   else nextTick(() => inputDpi.value?.select())
@@ -343,13 +346,12 @@ onUnmounted(() =>
             placeholder="Search all presets"
           />
         </div>
-        <select
-          aria-label="Preset category"
+        <Dropdown
+          label="Preset category"
+          :options="categories"
           v-model="category"
-          @change="query = ''"
-        >
-          <option v-for="group in categories" :key="group">{{ group }}</option>
-        </select>
+          @update:model-value="query = ''"
+        />
         <div class="preset-rows" role="group" aria-label="Canvas presets">
           <div v-for="(p, i) in list" :key="p.id + i" class="preset-line">
             <button
@@ -482,31 +484,24 @@ onUnmounted(() =>
               @input="edit('height', $event)"
           /></label>
           <label
-            >Units<select
-              aria-label="Units"
-              :value="draft.unit"
+            >Units<Dropdown
+              label="Units"
+              :options="units"
+              :labels="{ in: 'inches' }"
+              :model-value="draft.unit"
               :disabled="!(draft.dpi > 0)"
-              @change="changeUnit"
-            >
-              <option v-for="u in units" :value="u" :key="u">
-                {{ u === 'in' ? 'inches' : u }}
-              </option>
-            </select></label
-          >
+              @update:model-value="changeUnit"
+          /></label>
         </div>
         <div class="resolution">
           <label
-            >Resolution<select
-              aria-label="Resolution"
-              :value="customDpi ? 'custom' : draft.dpi"
-              @change="resolution"
-            >
-              <option v-for="d in resolutions" :key="d" :value="d">
-                {{ d }} DPI
-              </option>
-              <option value="custom">Custom</option>
-            </select></label
-          >
+            >Resolution<Dropdown
+              label="Resolution"
+              :model-value="customDpi ? 'custom' : String(draft.dpi)"
+              :options="dpiOptions"
+              :labels="dpiLabels"
+              @update:model-value="resolution"
+          /></label>
           <label v-if="customDpi"
             >DPI<input
               ref="inputDpi"

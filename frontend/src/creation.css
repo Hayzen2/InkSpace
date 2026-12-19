@@ -62,7 +62,7 @@ dialog.creation {
 .creation .preset-search input[type='search'] {
   padding-left: 36px;
 }
-.creation .maker :is(select, input:not([type='color'])) {
+.creation .maker :is(.dropdown, input:not([type='color'])) {
   margin: 0;
   font-weight: 570;
 }
@@ -390,7 +390,7 @@ dialog.creation {
     flex-basis: 84px;
   }
   .creation .maker input,
-  .creation .maker select {
+  .creation .maker .dropdown {
     padding: 4px;
     font-size: 14px;
   }
@@ -400,7 +400,7 @@ dialog.creation {
   .resolution > div {
     margin-left: 0;
   }
-  .creation .maker .resolution:has(input) select {
+  .creation .maker .resolution:has(input) .dropdown {
     font-size: 13px;
   }
   .maker .backgrounds button {

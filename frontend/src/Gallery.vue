@@ -1,4 +1,5 @@
 ﻿<script setup lang="ts">
+import Dropdown from './Dropdown.vue'
 import { computed, ref } from 'vue'
 import {
   ArrowRight,
@@ -99,11 +100,11 @@ const visible = computed(() => {
           v-model="query"
           placeholder="Search projects"
           aria-label="Search projects"
-        /><select v-model="order" aria-label="Sort projects">
-          <option>Newest</option>
-          <option>Oldest</option>
-          <option>Name</option></select
-        ><button title="Grid view" :aria-pressed="!list" @click="list = false">
+        /><Dropdown
+          label="Sort projects"
+          v-model="order"
+          :options="['Newest', 'Oldest', 'Name']"
+        /><button title="Grid view" :aria-pressed="!list" @click="list = false">
           <LayoutGrid /></button
         ><button title="List view" :aria-pressed="list" @click="list = true">
           <List />

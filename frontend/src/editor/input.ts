@@ -173,7 +173,7 @@ export function useInput(area: Ref<HTMLElement | undefined>) {
       busy.value ||
       drawing !== undefined ||
       (ev.target instanceof HTMLElement &&
-        ev.target.closest('input,textarea,select,[contenteditable]'))
+        ev.target.closest('input,textarea,[role=combobox],[contenteditable]'))
     )
       return
     const key = ev.key.toLowerCase(),

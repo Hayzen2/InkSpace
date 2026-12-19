@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Dropdown from './Dropdown.vue'
 import { computed, ref } from 'vue'
 import {
   Plus,
@@ -13,7 +14,7 @@ import {
   Merge,
 } from 'lucide-vue-next'
 import { engine, revision, tell } from './lib/studio'
-import type { LayerInfo } from './editor/model'
+const blendModes = ['source-over', 'multiply', 'screen', 'overlay'] as const
 const e = engine.value!,
   selection = ref(0),
   over = ref('')
@@ -48,21 +49,18 @@ function merge() {
 <template>
   <template v-if="active">
     <header>
-      <select
-        aria-label="Blend mode"
-        :value="active.blend || 'source-over'"
-        @change="
-          e.edit({
-            blend: ($event.target as HTMLSelectElement)
-              .value as LayerInfo['blend'],
-          })
-        "
-      >
-        <option value="source-over">Normal</option>
-        <option value="multiply">Multiply</option>
-        <option value="screen">Screen</option>
-        <option value="overlay">Overlay</option>
-      </select>
+      <Dropdown
+        label="Blend mode"
+        :options="blendModes"
+        :labels="{
+          'source-over': 'Normal',
+          multiply: 'Multiply',
+          screen: 'Screen',
+          overlay: 'Overlay',
+        }"
+        :model-value="active.blend || 'source-over'"
+        @update:model-value="(blend) => e.edit({ blend })"
+      />
       <button
         title="Lock layer"
         :aria-pressed="!!active.locked"
@@ -91,9 +89,12 @@ function merge() {
       @dragstart="select(layer.id)"
       @dragover.prevent="over = layer.id"
       @dragend="over = ''"
-      @drop.prevent="() => {         e.reorder(layers.indexOf(layer))
-        over = ''
-       }"
+      @drop.prevent="
+        () => {
+          e.reorder(layers.indexOf(layer))
+          over = ''
+        }
+      "
     >
       <button
         :aria-label="'Visibility ' + layer.name"

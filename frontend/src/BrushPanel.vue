@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Dropdown from './Dropdown.vue'
 import { ref, computed } from 'vue'
 import { Star, Trash2 } from 'lucide-vue-next'
 import { useEditorStore } from './stores/editor'
@@ -79,11 +80,11 @@ function save() {
       placeholder="Find brush"
       aria-label="Find brush"
       v-model="search"
-    /><select aria-label="Brush category" v-model="group">
-      <option v-for="g in ['All', 'Favorites', 'Recent', 'Custom']" :key="g">
-        {{ g }}
-      </option>
-    </select>
+    /><Dropdown
+      label="Brush category"
+      v-model="group"
+      :options="['All', 'Favorites', 'Recent', 'Custom']"
+    />
   </header>
   <p v-if="!presets.length">No matching brushes</p>
   <header v-for="b in presets" :key="b.name">

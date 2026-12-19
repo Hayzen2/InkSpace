@@ -54,7 +54,7 @@ async function checkSurfaces(page: Page) {
     const accent = getComputedStyle(probe).color
     probe.remove()
     const controls = document.querySelectorAll(
-      'button, summary, select, option, input, article, .tabs > div, .layer, .preset-line, nav',
+      'button, summary, [role=option], input, article, .tabs > div, .layer, .preset-line, nav',
     )
     return [...controls].flatMap((el) => {
       if (!el.getClientRects().length && el.tagName !== 'OPTION') return []

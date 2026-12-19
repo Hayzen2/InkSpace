@@ -112,7 +112,6 @@ nav {
   flex-wrap: wrap;
 }
 button,
-select,
 input,
 summary {
   font: inherit;
@@ -121,7 +120,6 @@ summary {
   min-width: 0;
 }
 button,
-select,
 summary {
   cursor: pointer;
   font-weight: 680;
@@ -143,7 +141,7 @@ button:is([title], [aria-label]):has(> svg:only-child) {
 .hero footer {
   gap: 12px;
 }
-.search select {
+.search .dropdown {
   flex-shrink: 0;
 }
 /* State changes use paint only. Keep hit areas and icon positions fixed. */
@@ -182,7 +180,7 @@ button:enabled:active,
 summary:active {
   background-color: var(--down, var(--pressed-surface));
 }
-:is(button, input, select):disabled {
+:is(button, input):disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -201,7 +199,7 @@ svg {
   outline-offset: -2px;
 }
 input:not([type='range'], [type='checkbox']),
-select {
+.dropdown {
   background: var(--panel);
   border: 1px solid var(--control-line);
   height: var(--control);
@@ -211,21 +209,88 @@ select {
     border-color var(--fast),
     background-color var(--fast);
 }
-:is(select, input:not([type='range'], [type='checkbox'])):enabled:hover {
+:is(.dropdown, input:not([type='range'], [type='checkbox'])):enabled:hover {
   border-color: var(--muted);
-}
-option {
-  color: var(--ink);
-  background-color: var(--panel);
-}
-option:checked {
-  color: var(--selection-text);
-  background-color: var(--selected);
 }
 input[type='range'] {
   width: 100%;
   height: 24px;
   cursor: pointer;
+}
+
+button.dropdown {
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  --hot: color-mix(in srgb, var(--panel) 65%, var(--raised));
+}
+.dropdown span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.dropdown svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transition: transform var(--fast);
+}
+.dropdown[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+  color: var(--selection-text);
+}
+.dropdown-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--control-line) transparent;
+  font: 600 13px/1.35 var(--sans);
+  text-align: left;
+}
+.dropdown-menu [role='option'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: var(--control);
+  padding: 6px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+  user-select: none;
+}
+.dropdown-menu .highlighted {
+  background: var(--hover-surface);
+}
+.dropdown-menu [aria-selected='true'] {
+  background: var(--selected);
+  color: var(--selection-text);
+  font-weight: 720;
+}
+.dropdown-menu [aria-selected='true'].highlighted {
+  background: var(--selection-hover);
+}
+.dropdown-menu [role='option']:active {
+  background: var(--pressed-surface);
+}
+.dropdown-menu svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
+}
+@media (forced-colors: active) {
+  .dropdown-menu .highlighted {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 input[type='checkbox'] {
   width: 18px;
@@ -451,8 +516,8 @@ button.work {
 .search {
   margin-bottom: 24px;
 }
-.search select {
-  width: auto;
+.search .dropdown {
+  width: 104px;
   margin-left: auto;
 }
 .search input[type='search'] {
@@ -685,7 +750,7 @@ dialog label input:not([type='checkbox']) {
   .search {
     gap: 4px;
   }
-  .search select {
+  .search .dropdown {
     max-width: 94px;
   }
   .library-title h1 {
@@ -695,7 +760,7 @@ dialog label input:not([type='checkbox']) {
     padding: 16px;
   }
   dialog input,
-  dialog select {
+  dialog .dropdown {
     font-size: 16px;
   }
 }

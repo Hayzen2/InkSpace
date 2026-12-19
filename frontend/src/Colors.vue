@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Dropdown from './Dropdown.vue'
 import { ref, computed, watch } from 'vue'
 import { ArrowLeftRight, Check, Plus, Pipette } from 'lucide-vue-next'
 import { preference } from './lib/preferences'
@@ -144,11 +145,11 @@ function choose(e: PointerEvent) {
     >
   </div>
   <header>
-    <select aria-label="Palette" v-model="palette">
-      <option>Studio</option>
-      <option>Saved</option>
-      <option>Recent</option></select
-    ><button
+    <Dropdown
+      label="Palette"
+      v-model="palette"
+      :options="['Studio', 'Saved', 'Recent']"
+    /><button
       title="Save swatch"
       @click="
         () => {

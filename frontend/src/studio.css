@@ -38,7 +38,7 @@
 .studio .inspector-body .layer button {
   padding: 0 4px;
 }
-.studio .inspector-body select {
+.studio .inspector-body .dropdown {
   width: auto;
 }
 .studio .inspector-body input[type='color'] {
@@ -240,7 +240,7 @@ aside > nav {
 .inspector-body label {
   text-transform: capitalize;
 }
-.inspector-body select {
+.inspector-body .dropdown {
   flex: 1 0 92px;
 }
 .inspector-body nav {
