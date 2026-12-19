@@ -7,9 +7,9 @@ test.use({
 })
 
 for (const [width, height] of [
-  [1280, 610],
+  [1280, 660],
   [820, 800],
-  [390, 720],
+  [390, 780],
 ]) {
   test('stable gallery controls at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height })
@@ -31,6 +31,12 @@ for (const [width, height] of [
       const tools =
         '.library-title, .library-title button, .filters button, .search > *'
       const start = bounds(site)
+      const footer = document.querySelector('.site-footer')!
+      const size = (node: Element) => {
+        const { width, height } = node.getBoundingClientRect()
+        return width + 'x' + height
+      }
+      const footerSize = size(footer)
       let library = ''
       const issues = new Set<string>()
       function frame() {
@@ -44,6 +50,17 @@ for (const [width, height] of [
         if (document.querySelector('.gallery [role=status], .toast'))
           issues.add('loading flash')
         const app = document.getElementById('app')!
+        if (!footer.isConnected || size(footer) !== footerSize)
+          issues.add('footer resized')
+        else if (
+          Math.abs(
+            footer.getBoundingClientRect().bottom +
+              app.scrollTop -
+              app.getBoundingClientRect().top -
+              app.scrollHeight,
+          ) > 1
+        )
+          issues.add('footer detached')
         if (
           app.scrollWidth > app.clientWidth ||
           document.documentElement.scrollWidth > innerWidth

@@ -322,6 +322,19 @@ function menu(t: string) {
       @open="load"
       @manage="manage"
     />
+    <footer class="site-footer">
+      <p class="mark"><img src="/ink.svg" alt="" />Inkspace</p>
+      <p class="note">
+        Projects save in this browser. Cloud and accounts are previews.
+      </p>
+      <button
+        class="end"
+        aria-label="Keyboard shortcuts"
+        @click="modal = 'Keyboard shortcuts'"
+      >
+        <Keyboard aria-hidden="true" /><span>Shortcuts</span>
+      </button>
+    </footer>
   </template>
   <Workspace
     ref="workspace"
