@@ -24,6 +24,7 @@ public class ObjectStorageService {
         this.bucket = bucket;
     }
 
+    // Ensure the bucket exists, creating it if necessary
     public void ensureBucket() throws Exception {
         if (!minio.bucketExists(BucketExistsArgs.builder().bucket(bucket).build())) {
             minio.makeBucket(MakeBucketArgs.builder().bucket(bucket).build());
