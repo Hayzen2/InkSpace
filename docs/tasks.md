@@ -6,128 +6,166 @@ The existing frontend mockup is the presentation foundation. Each feature should
 
 For server-backed features, implement the database/storage changes and Spring Boot API, connect the existing frontend through its service adapter, remove the relevant mocks, and verify the complete workflow. For local drawing features, implement the TypeScript/Rust/WASM engine and connect it to the existing frontend without requiring server requests.
 
-Feature IDs reflect the recommended implementation order. Dependencies and performance findings may justify moving a feature earlier. No time estimates are included.
+The 77 original features have been consolidated into 30 independently specifiable features. New feature IDs reflect the recommended implementation order. Dependencies and performance findings may justify moving a feature earlier. No time estimates are included.
 
-## 1. System Foundation
+## Feature Backlog
 
-| Status | ID | Feature | Implementation scope |
-|---|---|---|---|
-| [ ] | F001 | Backend Foundation | Spring Boot, PostgreSQL, Flyway, MinIO, Docker, API conventions |
-| [ ] | F002 | Frontend Service Integration | Replaceable API clients, mock adapters, error handling |
-| [ ] | F003 | Document Engine | Document model, dimensions, layers, metadata, editing commands |
-| [ ] | F004 | Raster Rendering Engine | Raster storage, compositing, canvas rendering, incremental updates |
+Each top-level checkbox represents one specification. The nested scope items preserve all 77 original feature areas. The legacy IDs are provided for traceability only; do not create separate specifications for them.
 
-## 2. Project and Canvas Features
+### System Foundation
 
-| Status | ID | Feature | Implementation scope |
-|---|---|---|---|
-| [ ] | F005 | Canvas Creation and Presets | Canvas types, dimensions, DPI, orientation, backgrounds, saved presets |
-| [ ] | F006 | Native Project File Format | Editable document serialization and version compatibility |
-| [ ] | F007 | Local Project Storage | IndexedDB/OPFS persistence and retrieval |
-| [ ] | F008 | Project Library and Management | Real local projects, thumbnails, search, rename, duplicate, delete |
-| [ ] | F009 | Multi-Document Workspace | Document tabs, switching, independent document states |
-| [ ] | F010 | Canvas Navigation | Zoom, pan, rotation, mirroring, navigator |
-| [ ] | F011 | Canvas Resizing and Cropping | Dimension changes and pixel preservation |
-| [ ] | F012 | Local Autosave and Recovery | Automatic saving, checkpoints, crash recovery |
-| [ ] | F013 | Native Project Import and Export | Opening and downloading editable .inkproj files |
+- [ ] **F001 — System Foundation**
+  - Backend Foundation: Spring Boot, PostgreSQL, Flyway, MinIO, Docker, API conventions. (Original F001)
+  - Frontend Service Integration: Replaceable API clients, mock adapters, error handling. (Original F002)
 
-## 3. Drawing Engine Features
+- [ ] **F002 — Document and Raster Rendering Engine**
+  - Document Engine: Document model, dimensions, layers, metadata, editing commands. (Original F003)
+  - Raster Rendering Engine: Raster storage, compositing, canvas rendering, incremental updates. (Original F004)
 
-| Status | ID | Feature | Implementation scope |
-|---|---|---|---|
-| [ ] | F014 | Drawing Input Management | Pointer Events, mouse, pen, touch, cancellation |
-| [ ] | F015 | Drawing Tablet Support | Pressure sensitivity, supported tilt, stylus eraser, diagnostics, calibration |
-| [ ] | F016 | Raster Brush Engine | Brush stamps, interpolation, stroke rasterization |
-| [ ] | F017 | Rust/WASM Brush Processing | Pixel processing, browser integration, TypeScript fallback |
-| [ ] | F018 | Brush Dynamics and Stabilization | Pressure curves, smoothing, size, opacity, hardness, flow |
-| [ ] | F019 | Basic Drawing Brushes and Erasers | Pencil, pen, marker, round brush, airbrush, erasers |
-| [ ] | F020 | Brush Preset Management | Brush library, previews, custom presets, favorites |
-| [ ] | F021 | Color Management | Color picker, eyedropper, swatches, palettes |
-| [ ] | F022 | Touch and Gesture Controls | Canvas gestures, pen/touch conflict handling |
+### Project and Canvas Features
 
-## 4. Layer and Editing Features
+- [ ] **F003 — Canvas Creation and Presets**
+  - Canvas Creation and Presets: Canvas types, dimensions, DPI, orientation, backgrounds, saved presets. (Original F005)
 
-| Status | ID | Feature | Implementation scope |
-|---|---|---|---|
-| [ ] | F023 | Raster Layer Management | Create, rename, delete, duplicate, reorder, thumbnails |
-| [ ] | F024 | Layer Property Management | Visibility, locking, opacity |
-| [ ] | F025 | Undo, Redo and History | Reversible drawing and document operations |
-| [ ] | F026 | Layer Merge and Flatten | Merge layers, merge visible, flatten |
-| [ ] | F027 | Layer Blending Modes | Multiply, Screen, Overlay and other supported modes |
-| [ ] | F028 | Layer Group Management | Folders, nested layers, group properties |
-| [ ] | F029 | Layer Masks and Clipping | Masks, clipping, alpha locking |
-| [ ] | F030 | Geometric and Lasso Selection | Rectangle, ellipse, freehand and polygonal lasso |
-| [ ] | F031 | Advanced Selection | Magic wand, tolerance, feathering, selection combinations |
-| [ ] | F032 | Clipboard and Transformation | Cut, copy, paste, move, scale, rotate, flip |
-| [ ] | F033 | Advanced Transformation | Free transform, distortion, perspective |
-| [ ] | F034 | Fill Bucket and Gradient Tools | Flood fill, tolerance, gap closing, gradients, reference layers |
-| [ ] | F035 | Geometric Drawing Tools | Lines, rectangles, ellipses, polygons |
-| [ ] | F036 | Text Tool | Text editing, fonts, formatting, rasterization |
-| [ ] | F037 | Image Import and Export | PNG, JPEG, WebP, transparency, image quality |
+- [ ] **F004 — Native Project Format and Local Persistence**
+  - Native Project File Format: Editable document serialization and version compatibility. (Original F006)
+  - Local Project Storage: IndexedDB/OPFS persistence and retrieval. (Original F007)
 
-## 5. Account and Cloud Features
+- [ ] **F005 — Project Library and Management**
+  - Project Library and Management: Real local projects, thumbnails, search, rename, duplicate, delete. (Original F008)
 
-Implement the backend and connect the existing frontend within the same feature specification.
+- [ ] **F006 — Multi-Document Workspace**
+  - Multi-Document Workspace: Document tabs, switching, independent document states. (Original F009)
 
-| Status | ID | Feature | Backend and frontend scope |
-|---|---|---|---|
-| [ ] | F038 | User Registration | User database, registration API, registration form integration |
-| [ ] | F039 | Authentication and Session Management | Login/logout, sessions, token validation, frontend authentication state |
-| [ ] | F040 | User Account Management | Profile API, account settings, password recovery |
-| [ ] | F041 | Cloud Project Management | Project metadata, CRUD APIs, cloud library integration |
-| [ ] | F042 | Cloud Project File Storage | MinIO uploads/downloads, ownership validation, frontend file operations |
-| [ ] | F043 | Cloud Project Saving | Store editable documents remotely, save status, progress and error handling |
-| [ ] | F044 | Cloud Project Versioning | Version metadata, immutable storage, version history and restore UI |
-| [ ] | F045 | Cloud Storage Quota Management | Storage limits, usage API, storage settings UI |
-| [ ] | F046 | Automatic Cloud Synchronization | Synchronization API, client scheduler, sync indicators |
-| [ ] | F047 | Offline Synchronization and Recovery | Persistent upload queue, retries, network reconnection |
-| [ ] | F048 | Synchronization Conflict Resolution | Revision validation, conflict response, resolution dialogs |
-| [ ] | F049 | Cross-Device Project Access | Authenticated cloud restoration and document opening |
-| [ ] | F050 | Cloud Storage Consistency | Partial failure recovery, safe deletion, orphan cleanup |
+- [ ] **F007 — Canvas Navigation and Modification**
+  - Canvas Navigation: Zoom, pan, rotation, mirroring, navigator. (Original F010)
+  - Canvas Resizing and Cropping: Dimension changes and pixel preservation. (Original F011)
 
-## 6. Offline and Application Preferences
+- [ ] **F008 — Local Autosave and Recovery**
+  - Local Autosave and Recovery: Automatic saving, checkpoints, crash recovery. (Original F012)
+  - Native Project Import and Export: Opening and downloading editable .inkproj files. (Original F013)
 
-| Status | ID | Feature | Implementation scope |
-|---|---|---|---|
-| [ ] | F051 | Offline and PWA Support | Installation, asset caching, offline launch, safe updates |
-| [ ] | F052 | Application Preferences | Theme, general preferences and persistent settings |
-| [ ] | F053 | Keyboard Shortcut Management | Shortcut execution, customization, conflict validation |
-| [ ] | F054 | Workspace Customization | Panel resizing, docking, layout preferences, distraction-free mode |
-| [ ] | F055 | Storage and Recovery Management | Local storage usage, backups, recovery settings |
+### Drawing Engine Features
 
-## 7. Advanced Illustration Features
+- [ ] **F009 — Drawing Input and Tablet Support**
+  - Drawing Input Management: Pointer Events, mouse, pen, touch, cancellation. (Original F014)
+  - Drawing Tablet Support: Pressure sensitivity, supported tilt, stylus eraser, diagnostics, calibration. (Original F015)
+  - Touch and Gesture Controls: Canvas gestures, pen/touch conflict handling. (Original F022)
 
-| Status | ID | Feature | Implementation scope |
-|---|---|---|---|
-| [ ] | F056 | Textured Brush Processing | Brush-tip textures, grain, rotation, scattering |
-| [ ] | F057 | Smudge and Color Mixing | Pixel sampling and pigment blending algorithms |
-| [ ] | F058 | Natural Media Simulation | Watercolor, oil painting, wet-paint simulation |
-| [ ] | F059 | Drawing Grids and Guides | Configurable grids, snapping, guides |
-| [ ] | F060 | Symmetry Drawing | Mirrored and radial drawing |
-| [ ] | F061 | Perspective Rulers | One-, two-, three-point perspective guides |
-| [ ] | F062 | Reference Image Management | Floating and docked reference images |
-| [ ] | F063 | Color Adjustment Tools | Brightness, contrast, saturation, levels, curves |
-| [ ] | F064 | Image Filters | Blur, sharpening, noise, grayscale, inversion, previews |
-| [ ] | F065 | Adjustment Layers | Non-destructive image adjustments |
-| [ ] | F066 | Comic and Manga Tools | Comic panels, trim, bleed, safe areas |
-| [ ] | F067 | PSD Import and Export | Supported Photoshop document interoperability |
-| [ ] | F068 | PDF Export | Supported print and comic page exports |
+- [ ] **F010 — Rust/WASM Brush Engine**
+  - Raster Brush Engine: Brush stamps, interpolation, stroke rasterization. (Original F016)
+  - Rust/WASM Brush Processing: Pixel processing, browser integration, TypeScript fallback. (Original F017)
+  - Brush Dynamics and Stabilization: Pressure curves, smoothing, size, opacity, hardness, flow. (Original F018)
 
-## 8. Performance and Production Features
+- [ ] **F011 — Drawing Brushes and Preset Management**
+  - Basic Drawing Brushes and Erasers: Pencil, pen, marker, round brush, airbrush, erasers. (Original F019)
+  - Brush Preset Management: Brush library, previews, custom presets, favorites. (Original F020)
 
-| Status | ID | Feature | Implementation scope |
-|---|---|---|---|
-| [ ] | F069 | Tiled Raster Storage | Sparse tiles and cross-tile brush rendering |
-| [ ] | F070 | Incremental History Storage | Pixel deltas and bounded undo/redo memory |
-| [ ] | F071 | Background Processing | Web Workers, asynchronous file and image processing |
-| [ ] | F072 | WASM Processing Optimization | Batched samples, reduced memory transfers |
-| [ ] | F073 | GPU-Accelerated Rendering | WebGL2/PixiJS, context recovery, renderer fallback |
-| [ ] | F074 | Large Canvas Optimization | Memory budgeting, large documents, multilayer performance |
-| [ ] | F075 | Application Security | Production authentication, validation, rate limits, secure configuration |
-| [ ] | F076 | Backup and Disaster Recovery | Database and object storage backup/restore |
-| [ ] | F077 | Production Deployment | Docker, HTTPS, monitoring, deployment configurations |
+- [ ] **F012 — Color Management**
+  - Color Management: Color picker, eyedropper, swatches, palettes. (Original F021)
 
-**Total: 77 feature specifications.**
+### Layer and Editing Features
+
+- [ ] **F013 — Raster Layer Management**
+  - Raster Layer Management: Create, rename, delete, duplicate, reorder, thumbnails. (Original F023)
+  - Layer Property Management: Visibility, locking, opacity. (Original F024)
+  - Layer Merge and Flatten: Merge layers, merge visible, flatten. (Original F026)
+
+- [ ] **F014 — Undo, Redo and Document History**
+  - Undo, Redo and History: Reversible drawing and document operations. (Original F025)
+  - Incremental History Storage: Pixel deltas and bounded undo/redo memory. (Original F070)
+
+- [ ] **F015 — Advanced Layer Management**
+  - Layer Blending Modes: Multiply, Screen, Overlay and other supported modes. (Original F027)
+  - Layer Group Management: Folders, nested layers, group properties. (Original F028)
+  - Layer Masks and Clipping: Masks, clipping, alpha locking. (Original F029)
+
+- [ ] **F016 — Selection and Transformation**
+  - Geometric and Lasso Selection: Rectangle, ellipse, freehand and polygonal lasso. (Original F030)
+  - Advanced Selection: Magic wand, tolerance, feathering, selection combinations. (Original F031)
+  - Clipboard and Transformation: Cut, copy, paste, move, scale, rotate, flip. (Original F032)
+  - Advanced Transformation: Free transform, distortion, perspective. (Original F033)
+
+- [ ] **F017 — Drawing and Editing Tools**
+  - Fill Bucket and Gradient Tools: Flood fill, tolerance, gap closing, gradients, reference layers. (Original F034)
+  - Geometric Drawing Tools: Lines, rectangles, ellipses, polygons. (Original F035)
+  - Text Tool: Text editing, fonts, formatting, rasterization. (Original F036)
+
+- [ ] **F018 — Image Import and Export**
+  - Image Import and Export: PNG, JPEG, WebP, transparency, image quality. (Original F037)
+
+### Account and Cloud Features
+
+- [ ] **F019 — Authentication and Account Management**
+  - User Registration: User database, registration API, registration form integration. (Original F038)
+  - Authentication and Session Management: Login/logout, sessions, token validation, frontend authentication state. (Original F039)
+  - User Account Management: Profile API, account settings, password recovery. (Original F040)
+
+- [ ] **F020 — Cloud Project Management and Storage**
+  - Cloud Project Management: Project metadata, CRUD APIs, cloud library integration. (Original F041)
+  - Cloud Project File Storage: MinIO uploads/downloads, ownership validation, frontend file operations. (Original F042)
+  - Cloud Project Saving: Store editable documents remotely, save status, progress and error handling. (Original F043)
+
+- [ ] **F021 — Cloud Versioning and Storage Management**
+  - Cloud Project Versioning: Version metadata, immutable storage, version history and restore UI. (Original F044)
+  - Cloud Storage Quota Management: Storage limits, usage API, storage settings UI. (Original F045)
+  - Cloud Storage Consistency: Partial failure recovery, safe deletion, orphan cleanup. (Original F050)
+
+- [ ] **F022 — Cloud Synchronization and Conflict Resolution**
+  - Automatic Cloud Synchronization: Synchronization API, client scheduler, sync indicators. (Original F046)
+  - Offline Synchronization and Recovery: Persistent upload queue, retries, network reconnection. (Original F047)
+  - Synchronization Conflict Resolution: Revision validation, conflict response, resolution dialogs. (Original F048)
+  - Cross-Device Project Access: Authenticated cloud restoration and document opening. (Original F049)
+
+### Offline and Application Preferences
+
+- [ ] **F023 — Offline and PWA Support**
+  - Offline and PWA Support: Installation, asset caching, offline launch, safe updates. (Original F051)
+
+- [ ] **F024 — Application and Workspace Preferences**
+  - Application Preferences: Theme, general preferences and persistent settings. (Original F052)
+  - Keyboard Shortcut Management: Shortcut execution, customization, conflict validation. (Original F053)
+  - Workspace Customization: Panel resizing, docking, layout preferences, distraction-free mode. (Original F054)
+  - Storage and Recovery Management: Local storage usage, backups, recovery settings. (Original F055)
+
+### Advanced Illustration Features
+
+- [ ] **F025 — Advanced Brush Engine**
+  - Textured Brush Processing: Brush-tip textures, grain, rotation, scattering. (Original F056)
+  - Smudge and Color Mixing: Pixel sampling and pigment blending algorithms. (Original F057)
+  - Natural Media Simulation: Watercolor, oil painting, wet-paint simulation. (Original F058)
+
+- [ ] **F026 — Drawing Assistance and Comic Tools**
+  - Drawing Grids and Guides: Configurable grids, snapping, guides. (Original F059)
+  - Symmetry Drawing: Mirrored and radial drawing. (Original F060)
+  - Perspective Rulers: One-, two-, three-point perspective guides. (Original F061)
+  - Reference Image Management: Floating and docked reference images. (Original F062)
+  - Comic and Manga Tools: Comic panels, trim, bleed, safe areas. (Original F066)
+
+- [ ] **F027 — Image Processing and Adjustment Layers**
+  - Color Adjustment Tools: Brightness, contrast, saturation, levels, curves. (Original F063)
+  - Image Filters: Blur, sharpening, noise, grayscale, inversion, previews. (Original F064)
+  - Adjustment Layers: Non-destructive image adjustments. (Original F065)
+
+- [ ] **F028 — Professional File Interoperability**
+  - PSD Import and Export: Supported Photoshop document interoperability. (Original F067)
+  - PDF Export: Supported print and comic page exports. (Original F068)
+
+### Performance and Production Features
+
+- [ ] **F029 — Rendering and Performance Optimization**
+  - Tiled Raster Storage: Sparse tiles and cross-tile brush rendering. (Original F069)
+  - Background Processing: Web Workers, asynchronous file and image processing. (Original F071)
+  - WASM Processing Optimization: Batched samples, reduced memory transfers. (Original F072)
+  - GPU-Accelerated Rendering: WebGL2/PixiJS, context recovery, renderer fallback. (Original F073)
+  - Large Canvas Optimization: Memory budgeting, large documents, multilayer performance. (Original F074)
+
+- [ ] **F030 — Production Security, Deployment and Recovery**
+  - Application Security: Production authentication, validation, rate limits, secure configuration. (Original F075)
+  - Backup and Disaster Recovery: Database and object storage backup/restore. (Original F076)
+  - Production Deployment: Docker, HTTPS, monitoring, deployment configurations. (Original F077)
+
+**Total: 30 feature specifications (covering all 77 original feature areas).**
 
 Advanced storage and rendering work may need to move earlier if benchmarks reveal that the initial raster engine cannot meet the agreed canvas-size or performance requirements. Baseline memory safeguards, authorization, safe file validation, and security checks must be implemented with the relevant features rather than deferred until production. Configure revision-safe writes before enabling automatic synchronization.
 
@@ -153,11 +191,11 @@ Use one directory per feature:
 
 ```text
 specs/
-├── 001-backend-foundation/
-├── 002-frontend-service-integration/
-├── 003-document-engine/
+├── 001-system-foundation/
+├── 002-document-and-raster-rendering-engine/
+├── 003-canvas-creation-and-presets/
 ├── ...
-├── 041-cloud-project-management/
+├── 020-cloud-project-management-and-storage/
 │   ├── spec.md
 │   ├── design.md
 │   └── tasks.md
@@ -176,14 +214,16 @@ Each feature specification should define:
 - Testable acceptance criteria.
 - Out-of-scope functionality.
 
-### Example: F041 — Cloud Project Management
+### Example: F020 — Cloud Project Management and Storage
 
-Example tasks for `specs/041-cloud-project-management/tasks.md`:
+Example tasks for `specs/020-cloud-project-management-and-storage/tasks.md`:
 
 - [ ] Define project database schema.
 - [ ] Implement Flyway migration.
 - [ ] Implement repository and service.
 - [ ] Implement project REST endpoints.
+- [ ] Implement private object storage upload/download and manual cloud saving.
+- [ ] Verify progress, error handling, and file recovery behavior.
 - [ ] Implement ownership authorization.
 - [ ] Implement frontend API adapter.
 - [ ] Connect existing project library UI.
