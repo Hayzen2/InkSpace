@@ -19,7 +19,7 @@ See `README.md` for how to run the app.
 | Lint | `cd frontend && npm run lint` |
 | E2E (Playwright) | `cd frontend && npm run e2e` |
 | Rust brush | `cargo test --manifest-path rust/ink-brush/Cargo.toml` |
-| Backend | `cd backend && mvn -B test` |
+| Backend | `cd backend && mvn -B clean test` |
 | Full stack | `docker compose up --build` |
 
 ## Playwright: max 2 workers
@@ -93,7 +93,7 @@ Other skills to use:
 - Before you commit, run the checks for each area you touched:
   - Frontend: `npm run build`, `npm test` and `npm run lint`, plus the pre-commit E2E tier above if the UI changed.
   - Rust: `cargo test`.
-  - Backend: `mvn -B test`.
+  - Backend: `mvn -B clean test`. Always use `clean`: CI builds from scratch, and a stale `target/` can hide compile errors or cause false `NoClassDefFoundError` failures.
   - Don't commit if a check fails. Fix the cause, or tell the user.
 - Never commit secrets or local files: `.env`, credentials, `.claude/settings.local.json`, `node_modules/`, `backend/target/`, `frontend/dist/`, the generated `frontend/public/wasm/`, or Playwright `test-results/` and `playwright-report/`.
 - Stage files by name. Don't use `git add -A` or `git add .`.
@@ -107,6 +107,17 @@ Other skills to use:
 - Use a `feat/…` or `fix/…` branch and open a PR with `gh pr create` for large or risky changes, or when the user asks.
 - **Never force-push** (`--force` or `--force-with-lease`) to `main`. Never rewrite pushed history unless the user explicitly asks.
 - After a push, say what was pushed (branch and commits). If CI is reachable via `gh run list`, report its status.
+
+## Keep CI green: check before it runs
+
+CI should only confirm what you already checked locally. It shouldn't be where you find out.
+
+- **Run what CI runs, the way CI runs it.** Read `.github/workflows/ci.yml` and run the same commands for every job your change can affect. CI starts from a clean checkout, so build clean too (`mvn -B clean test`, a fresh `npm run build`). Leftover build output can hide failures or invent new ones.
+- **Treat dependency and config changes as code changes.** A version bump in `pom.xml`, `package.json` or `Cargo.toml`, or a change to the workflow, Docker or build config, needs the full checks for that area, even if no source file changed.
+- **Read the release notes before a major-version bump**, for libraries and for GitHub Actions alike. Look for breaking changes, renamed artifacts and changed signatures, then build to confirm.
+- **Fix CI warnings before they turn into errors.** Deprecations (old action versions, old runtimes, deprecated APIs) belong in their own small commit, not left to pile up.
+- **Check the run after every push** with `gh run list --limit 1`. If it fails, read `gh run view <id> --log-failed`, find the job and the step that failed, and fix the real cause before you push anything else. Don't stack new commits on a red `main`.
+- **Diagnose before you fix.** Don't assume which step broke from the run's name or a guess. Read the log first.
 
 ## Conventions
 
