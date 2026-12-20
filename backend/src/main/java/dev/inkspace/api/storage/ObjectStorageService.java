@@ -1,6 +1,5 @@
 package dev.inkspace.api.storage;
 
-import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import io.minio.BucketExistsArgs;
 import io.minio.GetObjectArgs;
@@ -33,7 +32,7 @@ public class ObjectStorageService {
 
     public void put(String key, byte[] data) throws Exception {
         minio.putObject(PutObjectArgs.builder().bucket(bucket).object(key)
-            .stream(new ByteArrayInputStream(data), data.length, -1)
+            .data(data, data.length)
             .contentType("application/zip").build());
     }
 
