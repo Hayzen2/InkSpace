@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onErrorCaptured } from 'vue'
+import { ref, watch, onMounted, onErrorCaptured } from 'vue'
 import {
   Settings,
   UserRound,
@@ -27,7 +27,8 @@ import NewCanvas from './NewCanvas.vue'
 import type { CanvasSetup } from './editor/canvas'
 import { blankDocument, type DrawingDocument } from './editor/model'
 import { storage, packDocument, unpackDocument } from './lib/projects'
-import { mockAuth, projects, sync, download, type Item } from './lib/services'
+import { services, type BackendStatus, type Item } from './lib/services'
+import { download } from './lib/download'
 import { auto, theme, themes } from './lib/preferences'
 import {
   modal,
@@ -64,7 +65,7 @@ async function refresh() {
   try {
     for (const item of await storage.list())
       next.push({ ...item, source: 'Local' })
-    next.push(...(await projects.list(account.value)))
+    next.push(...(await services.projects.list(account.value)))
   } catch (e) {
     failure = String(e)
   }
@@ -140,7 +141,7 @@ function create(
 }
 function load(item: Item) {
   return run(async () =>
-    open(await projects.open(item), item.source === 'Local'),
+    open(await services.projects.open(item), item.source === 'Local'),
   )
 }
 function switchTo(id: string) {
@@ -180,7 +181,7 @@ function action(kind: string) {
       await storage.remove(item.id)
       tabs.value = tabs.value.filter((t) => t.id !== item.id)
     } else {
-      const data = await projects.open(item)
+      const data = await services.projects.open(item)
       if (kind === 'Export') {
         download(packDocument(data), data.title + '.inkproj')
         return
@@ -225,7 +226,7 @@ async function file(png = false) {
 }
 function login() {
   void run(async () => {
-    account.value = await mockAuth.login(
+    account.value = await services.auth.login(
       email.value,
       modal.value === 'Register',
     )
@@ -237,7 +238,7 @@ function upload(replace = false) {
   void run(async () => {
     await save()
     const item = (await storage.list()).find((i) => i.id === doc.value?.id)!
-    cloudStatus.value = 'Mock · ' + (await sync.upload(item, replace))
+    cloudStatus.value = 'Mock · ' + (await services.sync.upload(item, replace))
   })
 }
 const studioCommands = {
@@ -260,6 +261,30 @@ const studioCommands = {
     Account: UserRound,
   },
 }
+// Server reachability for the Mock cloud dialog: checked each time it opens, cancelled when it closes.
+// Cloud saving stays simulated whatever the result.
+const backendCopy = {
+  checking: 'Checking the Inkspace server…',
+  available:
+    'Inkspace server reachable. Cloud saving in this build is still simulated.',
+  degraded: 'Inkspace server reachable, but its storage or database is down.',
+  unavailable: 'Inkspace server unavailable. Local work is unaffected.',
+} as const
+const backend = ref<BackendStatus | 'checking'>('checking')
+let readinessCheck: AbortController | undefined
+watch(modal, (open) => {
+  readinessCheck?.abort()
+  readinessCheck = undefined
+  if (open !== 'Mock cloud') return
+  const check = (readinessCheck = new AbortController())
+  backend.value = 'checking'
+  services.health.readiness(check.signal).then(
+    (status) => {
+      if (!check.signal.aborted) backend.value = status
+    },
+    () => {}, // only an abort rejects: the dialog closed
+  )
+})
 function menu(t: string) {
   if (t === 'Library' || t === 'Home') return go(t)
   if (t === 'Save locally') {
@@ -472,6 +497,19 @@ function menu(t: string) {
         backup.
       </p>
       <p>{{ cloudStatus }} {{ offline ? '· Offline' : '' }}</p>
+      <p data-backend-status style="display: grid">
+        <span role="status" style="grid-area: 1 / 1">{{
+          backendCopy[backend]
+        }}</span>
+        <!-- Invisible copies of every state reserve the tallest line, so the dialog never shifts. -->
+        <span
+          v-for="text in backendCopy"
+          :key="text"
+          aria-hidden="true"
+          style="grid-area: 1 / 1; visibility: hidden"
+          >{{ text }}</span
+        >
+      </p>
       <button v-if="!account" @click="menu('Account')">Sign in to demo</button
       ><button
         v-else-if="cloudStatus.includes('Conflict')"
@@ -486,7 +524,7 @@ function menu(t: string) {
         @click="
           () => {
             account = ''
-            mockAuth.logout()
+            services.auth.logout()
             cloudStatus = 'Local only'
             modal = ''
             refresh()
