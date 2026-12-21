@@ -249,3 +249,55 @@ Runs (2026-12-22):
 - **Command:** `PLAYWRIGHT_BASE_URL=http://127.0.0.1:4174 COMPAT_BASE_URL=http://127.0.0.1:4175 npx playwright test tests/compat.spec.ts --workers=2`. Result: 3 of 3.
 
 Checks: `npm test` 230 passed; `vue-tsc` over src and tests, lint and format clean. `npx playwright test --list`: 206 tests (compat and perf not collected).
+
+## T16 — Full functional and visual regression
+
+### How the runs were made
+
+- **F002 build:** served on dedicated port 4174 with `vite preview`.
+- **Baseline build:** the T01 `dist` from `c86eec7`, served on port 4175.
+- **Before every run:** a script recorded free memory and checked that the served page loads the expected bundle (F002 `index-Buef-43H.js`, baseline `index-By3rUPTj.js`). It aborts on a mismatch.
+- **Specs:** `PLAYWRIGHT_BASE_URL` also collects `tests/stack`, which needs Docker, so each run named the normal suite's spec files: `canvas controls dropdown foundation recovery stability studio visual`, plus `engine` on F002. Same `--workers=2 --reporter=line` as T01.
+- **Results:** `test-results` was copied after every run. The logs, metadata and artifacts are in the session scratch folder (`f002/t16`).
+
+### First F002 runs (not alternated)
+
+- **Run 1:** 205 passed, 1 failed: Chromium `engine` "choosing the open project while another one loads…": "Saving…" never appeared.
+  - Cause: a race in the test. It waited for "Saved locally" right after clicking a tab, but the old "Saved locally" stays on screen while the switch runs. Pointer input is ignored until the switch finishes, so the stroke was not drawn; the held save also went to the pre-switch save of the other project.
+  - Fix: the test now waits for the tab to be pressed and the page to be no longer busy. Assertions and timeouts are unchanged; commit `7aa09d6`. The fixed test passed 9 of 9 (3 browsers × 3).
+- **Runs 2 and 3**, on `7aa09d6`: 206 of 206 each.
+
+### Discarded runs
+
+A first alternated set served the baseline with `python -m http.server`.
+
+- **What happened:** that server answers the WASM probe (`HEAD /wasm/ink_brush.js`) with 404, where `vite preview` answers 200 with its HTML fallback. `canvas` and `studio` reject any response of 400 or above, so the same 39 baseline tests failed in every run.
+- **Why discarded:** those runs measured the server, not the baseline. They and their F002 partners are kept apart in `t16/invalid-static-server`.
+- **Fix:** the baseline is now served by a small script with the same fallback, `serve-spa.py`. Both servers were checked to answer the probe identically.
+
+### Matched runs (alternated, on 7aa09d6)
+
+| Run | Build | Start (UTC) | Free memory | Result | Duration |
+|---|---|---|---|---|---|
+| B1 | baseline | 18:04 | 1.05 GiB | 125 passed | 2.9 min |
+| F1 | F002 | 18:07 | 2.27 GiB | 206 passed | 5.6 min |
+| B2 | baseline | 18:13 | 1.89 GiB | 125 passed | 3.0 min |
+| F2 | F002 | 18:16 | 2.22 GiB | 206 passed | 5.3 min |
+| B3 | baseline | 18:21 | 2.20 GiB | 124 passed, **1 failed** | 3.4 min |
+| F3 | F002 | 18:25 | 1.56 GiB | 206 passed | 5.5 min |
+
+**B3 failure:** Firefox `canvas` "keyboard, focus restoration, and accessible dialog". `toBeVisible('Red Fuji')` timed out after `goto('/')`, and the snapshot is stuck on "Opening library…".
+
+The visual spec passed in every run on Chromium. No baseline image changed: `git diff c86eec7 -- frontend/tests/baselines` is empty.
+
+### Classification (spec NFR-REL-04)
+
+| Failure | Evidence | Class |
+|---|---|---|
+| Firefox `engine` "renaming the open project while a save is in flight" (T12): stuck on "Opening library…" after `goto('/')` | Same signature (same wait, same stuck state on the first IndexedDB read) in baseline matched run B3. Rate in alternated matched runs: baseline 1 in 3 runs, F002 0 in 3 (0 in 5 counting runs 2 and 3). F002 does not change that code path. 5 of 5 alone. | **pre-existing** |
+| Chromium `engine` "choosing the open project…" (T16 run 1) | A race in the new test; fixed in `7aa09d6`; 0 failures in the 5 F002 runs since | test defect, fixed |
+| Firefox `controls` "interaction states light 1440" (T11): "Saved locally" not visible 5 s after opening the Red Fuji sample; status "Saving…" | Did not recur. 0 in 3 alternated F002 runs and 0 in runs 2 and 3; 0 in the alternated baseline runs. `--repeat-each=5` alone: F002 40 of 40, baseline 40 of 40. Matched timing (T11) shows no slowdown. The baseline has not yet shown this exact signature, which the rule requires for *pre-existing*. | **unresolved** |
+
+The unresolved failure keeps T16 open. Next step: more alternated runs, or a repeat of `controls` alongside the full suite on both builds, when the machine is quiet enough to give comparable load.
+
+Other checks: `npm run build`, `npm test` (230), lint and format pass. Rust is unchanged since T10, where `cargo test` passed 5 in Docker; it was not re-run.

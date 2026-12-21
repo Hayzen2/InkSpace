@@ -242,7 +242,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 
 ### T12 — Cross-browser engine spec
 
-- [ ] **Scope:** `tests/engine.spec.ts` (all browsers) with the T11 tests and the coverage in spec §12.3.
+- [x] **Scope:** `tests/engine.spec.ts` (all browsers) with the T11 tests and the coverage in spec §12.3.
 - **Files:** `frontend/tests/engine.spec.ts`
 - **Prerequisites:** T10, T11
 - **Requirements:** FR-REN-02, -05; FR-CRD-02, -05, -06; FR-BRU-05, -08; FR-LAY-04, -06; FR-LIFE-03; FR-INT-03..07, -09, -11; FR-MEM-03..06; NFR-COMP-01, -03; NFR-REL-03; NFR-UI-02; INV-10, -13
@@ -250,7 +250,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 - **Tests:** all T11 tests; `normal compositing matches the reference within 2 levels` (opacity 50 %, hidden top, swapped order, opaque background); `partial frames equal a full redraw` (layers in Normal, Multiply, Screen and Overlay, transparent and opaque background, overlapping strokes, erasing, opacity 30 %; whole-buffer comparison before and after a visibility toggle); `a stroke changes only the layer active at its start`; `hidden and locked layers reject strokes`; `a footprint overlapping the edge paints only inside`; `artwork survives theme, inspector, drawer, focus mode, dialogs and window resizing`; `device scale factor 2 maps the pointer and stores the same pixels`; `zooming during a stroke keeps samples under the pointer`; `fully erased transparent document exports transparent pixels`; `25 new canvases in a row leave a working canvas and no console errors`; `rapid tab switching opens only the last project` (Review focus 5); `drawing and export work offline without a backend`.
 - **Verification:** `cd frontend && npm run build && npx playwright test tests/engine.spec.ts --workers=2`
 - **Commit:** `test(frontend): add cross-browser engine spec`
-- **Status:** spec written and passing apart from one open Firefox load failure, which the T16 matched runs classify.
+- **Status:** spec written and passing; its one Firefox load failure was classified pre-existing in T16.
 
 ### T13 — Stack test: actual WASM drawing
 
@@ -297,6 +297,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 - **Acceptance criteria:** all pass, or each failure classified pre-existing with matched-run evidence (none regression or unresolved); `git status` shows no baseline file changes.
 - **Verification:** `cd frontend && npm run build && npm test && npm run lint && npm run format:check`; `npx playwright test --workers=2` ×3; for any failing spec: `npx playwright test <spec> --project=<browser> --repeat-each=5 --workers=2` on both builds; `cargo test --manifest-path rust/ink-brush/Cargo.toml`
 - **Commit:** `docs(docs): record f002 regression results`
+- **Status:** matched runs done; one Firefox failure (T11, "Saving…" after opening a sample) is unresolved, so T16 stays open.
 
 ### T17 — Documentation and diagrams
 
