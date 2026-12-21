@@ -160,3 +160,39 @@ Runs (2026-12-21), all against this build served on port 4174 via `PLAYWRIGHT_BA
 - **UI tier** (`studio`, `controls`, `canvas`, `foundation`, `recovery`; all browsers): 101 passed, 1 failed. The failure was Firefox `controls` "interaction states light 1440": "Saved locally" not visible within 5 s after opening the Red Fuji sample; the page showed "Saving…". It passed 5 of 5 on its own (5–21 s per run, so the machine was heavily loaded). Matched timing in Firefox, from clicking the sample to "Saved locally", four runs each: baseline 2301, 1182, 2444 and 1967 ms; F002 2215, 2365, 2055 and 1768 ms. That shows no slowdown and no stall. **Status: open.** It is not classified as pre-existing; the T16 matched full-suite runs will check it again.
 - **`engine.spec.ts`**: Chromium 30 of 30 (3 repeats); Firefox and WebKit 20 of 20.
 - **After the switch fix**: full Chromium suite 57 passed. The one failure is `tests/stack/smoke.spec.ts`, which runs only because `PLAYWRIGHT_BASE_URL` is set, and needs the Docker stack. `controls` on Firefox and WebKit: 16 passed. `npm test` 227 passed; build, lint and format clean.
+
+## T12 — Cross-browser engine spec
+
+`tests/engine.spec.ts` now has 25 tests: the 10 from T11 and 15 new ones.
+
+- **Autosave status:** a stale save never marks the document saved (autosave turned off after a held save started, then a second stroke; the status stays "Unsaved" once the held write has landed); renaming the open project in the library updates its tab, the stored title and the next save.
+- **Compositing and redraws:** Normal compositing of projects built from rectangles in the page (50 % opacity, translucent colour, hidden top layer, opaque background, then swapped order) matches a source-over reference within 2 levels. Partial frames equal a full redraw on a white and on a transparent background: Normal, Multiply, Screen and Overlay at 30 %, overlapping strokes on every layer, then erasing. The whole screen buffer after these partial frames must equal, byte for byte, the buffer after toggling a layer off and on (a full redraw).
+- **Strokes and layers:**
+  - A pen stroke changes only the layer active at its start, even when another layer is chosen while the stroke is down.
+  - Hidden and locked layers reject strokes.
+  - Edge footprints: pressing beside the canvas starts nothing (no history, nothing saved); a stroke dragged one CSS pixel outside the left edge paints the first columns; samples well outside the right edge paint nothing; the document size is unchanged.
+  - Zooming during a stroke keeps samples under the pointer.
+  - A fully erased transparent document exports a PNG with no visible pixel.
+- **Artwork stability:**
+  - The screen buffer is byte-identical after a theme change, closing, reopening and resizing the inspector, focus mode, an open and a closed dialog, a narrow window with the drawer, and back to a wide window.
+  - At device scale factor 2, the stroke starts under the pointer and the buffer hash equals the one drawn at scale 1.
+- **Documents and tabs:** 25 new canvases in a row leave a working canvas and no console errors; five rapid tab clicks open only the last project; drawing and PNG export work offline with no failed request.
+
+Test-side corrections while writing these (no product change):
+
+- The first edge test pressed one pixel outside the canvas. `input.ts` starts strokes only on the canvas element, so no stroke began. The test now starts on the canvas and drags out, as a user would.
+- The first zoom test used a point near the centre. The canvas grows around its centre, so the two possible mappings were only 13 px apart. It now zooms three steps and ends near the corner.
+- The zoom test sets smoothing to 0. With the default smoothing (28) each sample moves about 76 % of the way to the pointer, so the stroke ended short of it. Confirmed: the test passes with smoothing off.
+- Keyboard tool shortcuts are ignored while a slider has focus, so the tests choose the eraser from the tool rail.
+
+Runs (2026-12-22), this build served on dedicated port 4174 via `PLAYWRIGHT_BASE_URL`, with only this spec named. Before each run, the served page was checked to load this build's bundle.
+
+- Chromium: 25 of 25 after the corrections above.
+- All browsers: 74 passed, 1 failed.
+  - **What failed:** Firefox "renaming the open project while a save is in flight". The page never left "Opening library…" within 15 s of `goto('/')`, so the test did not reach any F002 step.
+  - **Repeated alone:** 5 of 5 passed.
+  - **Code on that path:** F002 changes neither `lib/projects.ts` (the IndexedDB store) nor the initial library refresh.
+  - **Comparison:** the baseline's matched run 1 had the same signature four times under load.
+  - **Status: open.** It is classified only by the T16 matched runs. The trace and page snapshot are kept in the session scratch folder (`f002/failures/t12-all-1`).
+
+Checks: `npm test` 227 passed; build (including `vue-tsc` over the tests), lint and format clean.

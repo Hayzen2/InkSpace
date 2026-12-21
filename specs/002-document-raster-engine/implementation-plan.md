@@ -96,7 +96,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 
 ### T01 — Audit the baseline and open the verification log
 
-- [ ] **Scope:** Create the branch. Run every existing check on `c86eec7` unchanged and record results. Run the full Playwright suite three times on the baseline build: these are the baseline half of the matched runs of spec NFR-REL-04, and T16 repeats the same command on the F002 build. No code change.
+- [x] **Scope:** Create the branch. Run every existing check on `c86eec7` unchanged and record results. Run the full Playwright suite three times on the baseline build: these are the baseline half of the matched runs of spec NFR-REL-04, and T16 repeats the same command on the F002 build. No code change.
 - **Files:** `specs/002-document-raster-engine/verification-log.md` (new)
 - **Prerequisites:** none
 - **Requirements:** baseline for all; NFR-REL-04
@@ -117,10 +117,11 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 - **Tests:** the perf spec
 - **Verification:** `cd frontend && npm run build && PERF=1 npx playwright test tests/perf --project=chromium --workers=1 -g "W[1-4]"` (×5); `PERF=1 npx playwright test tests/perf -g W5 --workers=1` with each `--project` (×3); `npx playwright test --list | grep -c perf` → 0
 - **Commit:** `test(frontend): add opt-in engine performance and capacity workloads`
+- **Status:** harness and W1/W2 baseline done; W3, W4 and W5 skipped for lack of memory, so G1 has no evidence and stays pending.
 
 ### T03 — Capture baseline compatibility fixtures
 
-- [ ] **Scope:** With the baseline build, create through the UI the project described in design §18, save it as `.inkproj`, and record composite pixel samples and per-layer decoded hashes. Freeze a copy of the baseline `validateDocument` as a test-only module.
+- [x] **Scope:** With the baseline build, create through the UI the project described in design §18, save it as `.inkproj`, and record composite pixel samples and per-layer decoded hashes. Freeze a copy of the baseline `validateDocument` as a test-only module.
 - **Files:** `frontend/src/editor/fixtures/baseline-v1.inkproj`, `baseline-v1.pixels.json`, `baseline-validate.ts` (new); a one-off capture script recorded in the verification log (not committed as a test)
 - **Prerequisites:** T01
 - **Requirements:** FR-CMP-04..06 (fixtures)
@@ -130,7 +131,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 
 ### T04 — Geometry
 
-- [ ] **Scope:** `Point`, `Rect`, `footprintBounds`, `clipRect`, `unionRect`, `isEmpty`, `clientToDocument` (design §9, §10).
+- [x] **Scope:** `Point`, `Rect`, `footprintBounds`, `clipRect`, `unionRect`, `isEmpty`, `clientToDocument` (design §9, §10).
 - **Files:** `frontend/src/editor/geometry.ts`, `geometry.test.ts`
 - **Interfaces:** Produces `footprintBounds(from: Point, to: Point, diameter: number): Rect`, `clipRect(r: Rect, width: number, height: number): Rect | null`, `unionRect(a: Rect | null, b: Rect): Rect`, `clientToDocument(client: Point, box: BoxLike, size: Size): Point | null`.
 - **Prerequisites:** G0
@@ -141,7 +142,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 
 ### T05 — Model normalization and compatibility
 
-- [ ] **Scope:** `normalizeLayer` and `denormalizeLayer` (spec FR-CMP-02). File validation unchanged (FR-CMP-03). Tests for the three compatibility classes against the frozen baseline validator and the T03 fixture.
+- [x] **Scope:** `normalizeLayer` and `denormalizeLayer` (spec FR-CMP-02). File validation unchanged (FR-CMP-03). Tests for the three compatibility classes against the frozen baseline validator and the T03 fixture.
 - **Files:** `frontend/src/editor/model.ts`, `model.test.ts`
 - **Interfaces:** Produces `BlendMode`, `LayerProps`, `normalizeLayer(saved: SavedLayer): LayerProps & { id: string; png: string }`, `denormalizeLayer(layer): SavedLayer`.
 - **Prerequisites:** G0, T03
@@ -152,7 +153,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 
 ### T06 — Raster storage, estimates and budget
 
-- [ ] **Scope:** `raster.ts` per design §6.2–§6.5. The budget and the canvas source are injected; `RASTER_BUDGET_DEV` (1 GiB) is the development value until G1. Tests use budgets of a few kilobytes and allocations of a few pixels. `test-support.ts` with `fakeRasterFactory`, `recordingContext`, `pixelContext`, `manualScheduler`, `deferredDecode`, `normalOver`. The real and fake factories share one counting and estimating implementation.
+- [x] **Scope:** `raster.ts` per design §6.2–§6.5. The budget and the canvas source are injected; `RASTER_BUDGET_DEV` (1 GiB) is the development value until G1. Tests use budgets of a few kilobytes and allocations of a few pixels. `test-support.ts` with `fakeRasterFactory`, `recordingContext`, `pixelContext`, `manualScheduler`, `deferredDecode`, `normalOver`. The real and fake factories share one counting and estimating implementation.
 - **Files:** `frontend/src/editor/raster.ts`, `raster.test.ts`, `test-support.ts`
 - **Interfaces:** Produces `RasterSurface`, `RasterFactory` (with `setDisplayBytes(bytes)`), `CapacityRequest`, `CapacityEstimate` (`live`, `steady`, `peak`, `budget`, `over`), `RasterAllocationError`, `RasterBudgetError`, `budgetFor(maxBytes, deviceMemoryGiB?)`, `createCanvasRasterFactory(budget)`, `RASTER_BUDGET_MAX` (the G1 value).
 - **Prerequisites:** T04 (G1 only sets the production value of the budget constant; the factory takes the budget as a parameter)
@@ -163,7 +164,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 
 ### T07 — DocumentState
 
-- [ ] **Scope:** `document.ts` per design §4 and §7: all methods, `DocumentChange`, `visualVersion`, layer `version`, `updateMeta`, `checkInvariants`, `InvariantError`.
+- [x] **Scope:** `document.ts` per design §4 and §7: all methods, `DocumentChange`, `visualVersion`, layer `version`, `updateMeta`, `checkInvariants`, `InvariantError`.
 - **Files:** `frontend/src/editor/document.ts`, `document.test.ts`
 - **Interfaces:** Consumes T04–T06. Produces the `DocumentState` API in design §7 exactly.
 - **Prerequisites:** T05, T06
@@ -175,7 +176,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 
 ### T08 — Renderer
 
-- [ ] **Scope:** `renderer.ts` per design §8–§9: `compositeRegion` with state isolation, `Renderer` (`attach`, `invalidate`, `flush`, `preview`, `evict`, `counters`, `dispose`), `fullFrames` and `instrument` options, preview cache with eviction.
+- [x] **Scope:** `renderer.ts` per design §8–§9: `compositeRegion` with state isolation, `Renderer` (`attach`, `invalidate`, `flush`, `preview`, `evict`, `counters`, `dispose`), `fullFrames` and `instrument` options, preview cache with eviction.
 - **Files:** `frontend/src/editor/renderer.ts`, `renderer.test.ts`
 - **Interfaces:** Consumes T04, T06, T07. Produces the `Renderer` API in design §8.
 - **Prerequisites:** T07
@@ -186,7 +187,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 
 ### T09 — Facade lifecycle, atomic operations and notifications
 
-- [ ] **Scope:** Refactor `engine.ts` onto T05–T08 per design §5, §7, §12: state machine with the spec FR-LIFE-02 table; generation checks after every await for open and restore; synchronous release of a superseded open's rasters; `open(data, { growth, allowOverBudget })` returning `OpenResult`; renderer rollback; atomic merge; restores through a temporary raster with history entries kept until commit; `dispose`; split notifications; `meta`, `state`, `session`, `integrity`, `whenIdle`, `disposed`, `updateMeta`, `estimateOpen`, `checkCapacity`, `stats`; dev-only invariant checks; budget checks for growth; export through the factory; `inkspace:stats` marks under the flag. Constructor options `{ rasters?, scheduler?, decode?, instrument? }` for tests. History logic otherwise unchanged.
+- [x] **Scope:** Refactor `engine.ts` onto T05–T08 per design §5, §7, §12: state machine with the spec FR-LIFE-02 table; generation checks after every await for open and restore; synchronous release of a superseded open's rasters; `open(data, { growth, allowOverBudget })` returning `OpenResult`; renderer rollback; atomic merge; restores through a temporary raster with history entries kept until commit; `dispose`; split notifications; `meta`, `state`, `session`, `integrity`, `whenIdle`, `disposed`, `updateMeta`, `estimateOpen`, `checkCapacity`, `stats`; dev-only invariant checks; budget checks for growth; export through the factory; `inkspace:stats` marks under the flag. Constructor options `{ rasters?, scheduler?, decode?, instrument? }` for tests. History logic otherwise unchanged.
 - **Files:** `frontend/src/editor/engine.ts`, `engine.lifecycle.test.ts`
 - **Interfaces:** Consumes T04–T08. Produces the facade API in design §7 and §12 (`OpenResult`, `EngineState`, `SessionChange`, `onDocumentChange`, `onSessionChange`, `serialize()` without argument, `whenIdle()`, `session()`, `integrity()`, `disposed`, internal `restore(entry, from, to): Promise<boolean>`).
 - **Prerequisites:** T08
@@ -198,7 +199,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 
 ### T10 — Stroke regions, no-op strokes and the WASM contract
 
-- [ ] **Scope:** Per segment: `clientToDocument` (ignore `null`), `footprintBounds` → `clipRect`, brush paints the region, `markPixels`, `invalidate`, stroke union. `end()`: history and document change only if the union is not empty. `wasm-brush.ts`: two-phase contract with `BrushComputeError`/`BrushCommitError` and the `region` parameter. Engine fallback and stroke abort per design §13. `stamp()` resets its transform. Rust tests for outside and edge-overlapping footprints.
+- [x] **Scope:** Per segment: `clientToDocument` (ignore `null`), `footprintBounds` → `clipRect`, brush paints the region, `markPixels`, `invalidate`, stroke union. `end()`: history and document change only if the union is not empty. `wasm-brush.ts`: two-phase contract with `BrushComputeError`/`BrushCommitError` and the `region` parameter. Engine fallback and stroke abort per design §13. `stamp()` resets its transform. Rust tests for outside and edge-overlapping footprints.
 - **Files:** `frontend/src/editor/engine.ts`, `wasm-brush.ts`, `engine.strokes.test.ts`, `wasm-brush.test.ts` (new), `rust/ink-brush/src/lib.rs` (tests module only)
 - **Interfaces:** `RasterBrush.paint(ctx, start, end, options, region: Rect): void`; errors as in design §13.
 - **Prerequisites:** T09
@@ -209,7 +210,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 
 ### T11 — Vue integration
 
-- [ ] **Scope:** Design §12:
+- [x] **Scope:** Design §12:
   - `save-queue.ts` (new, test first).
   - `studio.ts`: `doc` metadata, `session`, `documentChanged`, `sessionChanged`, a `save` isolated by session and revision through the queue, deferral while drawing or restoring, suspension while integrity is suspect, `cancelAutosave`.
   - `App.vue`: `openRequest` tokens checked after every await, `flush(id)` before loads, open results, a capacity check before resize or new-canvas preparation, the over-budget confirmation, renaming the open project through `updateMeta`, library rename and duplicate through the queue, the missing-engine message.
@@ -249,6 +250,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 - **Tests:** all T11 tests; `normal compositing matches the reference within 2 levels` (opacity 50 %, hidden top, swapped order, opaque background); `partial frames equal a full redraw` (layers in Normal, Multiply, Screen and Overlay, transparent and opaque background, overlapping strokes, erasing, opacity 30 %; whole-buffer comparison before and after a visibility toggle); `a stroke changes only the layer active at its start`; `hidden and locked layers reject strokes`; `a footprint overlapping the edge paints only inside`; `artwork survives theme, inspector, drawer, focus mode, dialogs and window resizing`; `device scale factor 2 maps the pointer and stores the same pixels`; `zooming during a stroke keeps samples under the pointer`; `fully erased transparent document exports transparent pixels`; `25 new canvases in a row leave a working canvas and no console errors`; `rapid tab switching opens only the last project` (Review focus 5); `drawing and export work offline without a backend`.
 - **Verification:** `cd frontend && npm run build && npx playwright test tests/engine.spec.ts --workers=2`
 - **Commit:** `test(frontend): add cross-browser engine spec`
+- **Status:** spec written and passing apart from one open Firefox load failure, which the T16 matched runs classify.
 
 ### T13 — Stack test: actual WASM drawing
 
