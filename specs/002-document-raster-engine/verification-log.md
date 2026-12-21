@@ -132,3 +132,13 @@ The engine now runs on `DocumentState`, `Renderer` and the injected raster facto
 Mutation check: removing the candidate release in the rollback path fails both rollback tests.
 
 Checks (2026-12-21): `npm run build` passes; `npm test` 179 passed; lint and format clean. Chromium `studio`, `controls` and `canvas` specs: 21 passed. Port 4173 was held by an unrelated project's Vite server, so this build was served on 4174 and the specs ran with `PLAYWRIGHT_BASE_URL` (only the named specs, so the stack tests stayed out). The server I started was stopped afterwards.
+
+## T10 — Stroke regions and the brush contract
+
+Each segment paints only inside its clipped footprint (the shared `footprintBounds`, with the stamp diameter as the pad base) and the renderer redraws only that rectangle. A stroke that never touched the canvas records no undo step and no document change. The Rust adapter now has two phases: the kernel works on a copy of the region, and the single `putImageData` runs only after it returned. A compute failure paints the segment once with Canvas 2D; a commit failure (or any other brush error) aborts the stroke and restores the layer through the temporary-raster restore. "Undone" is reported only when that restore committed; otherwise integrity becomes `suspect` with the longer message. The engine gained `brushMode()` and `onNotice`.
+
+- `engine.strokes.test.ts`: 14 tests. `wasm-brush.test.ts`: 6 tests (loader cases with an injected fetch and import, and the adapter's phases).
+- Mutation checks: whole-canvas invalidation fails 2 region tests; treating a compute failure as a commit failure fails 2 fallback tests; saying "undone" after a failed restore fails the suspect test.
+- Rust: two kernel tests added (segment outside the patch; footprint overlapping the patch edge). Native `cargo test` still cannot link on this machine, so `cargo test` ran in the local `rust:1-bookworm` image (the frontend Dockerfile's base) with a 1 GiB memory cap and the build output inside the container: 5 passed. The `Cargo.lock` the run created was deleted, as before.
+
+Checks (2026-12-21): build passes; `npm test` 199 passed; lint and format clean. Chromium `studio` and `controls`: 13 passed, against this build served on port 4174 (4173 was still held by the unrelated project's server). The preview server I started was stopped.

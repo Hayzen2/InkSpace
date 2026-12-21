@@ -16,7 +16,14 @@ import {
   type DocumentMeta,
   type Background,
 } from './document'
-import { clientToDocument, type Point } from './geometry'
+import {
+  clipRect,
+  clientToDocument,
+  footprintBounds,
+  unionRect,
+  type Point,
+  type Rect,
+} from './geometry'
 import {
   MAX_LAYERS,
   denormalizeLayer,
@@ -38,7 +45,7 @@ import {
   type RasterSurface,
 } from './raster'
 import { Renderer, compositeRegion, type FrameScheduler } from './renderer'
-import type { RasterBrush } from './wasm-brush'
+import { BrushComputeError, type RasterBrush } from './wasm-brush'
 
 export type EngineState =
   'empty' | 'idle' | 'opening' | 'drawing' | 'restoring' | 'disposed'
@@ -50,6 +57,10 @@ export type Integrity = 'ok' | 'suspect'
 export const BUSY_MESSAGE = 'Wait for the current edit to finish'
 export const NO_DOCUMENT_MESSAGE = 'No document is open'
 const DISPOSED_MESSAGE = 'The drawing engine was closed'
+export const STROKE_UNDONE_MESSAGE =
+  'The brush failed and the stroke was undone.'
+export const STROKE_NOT_UNDONE_MESSAGE =
+  'The brush failed and the stroke could not be undone. Autosave is paused so your saved copy stays as it was. Export a PNG or download the project to keep what is on screen.'
 const HISTORY_LIMIT = 12
 
 type BrushSettings = {
@@ -64,6 +75,14 @@ type BrushSettings = {
   hardness: number
 }
 type Sample = { x: number; y: number; pressure: number }
+type Stroke = {
+  layerId: string
+  before: string
+  settings: BrushSettings
+  last: Sample
+  // Everything the stroke painted so far; null while it painted nothing.
+  region: Rect | null
+}
 type HistoryEntry = { layerId: string; before: string; after: string }
 type Decoded = CanvasImageSource & { width: number; height: number }
 type Decoder = (url: string) => Promise<Decoded>
@@ -161,12 +180,7 @@ export class DrawingEngine {
   private _state: EngineState = 'empty'
   private generation = 0
   private inflight: { gen: number; rasters: RasterSurface[] } | null = null
-  private activeStroke: {
-    layerId: string
-    before: string
-    settings: BrushSettings
-    last: Sample
-  } | null = null
+  private activeStroke: Stroke | null = null
   private history: HistoryEntry[] = []
   private future: HistoryEntry[] = []
   private rasterBrush: RasterBrush | null = null
@@ -180,6 +194,8 @@ export class DrawingEngine {
   // Older single notification, still fired for document changes until the
   // editor listens to the two channels above.
   onChange: (() => void) | null = null
+  // Messages for the user, such as the result of a failed brush write.
+  onNotice: ((message: string) => void) | null = null
 
   constructor(viewer: HTMLCanvasElement, options: EngineOptions = {}) {
     this.viewer = viewer
@@ -680,7 +696,9 @@ export class DrawingEngine {
   // ---- Strokes -------------------------------------------------------------
 
   setRasterBrush(brush: RasterBrush | null) {
+    if (this.rasterBrush === brush) return
     this.rasterBrush = brush
+    this.emitSession('brush-mode')
   }
 
   private toDocument(event: {
@@ -707,6 +725,11 @@ export class DrawingEngine {
     }
   }
 
+  // The brush now in use, for the footer label.
+  brushMode(): 'wasm' | 'canvas' {
+    return this.rasterBrush ? 'wasm' : 'canvas'
+  }
+
   begin(event: PointerEvent, settings: BrushSettings): boolean {
     if (!this.allow('begin')) return false
     if (
@@ -718,24 +741,21 @@ export class DrawingEngine {
     if (!layer.visible || layer.locked) return false
     const point = this.sample(event, settings)
     if (!point) return false
-    this.activeStroke = {
+    const stroke: Stroke = {
       layerId: layer.id,
       before: snapshot(layer.raster.canvas),
       settings,
       last: point,
+      region: null,
     }
-    snapshots.delete(layer.raster.canvas)
+    this.activeStroke = stroke
     this.setState('drawing')
-    this.drawSegment(layer.raster, point, point, settings)
-    this.renderer.invalidate()
-    return true
+    return this.paintSegment(stroke, point, point)
   }
 
   move(event: PointerEvent) {
     const stroke = this.activeStroke
-    if (!stroke || !this.doc) return
-    const layer = this.doc.layers.find((l) => l.id === stroke.layerId)
-    if (!layer) return
+    if (!stroke) return
     const samples = event.getCoalescedEvents?.() ?? []
     for (const item of samples.length ? samples : [event]) {
       const point = this.sample(item, stroke.settings)
@@ -747,39 +767,20 @@ export class DrawingEngine {
         pressure: point.pressure,
       }
       const from = stroke.last
-      if (this.useWasm(stroke.settings))
-        this.drawSegment(layer.raster, from, smooth, stroke.settings)
-      else {
-        const length = Math.hypot(smooth.x - from.x, smooth.y - from.y)
-        const spacing = Math.max(
-          1,
-          (stroke.settings.size * stroke.settings.spacing) / 100,
-        )
-        const steps = Math.max(1, Math.ceil(length / spacing))
-        for (let i = 1; i <= steps; i++) {
-          const t = i / steps
-          this.stamp(
-            layer.raster,
-            {
-              x: from.x + (smooth.x - from.x) * t,
-              y: from.y + (smooth.y - from.y) * t,
-              pressure: from.pressure + (smooth.pressure - from.pressure) * t,
-            },
-            stroke.settings,
-          )
-        }
-      }
       stroke.last = smooth
+      if (!this.paintSegment(stroke, from, smooth)) return
     }
-    this.renderer.invalidate()
   }
 
   end() {
     const stroke = this.activeStroke
     if (!stroke || !this.doc) return
     this.activeStroke = null
-    const layer = this.doc.layers.find((l) => l.id === stroke.layerId)
-    if (layer) {
+    this.setState('idle')
+    // A stroke that never touched the canvas leaves no trace: no undo step
+    // and nothing for autosave to write.
+    if (stroke.region) {
+      const layer = this.doc.layers.find((l) => l.id === stroke.layerId)!
       this.history.push({
         layerId: layer.id,
         before: stroke.before,
@@ -787,17 +788,13 @@ export class DrawingEngine {
       })
       if (this.history.length > HISTORY_LIMIT) this.history.shift()
       this.future = []
+      this.emitDocument({
+        kind: 'pixels',
+        layerId: layer.id,
+        rect: stroke.region,
+      })
+      this.emitSession('history')
     }
-    this.setState('idle')
-    const { width, height } = this.doc.meta
-    const change = this.doc.markPixels(stroke.layerId, {
-      x: 0,
-      y: 0,
-      width,
-      height,
-    })
-    if (change) this.emitDocument(change)
-    this.emitSession('history')
     this.renderer.markStats(this.stats())
   }
 
@@ -805,15 +802,87 @@ export class DrawingEngine {
     return !!this.rasterBrush && brush.hardness === 100 && brush.spacing === 18
   }
 
-  private drawSegment(
+  // Paints one segment of a stroke on the layer the stroke started on, then
+  // redraws only the area the brush can reach. Returns false when the
+  // stroke had to be abandoned.
+  private paintSegment(stroke: Stroke, from: Sample, to: Sample): boolean {
+    const doc = this.document
+    const layer = doc.layers.find((l) => l.id === stroke.layerId)!
+    const { width, height } = doc.meta
+    const brush = stroke.settings
+    const region = clipRect(
+      footprintBounds(from, to, Math.max(1, brush.size)),
+      width,
+      height,
+    )
+    if (!region) return true
+    // The cached snapshot no longer matches once pixels change.
+    if (!stroke.region) snapshots.delete(layer.raster.canvas)
+    if (this.useWasm(brush)) {
+      try {
+        this.rasterBrush!.paint(layer.raster.ctx, from, to, brush, region)
+      } catch (error) {
+        this.rasterBrush = null
+        this.emitSession('brush-mode')
+        if (!(error instanceof BrushComputeError)) {
+          // The layer may hold part of a write, so the stroke is undone.
+          void this.abortStroke(stroke)
+          return false
+        }
+        // Nothing was written, so Canvas 2D paints the segment instead,
+        // exactly once.
+        console.warn('Inkspace Rust/WASM brush failed; using Canvas 2D.', error)
+        this.stampSegment(layer.raster, from, to, brush)
+      }
+    } else this.stampSegment(layer.raster, from, to, brush)
+    doc.markPixels(layer.id, region)
+    stroke.region = unionRect(stroke.region, region)
+    this.renderer.invalidate(region)
+    return true
+  }
+
+  // Ends a stroke whose brush write failed, putting the layer back as it
+  // was when the stroke began. The user is only told the stroke was undone
+  // if that really happened.
+  private async abortStroke(stroke: Stroke) {
+    this.activeStroke = null
+    let restored: boolean
+    try {
+      restored = await this.restore(stroke.layerId, stroke.before)
+    } catch {
+      // The layer is now neither the saved state nor a finished stroke.
+      // Saving it would overwrite the last good copy, so writes pause.
+      this._integrity = 'suspect'
+      this.emitSession('integrity')
+      this.onNotice?.(STROKE_NOT_UNDONE_MESSAGE)
+      return
+    }
+    if (restored) this.onNotice?.(STROKE_UNDONE_MESSAGE)
+  }
+
+  // Canvas 2D stamps along a segment; a segment of one point is one dab.
+  private stampSegment(
     raster: RasterSurface,
     from: Sample,
     to: Sample,
     brush: BrushSettings,
   ) {
-    if (this.useWasm(brush))
-      this.rasterBrush!.paint(raster.ctx, from, to, brush)
-    else this.stamp(raster, to, brush)
+    const length = Math.hypot(to.x - from.x, to.y - from.y)
+    if (length === 0) return this.stamp(raster, to, brush)
+    const spacing = Math.max(1, (brush.size * brush.spacing) / 100)
+    const steps = Math.max(1, Math.ceil(length / spacing))
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps
+      this.stamp(
+        raster,
+        {
+          x: from.x + (to.x - from.x) * t,
+          y: from.y + (to.y - from.y) * t,
+          pressure: from.pressure + (to.pressure - from.pressure) * t,
+        },
+        brush,
+      )
+    }
   }
 
   private stamp(raster: RasterSurface, point: Sample, brush: BrushSettings) {
@@ -1003,5 +1072,6 @@ export class DrawingEngine {
     this.onDocumentChange = null
     this.onSessionChange = null
     this.onChange = null
+    this.onNotice = null
   }
 }
