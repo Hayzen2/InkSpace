@@ -1,0 +1,2 @@
+# Git hooks run under sh, which breaks on CRLF line endings, so keep them LF on every checkout.
+.githooks/* text eol=lf
