@@ -1017,6 +1017,37 @@ test.describe('documents and tabs', () => {
   })
 })
 
+// The preview build ships no WASM brush. tests/stack/wasm.spec.ts checks the
+// same dab against the WASM build, where the brush grain varies the alpha.
+test('without the WASM build, a wide dab has one alpha value inside', async ({
+  page: p,
+}) => {
+  await open(p)
+  await start(p)
+  await expect(p.locator('.status')).toContainText('Canvas 2D')
+  await p.getByRole('slider', { name: /^Size/ }).fill('80')
+  await canvas(p).click()
+  await saved(p)
+  const png = (await exported(p)).layers[0].png
+  const alpha = await p.evaluate(async (png) => {
+    const img = new Image()
+    img.src = png
+    await img.decode()
+    const c = document.createElement('canvas')
+    c.width = img.width
+    c.height = img.height
+    const ctx = c.getContext('2d')!
+    ctx.drawImage(img, 0, 0)
+    const d = ctx.getImageData(640, 0, 1, c.height).data
+    const covered: number[] = []
+    for (let i = 3; i < d.length; i += 4) if (d[i]) covered.push(d[i])
+    const third = Math.floor(covered.length / 3)
+    return covered.slice(third, covered.length - third)
+  }, png)
+  expect(alpha.length).toBeGreaterThan(10)
+  expect(new Set(alpha)).toEqual(new Set([255]))
+})
+
 test('engine start failure shows a message and keeps the library usable', async ({
   page: p,
 }) => {

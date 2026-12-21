@@ -196,3 +196,32 @@ Runs (2026-12-22), this build served on dedicated port 4174 via `PLAYWRIGHT_BASE
   - **Status: open.** It is classified only by the T16 matched runs. The trace and page snapshot are kept in the session scratch folder (`f002/failures/t12-all-1`).
 
 Checks: `npm test` 227 passed; build (including `vue-tsc` over the tests), lint and format clean.
+
+## T13 — Drawing through the WASM brush
+
+`tests/stack/wasm.spec.ts` (3 tests, collected only with `PLAYWRIGHT_BASE_URL`) checks the footer shows `Rust / WASM`, then:
+
+- **Grain:** a wide default-brush dab (size 80) has more than one alpha value down the middle third of its centre column, decoded from the exported layer.
+- **Writes stay paused while integrity is suspect:** an init script makes the next `putImageData` throw and PNG data URLs fail to load. After a second stroke, the spec expects the "could not be undone" message, "Autosave paused" and the `Canvas 2D` footer. The IndexedDB row must be byte-identical after 3 s and the status unchanged, and PNG export must still work. The first stroke gives the layer pixels, so the restore really decodes an image; a blank layer is restored without decoding.
+- **Undone:** the same write failure with decoding allowed shows "The brush failed and the stroke was undone."; the screen buffer is back within 2 levels of the state before the stroke, and drawing continues with Canvas 2D.
+
+No test hook was added to the app.
+
+`tests/engine.spec.ts` gained the inverse for the preview build, where no WASM ships: the footer shows `Canvas 2D`, and the same dab has the single alpha value 255 inside.
+
+**Deviation from the plan:** the plan asked for a drag. Along a drag, about six stamps overlap each pixel at the default 100 % opacity, so the WASM alpha also saturates at 255. The first run showed this: one distinct value. A single dab stamps each pixel twice, giving 1 − (1 − grain)², so the grain stays visible. The test uses a dab.
+
+**How it ran without the stack:**
+
+- Building the stack with `docker compose up --build` was deferred, because the host had 1.0–1.2 GiB of memory free under compression. Building the WASM stage would also have compiled `wasm-pack` from source; the build cache has no layer for it.
+- F002 changes only the Rust tests module, so the shipped brush is unchanged. The compiled brush was copied from the existing `inkspace-frontend:latest` image into the ignored `frontend/public/wasm/`. The `paint_patch` signature matches the adapter.
+- The app was built and served on port 4174, and the server was checked to return the brush as JavaScript.
+- Afterwards the copy was deleted and the app rebuilt. The server then answered the WASM path with the HTML fallback.
+
+Runs (2026-12-22):
+
+- `wasm.spec.ts`, Chromium, WASM build: 6 of 6 (`--repeat-each=2`).
+- The inverse test, WASM build: fails at the footer check, as intended.
+- The inverse test, preview build: Chromium, Firefox and WebKit, 3 of 3.
+
+**Pending:** the acceptance run against `docker compose up --build`, when memory allows.

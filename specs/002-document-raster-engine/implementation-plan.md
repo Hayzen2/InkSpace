@@ -261,6 +261,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 - **Acceptance criteria:** passes against `docker compose up --build`; preview inverse passes on three browsers.
 - **Verification:** `docker compose up --build --wait` (repo root, free `FRONTEND_PORT`), then `cd frontend && PLAYWRIGHT_BASE_URL=http://127.0.0.1:<port> npx playwright test tests/stack --project=chromium --workers=2`; `docker compose down`
 - **Commit:** `test(frontend): verify drawing through the wasm brush in the stack`
+- **Status:** spec written and passing against a preview build with the WASM brush; the `docker compose up --build` run is pending until memory allows.
 
 ### T14 — Compatibility in both directions
 
