@@ -23,6 +23,11 @@ jobs:
       - run: npm test
   e2e:
     runs-on: ubuntu-latest
+    # The screenshot baselines in tests/baselines/linux were made in this image. Keep its tag equal to the
+    # @playwright/test version in package-lock.json, or text rendering may drift from the baselines.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      options: --ipc=host
     defaults:
       run:
         working-directory: frontend
@@ -34,7 +39,6 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
       - run: npm run build
       # Never more than 2 workers (CLAUDE.md).
       - run: npx playwright test --project=chromium --workers=2

@@ -30,5 +30,10 @@ export default defineConfig({
     ],
     use: { browserName: name as 'chromium' | 'firefox' | 'webkit' },
   })),
-  snapshotPathTemplate: '{testDir}/baselines/{arg}{ext}',
+  // Windows and Linux rasterize text differently, so each keeps its own baselines. The Linux set is
+  // made in the official Playwright Docker image, which CI also runs in, so the rendering matches.
+  snapshotPathTemplate:
+    process.platform === 'linux'
+      ? '{testDir}/baselines/linux/{arg}{ext}'
+      : '{testDir}/baselines/{arg}{ext}',
 })
