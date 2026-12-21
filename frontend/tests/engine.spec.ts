@@ -212,6 +212,11 @@ test.describe('autosave order', () => {
     const first = await currentId(p)
     await newCanvas(p, 'Second')
     await tab(p, first).click()
+    // The old "Saved locally" stays on screen during the switch, so wait for
+    // the switch itself: until then pointer input is ignored, and the held
+    // save could go to the pre-switch save of "Second".
+    await expect(tab(p, first)).toHaveAttribute('aria-pressed', 'true')
+    await expect(p.locator('main')).toHaveAttribute('aria-busy', 'false')
     await saved(p)
     await holdSaves(p, 2500)
     await draw(p, [0.4, 0.4], [0.5, 0.45])
