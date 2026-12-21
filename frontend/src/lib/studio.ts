@@ -1,12 +1,20 @@
 import { ref, shallowRef, watch } from 'vue'
-import { DrawingEngine } from '../editor/engine'
-import { type DrawingDocument } from '../editor/model'
+import type { DrawingEngine, SessionChange } from '../editor/engine'
+import type { DocumentMeta } from '../editor/document'
 import { storage, packForStorage } from './projects'
 import { auto } from './preferences'
+import { saveQueue } from './save-queue'
+import { AUTOSAVE_PAUSED, createAutosaver } from './autosave'
+import { createOpenRequests } from './open-requests'
 
 export const engine = shallowRef<DrawingEngine>()
-export const doc = shallowRef<DrawingDocument>()
+// Metadata of the open document, published by the engine. Pixels and layer
+// images never live in Vue state.
+export const doc = shallowRef<DocumentMeta>()
+// `revision` counts document changes (they need saving); `session` counts
+// editing-session changes such as the active layer or undo availability.
 export const revision = ref(0),
+  session = ref(0),
   dirty = ref(false),
   status = ref('Unsaved'),
   cloudStatus = ref('Local only')
@@ -30,42 +38,54 @@ export async function run(action: () => Promise<void>) {
     busy.value = false
   }
 }
+export const openRequests = createOpenRequests({
+  engine: () => engine.value,
+  busy: () => busy.value,
+  setBusy: (on) => (busy.value = on),
+  report: tell,
+})
 export function snapshot() {
-  const { title, id, cloudId } = doc.value!
-  return engine.value!.serialize({ title, id, cloudId })
+  return engine.value!.serialize()
 }
-let writing = Promise.resolve()
-let savingRevision = -1
-export async function save() {
+const autosaver = createAutosaver({
+  engine: () => engine.value,
+  queue: saveQueue,
+  write: async (data, preview) =>
+    storage.save(data, await packForStorage(data), preview),
+  status: {
+    revision: () => revision.value,
+    dirty: () => dirty.value,
+    markSaved: () => (dirty.value = false),
+    setStatus: (text) => (status.value = text),
+  },
+})
+export function save() {
   clearTimeout(timer)
-  if (!dirty.value || savingRevision === revision.value) return writing
-  const current = revision.value
-  savingRevision = current
-  status.value = 'Saving…'
-  try {
-    const data = snapshot(),
-      preview = engine.value!.preview()
-    writing = writing
-      .catch(() => {})
-      .then(async () => storage.save(data, await packForStorage(data), preview))
-    await writing
-    if (current === revision.value) {
-      dirty.value = false
-      status.value = 'Saved locally'
-    }
-  } catch (e) {
-    if (current === revision.value) status.value = 'Save failed'
-    throw e
-  } finally {
-    if (current === savingRevision) savingRevision = -1
-  }
+  return autosaver.save()
 }
-export function changed() {
+// Called when another document session starts, so a timer set for the
+// previous document cannot fire for the new one.
+export function cancelAutosave() {
+  clearTimeout(timer)
+}
+export function documentChanged() {
   revision.value++
   dirty.value = true
   status.value = 'Unsaved'
   clearTimeout(timer)
-  if (auto.value) timer = window.setTimeout(() => save().catch(tell), 1200)
+  if (!auto.value) return
+  const due = engine.value?.session()
+  timer = window.setTimeout(() => autosaver.save(due).catch(tell), 1200)
+}
+export function sessionChanged(change?: SessionChange) {
+  session.value++
+  if (change === 'integrity' && engine.value?.integrity() === 'suspect') {
+    // What is on screen differs from the saved copy, which must stay as it
+    // is, so nothing is saved and leaving the page still warns.
+    clearTimeout(timer)
+    dirty.value = true
+    status.value = AUTOSAVE_PAUSED
+  }
 }
 watch(auto, (on) => {
   if (!on) clearTimeout(timer)

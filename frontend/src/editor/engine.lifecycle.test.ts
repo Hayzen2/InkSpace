@@ -478,11 +478,9 @@ describe('DrawingEngine structure', () => {
     await openNow(t, data)
     const saved = t.engine.serialize()
     expect(saved).toEqual({ ...data, dpi: 96 })
-    expect(
-      t.engine.serialize({ id: 'a', title: 'Other', cloudId: 'c1' }),
-    ).toMatchObject({
-      title: 'Other',
-      cloudId: 'c1',
-    })
+    t.engine.updateMeta({ cloudId: 'c1' })
+    expect(t.engine.serialize()).toMatchObject({ cloudId: 'c1' })
+    t.engine.updateMeta({ cloudId: null })
+    expect('cloudId' in t.engine.serialize()).toBe(false)
   })
 })

@@ -432,7 +432,7 @@ onDocumentChange  → property, structure and meta edits: immediately
 onSessionChange   → active layer, state, history availability, brush mode
 ```
 
-Facade API: existing methods keep names and signatures, except that `onChange` is replaced by `onDocumentChange` and `onSessionChange`, `open` returns `Promise<OpenResult>` and takes options, and `serialize()` takes no argument (metadata comes from `DocumentState`). Additions: `meta()`, `state()`, `updateMeta()`, `estimateOpen(data)`, `checkCapacity(request)`, `stats()`, `dispose()`, `brushMode()` (`'wasm'` or `'canvas'`, for the footer label) and `onNotice(message)`, the channel for user messages such as the two brush-failure messages of §13. Until the Vue integration lands, `onChange` still fires with document changes and `serialize()` still accepts the old metadata argument; both go when the editor no longer uses them.
+Facade API: existing methods keep names and signatures, except that `onChange` is replaced by `onDocumentChange` and `onSessionChange`, `open` returns `Promise<OpenResult>` and takes options, and `serialize()` takes no argument (metadata comes from `DocumentState`). Additions: `meta()`, `state()`, `updateMeta()`, `estimateOpen(data)`, `checkCapacity(request)`, `stats()`, `dispose()`, `brushMode()` (`'wasm'` or `'canvas'`, for the footer label) and `onNotice(message)`, the channel for user messages such as the two brush-failure messages of §13.
 
 ## 8. Rendering pipeline
 

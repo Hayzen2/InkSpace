@@ -27,13 +27,16 @@ import {
 } from 'lucide-vue-next'
 import { DrawingEngine } from './editor/engine'
 import { loadWasmBrush } from './editor/wasm-brush'
+import { ENGINE_MISSING_MESSAGE } from './lib/open-requests'
 import { useInput } from './editor/input'
 import { useEditorStore } from './stores/editor'
 import { side, left } from './lib/preferences'
 import {
   engine,
   doc,
-  changed,
+  documentChanged,
+  sessionChanged,
+  session,
   modal,
   status,
   cloudStatus,
@@ -82,6 +85,7 @@ const panels = { Brushes: Brush, Colors: Palette, Layers: LayersIcon, History }
 const panel = ref<keyof typeof panels>('Layers')
 const preview = computed(() => {
   void revision.value
+  void session.value
   return engine.value?.preview()
 })
 const media = matchMedia('(max-width: 1050px)')
@@ -109,23 +113,39 @@ function key(ev: KeyboardEvent) {
   }
 }
 onMounted(() => {
-  const e = new DrawingEngine(canvas.value!)
-  engine.value = e
-  e.onChange = changed
-  loadWasmBrush().then((brush) => {
-    e.setRasterBrush(brush)
-    if (brush) mode.value = 'Rust / WASM'
-  })
   window.addEventListener('keydown', key)
   media.addEventListener('change', layout)
+  let e: DrawingEngine
+  try {
+    e = new DrawingEngine(canvas.value!)
+  } catch (error) {
+    // The library keeps working; opening a document repeats this message.
+    console.warn('Inkspace drawing engine unavailable.', error)
+    tell(ENGINE_MISSING_MESSAGE)
+    return
+  }
+  engine.value = e
+  e.onDocumentChange = documentChanged
+  e.onSessionChange = (change) => {
+    sessionChanged(change)
+    if (change === 'brush-mode')
+      mode.value = e.brushMode() === 'wasm' ? 'Rust / WASM' : 'Canvas 2D'
+  }
+  e.onNotice = tell
+  void loadWasmBrush().then((brush) => {
+    if (!e.disposed) e.setRasterBrush(brush)
+  })
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', key)
   media.removeEventListener('change', layout)
+  engine.value?.dispose()
+  engine.value = undefined
 })
 watch(modal, () => input.finish())
 const info = computed(() => {
   void revision.value
+  void session.value
   return {
     undo: engine.value?.canUndo(),
     redo: engine.value?.canRedo(),

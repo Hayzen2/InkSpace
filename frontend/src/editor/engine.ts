@@ -191,9 +191,6 @@ export class DrawingEngine {
 
   onDocumentChange: ((change: DocumentChange) => void) | null = null
   onSessionChange: ((change: SessionChange) => void) | null = null
-  // Older single notification, still fired for document changes until the
-  // editor listens to the two channels above.
-  onChange: (() => void) | null = null
   // Messages for the user, such as the result of a failed brush write.
   onNotice: ((message: string) => void) | null = null
 
@@ -252,7 +249,6 @@ export class DrawingEngine {
   private emitDocument(change: DocumentChange) {
     this.check()
     this.onDocumentChange?.(change)
-    this.onChange?.()
   }
   private emitSession(change: SessionChange) {
     this.onSessionChange?.(change)
@@ -989,21 +985,15 @@ export class DrawingEngine {
 
   // ---- Saving and export -----------------------------------------------
 
-  // The optional argument is accepted for the editor code that still passes
-  // the title, id and cloud id; the engine's own metadata is used otherwise.
-  serialize(
-    meta?: Pick<DrawingDocument, 'id' | 'cloudId' | 'title'>,
-  ): DrawingDocument {
+  serialize(): DrawingDocument {
     this.allow('serialize')
     const doc = this.document
     const m = doc.meta
     const out: DrawingDocument = {
       version: 1,
-      id: meta?.id ?? m.id,
-      ...((meta ? meta.cloudId : m.cloudId) !== undefined
-        ? { cloudId: meta ? meta.cloudId : m.cloudId }
-        : {}),
-      title: meta?.title ?? m.title,
+      id: m.id,
+      ...(m.cloudId !== undefined ? { cloudId: m.cloudId } : {}),
+      title: m.title,
       width: m.width,
       height: m.height,
       background: m.background,
@@ -1071,7 +1061,6 @@ export class DrawingEngine {
     this.setState('disposed')
     this.onDocumentChange = null
     this.onSessionChange = null
-    this.onChange = null
     this.onNotice = null
   }
 }

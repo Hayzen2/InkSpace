@@ -229,7 +229,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
   - `a deferred autosave writes the snapshot taken after waiting, under the captured project id`.
 - **Tests (Vitest, `save-queue.test.ts`):** `writes for one project run one at a time in order`; `an older snapshot that reaches its turn after a newer one is skipped`; `a rejected write does not block later writes`; `flush resolves after every queued write for that id`; `writes for different projects do not wait for each other`.
 - **Tests (Playwright, written here first, failing, and kept in T12's spec):** Vitest in `engine.lifecycle.test.ts` is not enough for Vue wiring.
-  - `an older save finishing after a newer one leaves the newer snapshot stored`: the test delays the first IndexedDB write through an init script that wraps `IDBObjectStore.prototype.put`.
+  - `an older save finishing after a newer one leaves the newer snapshot stored`: the test delays the first IndexedDB write through an init script that delays `Blob.prototype.arrayBuffer` for packed projects. The local save reads the packed file just before it opens the IndexedDB transaction, so the delay holds the write back without the transaction expiring, which wrapping `put` itself would cause.
   - `reopening a project waits for its pending save` (Review focus 6).
   - `rapid switching between three projects opens the last one clicked`.
   - `a newer open request during the pre-switch save of an older one opens only the newer`.
