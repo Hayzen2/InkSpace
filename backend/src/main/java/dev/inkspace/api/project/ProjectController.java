@@ -25,6 +25,7 @@ import dev.inkspace.api.storage.ObjectStorageService;
 @RequestMapping("/api/projects")
 public class ProjectController {
     private static final int MAX_BYTES = 25 * 1024 * 1024;
+    private static final String PROJECT_CONTENT_TYPE = "application/zip";
     private final ProjectRepository projects;
     private final ObjectStorageService storage;
 
@@ -49,7 +50,7 @@ public class ProjectController {
                                                JwtAuthenticationToken token) throws Exception {
         byte[] data = validateFile(file);
         Project project = new Project(ownerId(token), validateTitle(title));
-        storage.put(project.objectKey, data);
+        storage.put(project.objectKey, data, PROJECT_CONTENT_TYPE);
         project.sizeBytes = data.length;
         return ResponseEntity.status(HttpStatus.CREATED).body(ProjectView.from(projects.save(project)));
     }
@@ -60,7 +61,7 @@ public class ProjectController {
         Project project = owned(id, token);
         byte[] data = validateFile(file);
         String validatedTitle = validateTitle(title);
-        storage.put(project.objectKey, data);
+        storage.put(project.objectKey, data, PROJECT_CONTENT_TYPE);
         project.title = validatedTitle;
         project.sizeBytes = data.length;
         // Updated timestamp is assigned by the JPA PreUpdate callback.
