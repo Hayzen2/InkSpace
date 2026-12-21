@@ -9,7 +9,7 @@ RUN cd rust/ink-brush && wasm-pack build --release --target web --out-dir /wasm-
 FROM node:22-alpine AS web-build
 WORKDIR /app
 COPY frontend/package*.json ./
-RUN npm install --no-audit --no-fund
+RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 COPY --from=wasm /wasm-dist/ ./public/wasm/
 RUN npm run build
