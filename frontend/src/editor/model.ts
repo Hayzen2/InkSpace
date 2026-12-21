@@ -1,14 +1,34 @@
 export const MAX_DIMENSION = 4096
 export const MAX_LAYERS = 40
 
+export type BlendMode = 'source-over' | 'multiply' | 'screen' | 'overlay'
+export const BLEND_MODES: readonly BlendMode[] = [
+  'source-over',
+  'multiply',
+  'screen',
+  'overlay',
+]
+
 export type LayerInfo = {
   id: string
   name: string
   visible: boolean
   opacity: number
   locked?: boolean
-  blend?: 'multiply' | 'screen' | 'overlay' | 'source-over'
+  blend?: BlendMode
 }
+
+// Layer properties with every optional field filled in. Older project files
+// leave `locked` and `blend` out, so the in-memory document always works
+// with explicit values and only the file format keeps them optional.
+export interface LayerProps {
+  name: string
+  visible: boolean
+  opacity: number
+  locked: boolean
+  blend: BlendMode
+}
+export type NormalizedLayer = LayerProps & { id: string; png: string }
 
 export type SavedLayer = LayerInfo & { png: string }
 export type DrawingDocument = {
@@ -21,6 +41,34 @@ export type DrawingDocument = {
   dpi?: number
   background?: string
   layers: SavedLayer[]
+}
+
+export function normalizeLayer(saved: SavedLayer): NormalizedLayer {
+  return {
+    id: saved.id,
+    name: saved.name,
+    visible: saved.visible,
+    opacity: saved.opacity,
+    locked: saved.locked ?? false,
+    blend: saved.blend ?? 'source-over',
+    png: saved.png,
+  }
+}
+
+// Default lock and blend values are left out of the file. Readers treat a
+// missing value as the default, so the saved project looks the same in this
+// version and in older ones.
+export function denormalizeLayer(layer: NormalizedLayer): SavedLayer {
+  const saved: SavedLayer = {
+    id: layer.id,
+    name: layer.name,
+    visible: layer.visible,
+    opacity: layer.opacity,
+    png: layer.png,
+  }
+  if (layer.locked) saved.locked = true
+  if (layer.blend !== 'source-over') saved.blend = layer.blend
+  return saved
 }
 
 export function blankDocument(): DrawingDocument {
@@ -84,10 +132,7 @@ export function validateDocument(
   if (new Set(doc.layers.map((l) => l?.id)).size !== doc.layers.length)
     throw new Error('Duplicate layer identifiers')
   for (const layer of doc.layers) {
-    if (
-      layer?.blend !== undefined &&
-      !['source-over', 'multiply', 'screen', 'overlay'].includes(layer.blend)
-    )
+    if (layer?.blend !== undefined && !BLEND_MODES.includes(layer.blend))
       throw new Error('Invalid blend mode')
     if (layer?.locked !== undefined && typeof layer.locked !== 'boolean')
       throw new Error('Invalid lock')
