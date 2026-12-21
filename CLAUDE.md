@@ -83,6 +83,8 @@ If a change spans several rows, run each spec they list. If no row fits, run the
 
 Visual baselines live in `tests/baselines/` and run on chromium only. Only run `--update-snapshots` when a visual change is intended, and say in the commit which baselines changed.
 
+Windows and Linux render text differently, so Linux has its own set in `tests/baselines/linux/`. CI runs the e2e job in the `mcr.microsoft.com/playwright` image named in `.github/workflows/ci.yml`. For an intended visual change, update both sets, and make the Linux one in that image. When you upgrade `@playwright/test`, change the image tag to match and regenerate the Linux set in the new image.
+
 ## Design and UI work: use the skills
 
 For UI work, invoke a design skill before you write code:
