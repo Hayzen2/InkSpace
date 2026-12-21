@@ -22,6 +22,20 @@ See `README.md` for how to run the app.
 | Backend | `cd backend && mvn -B clean test` |
 | Full stack | `docker compose up --build` |
 
+## Code Comment Guidelines
+
+- Write clear, concise comments in simple English that are easy to understand and maintain.
+- Explain why the code exists, why a particular approach is used, or what important behavior must be preserved.
+- Do not reference specification documents, feature IDs, requirement IDs, ticket numbers, or implementation task numbers.
+- Make comments self-contained so developers can understand the code without reading external documentation.
+- Avoid unnecessarily technical language, vague explanations, and unexplained abbreviations.
+- Do not comment on obvious code or repeat what the code already expresses.
+- Explain non-obvious business rules, edge cases, workarounds, and design decisions.
+- Document important assumptions, constraints, and potential side effects where relevant.
+- Keep comments accurate and update or remove outdated comments whenever the associated code changes.
+- Prefer readable code and meaningful names over excessive comments.
+- Write comments for future maintainers who may have no knowledge of the original implementation context.
+
 ## Playwright: max 2 workers
 
 - **Never run Playwright with more than 2 workers.** `frontend/playwright.config.ts` sets `workers: 2`. Don't raise it. Don't pass `--workers` above 2, and don't pass `--fully-parallel`.
