@@ -14,7 +14,8 @@ import {
   HardDrive,
   Images,
 } from 'lucide-vue-next'
-import { samples, type Item } from './lib/services'
+import { samples } from './lib/samples'
+import type { Item } from './lib/services'
 const p = defineProps<{
   home: boolean
   items: Item[]

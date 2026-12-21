@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="986" viewBox="0 0 1600 986" font-family="Segoe UI, Arial, sans-serif" role="img" aria-labelledby="title desc">
-<title id="title">Inkspace · Authentication and project access</title><desc id="desc">Guest drawing stays local. Only cloud projects require a session and an ownership check. The service checks the project ID together with the JWT user ID. Missing projects and projects owned by someone else both return 404.</desc><defs>
+<title id="title">Inkspace · Authentication and project access</title><desc id="desc">Guest drawing stays local. Only cloud projects require a session and an ownership check. The UI side is mocked until real sign-in ships. The service checks the project ID together with the JWT user ID. Missing projects and projects owned by someone else both return 404.</desc><defs>
 <marker id="a225cc9" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#225cc9"/></marker>
 <marker id="a007c70" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#007c70"/></marker>
 <marker id="abb4c0a" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#bb4c0a"/></marker>
@@ -9,15 +9,17 @@
 <rect x="0" y="0" width="1600" height="986" rx="0" fill="#fbfcfe" stroke="none" stroke-width="1.6"/>
 <text x="36" y="36" text-anchor="start" font-size="17" font-weight="700" fill="#225cc9">INKSPACE   /   FLOW 06</text>
 <text x="34" y="84" text-anchor="start" font-size="38" font-weight="700" fill="#142941">Authentication and project access</text>
-<text x="36" y="120" text-anchor="start" font-size="19" font-weight="500" fill="#475d74">Guest drawing stays local. Only cloud projects require a session and an ownership check.</text>
-<polyline points="837,69 879,69" fill="none" stroke="#bb4c0a" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#abb4c0a)"/>
-<text x="890" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Main path</text>
-<polyline points="994,69 1036,69" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
-<text x="1047" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Alternate</text>
-<rect x="1154" y="57" width="36" height="24" rx="5" fill="white" stroke="#49627d" stroke-width="2"/>
-<text x="1207" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Implemented</text>
-<rect x="1364" y="57" width="36" height="24" rx="5" fill="white" stroke="#49627d" stroke-width="2" stroke-dasharray="7 5"/>
-<text x="1417" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Planned</text>
+<text x="36" y="120" text-anchor="start" font-size="19" font-weight="500" fill="#475d74">Guest drawing stays local. Only cloud projects require a session and an ownership check. The UI side is mocked until real sign-in ships.</text>
+<polyline points="722,69 764,69" fill="none" stroke="#bb4c0a" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#abb4c0a)"/>
+<text x="775" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Main path</text>
+<polyline points="872,69 914,69" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+<text x="925" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Alternate</text>
+<rect x="1022" y="57" width="36" height="24" rx="5" fill="white" stroke="#49627d" stroke-width="2"/>
+<text x="1075" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Implemented</text>
+<rect x="1212" y="57" width="36" height="24" rx="5" fill="white" stroke="#49627d" stroke-width="2" stroke-dasharray="1.5 4.5"/>
+<text x="1265" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Mocked in UI</text>
+<rect x="1414" y="57" width="36" height="24" rx="5" fill="white" stroke="#49627d" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="1467" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Planned</text>
 <rect x="28" y="156" width="1544" height="158" rx="19" fill="#225cc908" stroke="#225cc944" stroke-width="1.6"/>
 <g transform="translate(85.5 205.5) scale(1.2083333333333333)"><path d="M24,1.61H14.06L12,5.16,9.94,1.61H0L12,22.39ZM12,14.08,5.16,2.23H9.59L12,6.41l2.41-4.18h4.43Z" fill="#059669"/></g>
 <text x="100" y="257" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Sign-in</text>
@@ -104,10 +106,10 @@
 <text x="512" y="241" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Use cloud?</text>
 </g>
 <g id="login">
-<rect x="651" y="187" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<rect x="651" y="187" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8" stroke-dasharray="1.5 4.5"/>
 <g transform="translate(736 197) scale(1)"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="748" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Sign in</text>
-<text x="748" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Email + password</text>
+<text x="748" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Mock until F019</text>
 </g>
 <g id="input">
 <rect x="887" y="187" width="194" height="96" rx="13" fill="white" stroke="#bb4c0a" stroke-width="1.8"/>
@@ -133,10 +135,10 @@
 <text x="276" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">No sign-in</text>
 </g>
 <g id="register">
-<rect x="415" y="381" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<rect x="415" y="381" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8" stroke-dasharray="1.5 4.5"/>
 <g transform="translate(500 391) scale(1)"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="512" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Register</text>
-<text x="512" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Email + password</text>
+<text x="512" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Mock until F019</text>
 </g>
 <g id="create">
 <rect x="651" y="381" width="194" height="96" rx="13" fill="white" stroke="#bb4c0a" stroke-width="1.8"/>
@@ -184,16 +186,16 @@
 <text x="984" y="629" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">JWT valid?</text>
 </g>
 <g id="request">
-<rect x="1123" y="575" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<rect x="1123" y="575" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8" stroke-dasharray="1.5 4.5"/>
 <g transform="translate(1208 585) scale(1)"><path d="M5 2h9l5 5v15H5zM13 2v6h6M9 12h6M9 16h6" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="1220" y="630" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Request project</text>
-<text x="1220" y="654" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Bearer token</text>
+<text x="1220" y="654" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Mock until F020</text>
 </g>
 <g id="session">
-<rect x="1359" y="575" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<rect x="1359" y="575" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8" stroke-dasharray="1.5 4.5"/>
 <g transform="translate(1444 585) scale(1)"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="1456" y="630" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Store session</text>
-<text x="1456" y="654" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Browser tab</text>
+<text x="1456" y="654" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Mock until F019</text>
 </g>
 <g id="missing">
 <rect x="415" y="769" width="194" height="96" rx="13" fill="white" stroke="#ad384d" stroke-width="1.8"/>

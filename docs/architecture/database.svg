@@ -101,7 +101,7 @@
 <rect x="36" y="698" width="1528" height="119" rx="18" fill="#f5f3fc" stroke="#7442be" stroke-width="2" stroke-dasharray="7 5"/>
 <g transform="translate(64 738) scale(1.5)"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v6l4 2" fill="none" stroke="#7442be" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="121" y="750" font-size="23" font-weight="700" fill="#142941" text-anchor="start">Project versions</text>
-<text x="121" y="781" font-size="17" font-weight="600" fill="#7442be" text-anchor="start">Planned  ·  T080–T083</text>
+<text x="121" y="781" font-size="17" font-weight="600" fill="#7442be" text-anchor="start">Planned  ·  F021</text>
 <text x="440" y="746" font-size="20" font-weight="700" fill="#007c70" text-anchor="start">PostgreSQL</text>
 <text x="440" y="781" font-size="18" font-weight="500" fill="#475d74" text-anchor="start">Version identity, revision, key, checksum and size</text>
 <path d="M944 757H1090" fill="none" stroke="#bb4c0a" stroke-width="3" stroke-linejoin="round" marker-end="url(#abb4c0a)"/>

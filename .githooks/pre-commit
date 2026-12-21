@@ -1,0 +1,22 @@
+#!/bin/sh
+# Inkspace pre-commit check. Enable once per clone:
+#   git config core.hooksPath .githooks
+# Runs the frontend lint and format check when the commit stages anything under frontend/.
+# It stays fast on purpose: no E2E, no Maven. CI runs the full checks.
+if ! git diff --cached --name-only | grep -q '^frontend/'; then
+  exit 0
+fi
+root=$(git rev-parse --show-toplevel) || exit 1
+if [ ! -d "$root/frontend/node_modules" ]; then
+  echo "pre-commit: run 'npm ci' in frontend/ first (needed for lint and format checks)." >&2
+  exit 1
+fi
+echo "pre-commit: frontend lint and format check"
+npm --prefix "$root/frontend" run --silent lint || {
+  echo "pre-commit: ESLint failed. Fix the errors above, then commit again." >&2
+  exit 1
+}
+npm --prefix "$root/frontend" run --silent format:check || {
+  echo "pre-commit: Prettier check failed. Run 'npm --prefix frontend run format', then commit again." >&2
+  exit 1
+}

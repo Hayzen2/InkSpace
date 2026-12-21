@@ -1,43 +1,55 @@
+# Local development stack. Copy .env.example to .env first; Compose refuses to start without the required values.
+# All host ports are bound to 127.0.0.1. Data lives in the named volumes pg_data and minio_data:
+# `docker compose down -v` deletes it.
 name: inkspace
 services:
+  # SPA (Vue + Rust/WASM) served by nginx, which proxies /api/ to `api` and resolves it per request,
+  # so the frontend starts and serves drawing without the API (/api/ then returns 502).
   frontend:
     build:
       context: .
       dockerfile: frontend/Dockerfile
     ports:
-      - "127.0.0.1:5173:80"
-    depends_on:
-      - api
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:80"
 
+  # Spring Boot API: Flyway migrations at startup, then REST, health and storage access.
   api:
     build:
       context: ./backend
     ports:
       - "127.0.0.1:8080:8080"
     environment:
-      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
-      DB_USERNAME: ${POSTGRES_USER}
-      DB_PASSWORD: ${POSTGRES_PASSWORD}
-      JWT_SECRET_BASE64: ${JWT_SECRET_BASE64}
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB in .env (copy .env.example)}
+      DB_USERNAME: ${POSTGRES_USER:?Set POSTGRES_USER in .env (copy .env.example)}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (copy .env.example)}
+      JWT_SECRET_BASE64: ${JWT_SECRET_BASE64:?Set JWT_SECRET_BASE64 in .env (copy .env.example)}
       MINIO_URL: http://minio:9000
-      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
-      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
-      MINIO_BUCKET: ${MINIO_BUCKET}
-      CORS_ALLOWED_ORIGIN: http://localhost:5173
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env (copy .env.example)}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env (copy .env.example)}
+      MINIO_BUCKET: ${MINIO_BUCKET:?Set MINIO_BUCKET in .env (copy .env.example)}
+      CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:-http://localhost:5173}
+    # Liveness, not readiness: the container is healthy once the app has started, migrated and is serving.
+    # Storage outages show in /api/health/readiness and do not mark the container unhealthy.
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/api/health/liveness >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 60s
     depends_on:
+      # Required: Flyway and schema validation run at startup.
       postgres:
         condition: service_healthy
-      minio:
-        condition: service_healthy
+      # minio is deliberately not a dependency: the API starts with storage unavailable and recovers on its own.
 
   postgres:
     image: postgres:17-alpine
     ports:
       - "127.0.0.1:5432:5432"
     environment:
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env (copy .env.example)}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env (copy .env.example)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (copy .env.example)}
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
@@ -46,6 +58,7 @@ services:
       timeout: 3s
       retries: 20
 
+  # Unofficial community build of MinIO, pinned by tag. Local development and tests only (see README).
   minio:
     image: ghcr.io/intikhab49/minio-from-source:RELEASE.2025-10-15T17-29-55Z
     command: server /data --console-address ":9001"
@@ -53,8 +66,8 @@ services:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env (copy .env.example)}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env (copy .env.example)}
     volumes:
       - minio_data:/data
     healthcheck:

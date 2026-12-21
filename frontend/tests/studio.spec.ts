@@ -172,6 +172,15 @@ test('stable canvas and controls, layer and viewport interactions', async ({
   expect(await pixel(p)).toBeLessThan(100)
 })
 test('library and mock account states', async ({ page: p }) => {
+  // The Mock cloud dialog checks server readiness. This suite runs without a backend, and the
+  // afterEach guard rejects any failed request, so the check gets a deterministic Actuator answer here;
+  // the unavailable and degraded paths are covered by foundation.spec.ts.
+  await p.route('**/api/health/readiness', (route) =>
+    route.fulfill({
+      contentType: 'application/vnd.spring-boot.actuator.v3+json',
+      body: JSON.stringify({ status: 'UP' }),
+    }),
+  )
   await button(p, 'Library').click()
   await expect(p.getByText('Your first canvas awaits')).toBeVisible()
   await button(p, 'Mock cloud').click()
@@ -188,6 +197,10 @@ test('library and mock account states', async ({ page: p }) => {
   await p.getByText('Red Fuji').click()
   await title(p, 'Studio menu').click()
   await button(p, 'Mock cloud').click()
+  await expect(p.getByRole('dialog').getByRole('status')).toHaveText(
+    'Inkspace server reachable. Cloud saving in this build is still simulated.',
+  )
+  await expect(p.getByRole('dialog')).toContainText('Session preview only')
   await button(p, 'Simulate upload').click()
   await expect(p.getByRole('dialog')).toContainText('Simulated')
   await button(p, 'Simulate upload').click()

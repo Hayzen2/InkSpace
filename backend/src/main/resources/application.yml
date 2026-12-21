@@ -1,7 +1,11 @@
 server:
   port: 8080
+  # Error bodies are RFC 9457 problem details (common.api); never expose internal messages or traces.
   error:
-    include-message: always
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+    include-exception: false
 spring:
   application:
     name: inkspace-api
@@ -9,21 +13,67 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/inkspace}
     username: ${DB_USERNAME:inkspace}
     password: ${DB_PASSWORD:}
+    hikari:
+      # Fail a request fast (503) when PostgreSQL is down instead of waiting the 30 s default.
+      connection-timeout: 5000
+      validation-timeout: 2000
+      data-source-properties:
+        # Backstop: no JDBC call waits forever on a database that accepts connections but stops answering.
+        connectTimeout: 5
+        socketTimeout: 30
   jpa:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+  # Never drop or recreate the schema on startup. Migration rules: db/migration/README.md.
   flyway:
     enabled: true
+    clean-disabled: true
+    validate-on-migrate: true
+    baseline-on-migrate: false
+  mvc:
+    problemdetails:
+      enabled: true
   servlet:
     multipart:
       max-file-size: 25MB
       max-request-size: 26MB
+# Health endpoints (Actuator) under /api/health: liveness for the container healthcheck, readiness (database and
+# a live storage probe) for clients. Status values only; no other Actuator endpoint is exposed.
+management:
+  endpoints:
+    web:
+      base-path: /api
+      discovery:
+        enabled: false
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      show-components: always
+      group:
+        readiness:
+          include: readinessState,db,storage
+  info:
+    env:
+      enabled: false
+# Typed and validated by dev.inkspace.api.config.AppProperties. Secrets default to empty so that
+# validation (which names the property, never its value) reports a missing setting.
 app:
-  jwt-secret-base64: ${JWT_SECRET_BASE64}
+  jwt-secret-base64: ${JWT_SECRET_BASE64:}
   cors-origin: ${CORS_ALLOWED_ORIGIN:http://localhost:5173}
-  minio:
-    url: ${MINIO_URL:http://localhost:9000}
-    access-key: ${MINIO_ACCESS_KEY}
-    secret-key: ${MINIO_SECRET_KEY}
+  storage:
+    endpoint: ${MINIO_URL:http://localhost:9000}
+    access-key: ${MINIO_ACCESS_KEY:}
+    secret-key: ${MINIO_SECRET_KEY:}
     bucket: ${MINIO_BUCKET:inkspace-projects}
+logging:
+  # Every line carries the request id (RequestIdFilter). Request bodies and headers are never logged.
+  pattern:
+    level: "%5p [%X{requestId:-}]"
+  level:
+    root: INFO
+    dev.inkspace: INFO

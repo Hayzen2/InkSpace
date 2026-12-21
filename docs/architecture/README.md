@@ -2,7 +2,7 @@
 
 [System architecture](system.svg) · [Project data model](database.svg)
 
-Solid outlines indicate code present in the starter. Dashed outlines indicate planned work or evaluation. Tablet names are compatibility targets. Drawing works locally after the editor loads. Offline startup is a separate milestone.
+Solid outlines indicate code present in the starter. Dashed outlines and the dashed cloud-save arrow indicate planned work or evaluation; the service adapters simulate cloud saving today and call the API only for `/api/health` readiness. Tablet names are compatibility targets. Drawing works locally after the editor loads. Offline startup is a separate milestone.
 
 ## Editing
 
@@ -20,6 +20,6 @@ node render.mjs marks.svg
 ## Evidence
 
 - [Editor](../../frontend/src/App.vue), [drawing engine](../../frontend/src/editor/engine.ts), [WASM adapter](../../frontend/src/editor/wasm-brush.ts) and [Rust brush](../../rust/ink-brush/src/lib.rs) cover the local drawing path and Canvas fallback.
-- [Local archives](../../frontend/src/lib/projects.ts), [cloud client](../../frontend/src/lib/cloud.ts), [Nginx](../../frontend/nginx.conf) and [Compose](../../compose.yaml) establish the two save paths.
-- [Flyway V1](../../backend/src/main/resources/db/migration/V1__create_tables.sql) defines both tables. The [project API and entity](../../backend/src/main/java/dev/inkspace/api/project/), [accounts](../../backend/src/main/java/dev/inkspace/api/auth/) and [object storage service](../../backend/src/main/java/dev/inkspace/api/storage/ObjectStorageService.java) establish ownership and file lookup. The SQL cascade applies to project rows. MinIO deletion is an explicit API operation.
-- [Backlog](../tasks.md) covers the standalone controller (T009), OPFS and workers (T067, T071), versioning (T080–T083), sync (T087–T090) and GPU evaluation (T106–T109). Version metadata is conceptual until a migration defines its schema.
+- [Local archives](../../frontend/src/lib/projects.ts), the [service layer](../../frontend/src/lib/services/index.ts) (mock cloud adapters selected; HTTP health adapter; unselected [HTTP cloud prototype](../../frontend/src/lib/services/http/cloud.ts)) on the [shared API client](../../frontend/src/lib/api/client.ts), [Nginx](../../frontend/nginx.conf) and [Compose](../../compose.yaml) establish the two save paths. The browser's cloud UI is a session-only mock until F019 and F020.
+- [Flyway V1](../../backend/src/main/resources/db/migration/V1__create_tables.sql) defines both tables. The [project API and entity](../../backend/src/main/java/dev/inkspace/api/project/), [accounts](../../backend/src/main/java/dev/inkspace/api/auth/) and [object storage service](../../backend/src/main/java/dev/inkspace/api/storage/ObjectStorageService.java) establish ownership and file lookup. The SQL cascade applies to project rows. MinIO deletion is an explicit API operation. [Readiness](../../backend/src/main/java/dev/inkspace/api/health/) combines PostgreSQL and storage; the API keeps running when MinIO is down and only [storage.minio](../../backend/src/main/java/dev/inkspace/api/storage/minio/) talks to MinIO.
+- [Backlog](../tasks.md) covers the document engine (F002), OPFS and workers (F004, F029), versioning (F021), sync (F022) and GPU evaluation (F029). Version metadata is conceptual until a migration defines its schema.

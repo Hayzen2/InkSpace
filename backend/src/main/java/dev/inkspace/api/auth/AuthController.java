@@ -34,8 +34,18 @@ public class AuthController {
         this.jwt = jwt;
     }
 
-    record Credentials(@NotBlank @Email String email, @NotBlank @Size(min = 8, max = 72) String password) {}
-    public record AuthResponse(String accessToken, String email) {}
+    record Credentials(@NotBlank @Email String email, @NotBlank @Size(min = 8, max = 72) String password) {
+        @Override
+        public String toString() { // Spring logs bodies at DEBUG; never print the password.
+            return "Credentials[email=" + email + ", password=<redacted>]";
+        }
+    }
+    public record AuthResponse(String accessToken, String email) {
+        @Override
+        public String toString() { // Never print the issued token.
+            return "AuthResponse[accessToken=<redacted>, email=" + email + "]";
+        }
+    }
 
     @PostMapping("/register")
     public AuthResponse register(@Valid @RequestBody Credentials payload) {

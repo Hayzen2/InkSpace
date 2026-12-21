@@ -14,7 +14,7 @@ Each top-level checkbox represents one specification. The nested scope items pre
 
 ### System Foundation
 
-- [ ] **F001 — System Foundation**
+- [x] **F001 — System Foundation**
   - Backend Foundation: Spring Boot, PostgreSQL, Flyway, MinIO, Docker, API conventions. (Original F001)
   - Frontend Service Integration: Replaceable API clients, mock adapters, error handling. (Original F002)
 
@@ -30,6 +30,7 @@ Each top-level checkbox represents one specification. The nested scope items pre
 - [ ] **F004 — Native Project Format and Local Persistence**
   - Native Project File Format: Editable document serialization and version compatibility. (Original F006)
   - Local Project Storage: IndexedDB/OPFS persistence and retrieval. (Original F007)
+  - Follow-up from F001: under heavy test load, Firefox occasionally stalls on the first IndexedDB read, leaving the library on "Opening library…" for over 5 s. It also happens on the code from before F001 (see `specs/001-system-foundation/verification-log.md`). Find the cause when reworking local storage.
 
 - [ ] **F005 — Project Library and Management**
   - Project Library and Management: Real local projects, thumbnails, search, rename, duplicate, delete. (Original F008)
@@ -105,6 +106,7 @@ Each top-level checkbox represents one specification. The nested scope items pre
   - Cloud Project Management: Project metadata, CRUD APIs, cloud library integration. (Original F041)
   - Cloud Project File Storage: MinIO uploads/downloads, ownership validation, frontend file operations. (Original F042)
   - Cloud Project Saving: Store editable documents remotely, save status, progress and error handling. (Original F043)
+  - Follow-up from F001: when storage hangs, an upload fails with 503 only after the server's 30 s read timeout, but the browser client gives up at 15 s. Align the client and server timeouts, and tell the user what happened.
 
 - [ ] **F021 — Cloud Versioning and Storage Management**
   - Cloud Project Versioning: Version metadata, immutable storage, version history and restore UI. (Original F044)
@@ -164,6 +166,7 @@ Each top-level checkbox represents one specification. The nested scope items pre
   - Application Security: Production authentication, validation, rate limits, secure configuration. (Original F075)
   - Backup and Disaster Recovery: Database and object storage backup/restore. (Original F076)
   - Production Deployment: Docker, HTTPS, monitoring, deployment configurations. (Original F077)
+  - Follow-up from F001: the storage and database timeouts are starting values for local use, and the first readiness check after a cold start took 3.9 s against the browser's 5 s limit. Measure real latency and tune both.
 
 **Total: 30 feature specifications (covering all 77 original feature areas).**
 

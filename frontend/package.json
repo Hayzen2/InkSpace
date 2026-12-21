@@ -8,7 +8,9 @@
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run src",
-    "lint": "eslint src",
+    "lint": "eslint src tests *.ts *.js",
+    "format": "prettier --write src tests *.ts *.js",
+    "format:check": "prettier --check src tests *.ts *.js",
     "e2e": "npm run build && playwright test"
   },
   "dependencies": {
