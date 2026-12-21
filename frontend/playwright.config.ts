@@ -3,6 +3,9 @@ import { defineConfig } from '@playwright/test'
 // PLAYWRIGHT_BASE_URL points the suite at an already running app (e.g. the Docker stack) and enables
 // tests/stack. Without it, Playwright serves the built dist through `vite preview` and skips tests/stack.
 const external = process.env.PLAYWRIGHT_BASE_URL
+// The performance and capacity workloads are slow and allocate large canvases, so they only run
+// when asked for with PERF=1, never as part of the normal suite.
+const perf = process.env.PERF === '1'
 
 export default defineConfig({
   testDir: 'tests',
@@ -27,6 +30,7 @@ export default defineConfig({
     testIgnore: [
       ...(name === 'chromium' ? [] : ['**/visual.spec.ts']),
       ...(external ? [] : ['**/stack/**']),
+      ...(perf ? [] : ['**/perf/**']),
     ],
     use: { browserName: name as 'chromium' | 'firefox' | 'webkit' },
   })),
