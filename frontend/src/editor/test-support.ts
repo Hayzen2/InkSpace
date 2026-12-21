@@ -35,6 +35,14 @@ export interface PixelCanvas {
     contains(name: string): boolean
     toggle(name: string, on?: boolean): boolean
   }
+  // The on-screen box used for pointer conversion; tests may change it.
+  box: { left: number; top: number; width: number; height: number }
+  getBoundingClientRect(): {
+    left: number
+    top: number
+    width: number
+    height: number
+  }
 }
 
 const IDENTITY: State['transform'] = [1, 0, 0, 1, 0, 0]
@@ -271,6 +279,38 @@ export class PixelContext {
       }
   }
 
+  // Brush dabs: a filled circle covers the pixels whose centres lie inside it.
+  private circle: { x: number; y: number; r: number } | null = null
+  beginPath() {
+    this.circle = null
+  }
+  arc(x: number, y: number, r: number) {
+    this.circle = { x, y, r }
+  }
+  fill() {
+    const c = this.circle
+    if (!c) return
+    this.calls.push(`fill ${c.x},${c.y},${c.r}`)
+    if (this.failWrites) throw new Error('pixelCanvas: write failed')
+    const [r0, g0, b0, a0] = parseColor(this.state.fillStyle)
+    const src = [r0, g0, b0, Math.round(a0 * 255)]
+    const op = this.op()
+    const d = this.canvas.data
+    const x0 = Math.max(0, Math.floor(c.x - c.r)),
+      x1 = Math.min(this.canvas.width, Math.ceil(c.x + c.r))
+    const y0 = Math.max(0, Math.floor(c.y - c.r)),
+      y1 = Math.min(this.canvas.height, Math.ceil(c.y + c.r))
+    for (let py = y0; py < y1; py++)
+      for (let px = x0; px < x1; px++) {
+        if (Math.hypot(px + 0.5 - c.x, py + 0.5 - c.y) > c.r) continue
+        const i = (py * this.canvas.width + px) * 4
+        this.write(
+          i,
+          compositePixel(op, d.subarray(i, i + 4), src, this.state.globalAlpha),
+        )
+      }
+  }
+
   getImageData(x: number, y: number, w: number, h: number) {
     this.calls.push(`getImageData ${x},${y},${w},${h}`)
     const out = new Uint8ClampedArray(w * h * 4)
@@ -319,6 +359,13 @@ export class PixelContext {
   }
 }
 
+// Pixels behind every URL a fake canvas produced, so `deferredDecode` can
+// turn the engine's own snapshots back into images.
+const encoded = new Map<
+  string,
+  { width: number; height: number; data: Uint8ClampedArray }
+>()
+
 export function pixelCanvas(width: number, height: number): PixelCanvas {
   const canvas = {
     width,
@@ -345,12 +392,16 @@ export function pixelCanvas(width: number, height: number): PixelCanvas {
     },
   })
   canvas.ctx = new PixelContext(canvas)
+  canvas.box = { left: 0, top: 0, width, height }
+  canvas.getBoundingClientRect = () => ({ ...canvas.box })
   canvas.encodes = 0
   canvas.toDataURL = (type = 'image/png') => {
     canvas.encodes++
     let hash = 0
     for (const v of canvas.data) hash = (hash * 31 + v) >>> 0
-    return `data:${type};fake,${w}x${h}:${hash}`
+    const url = `data:${type};fake,${w}x${h}:${hash}`
+    encoded.set(url, { width: w, height: h, data: canvas.data.slice() })
+    return url
   }
   const classes = new Set<string>()
   canvas.classList = {
@@ -447,4 +498,77 @@ export function seeded(seed: number) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
+}
+
+// A layer image URL that `deferredDecode` understands: a solid colour of
+// the given size. It passes the project validator's PNG check.
+export function fakePng(width: number, height: number, color = '#ff0000') {
+  return `data:image/png;base64,FAKE-${width}x${height}-${color.slice(1)}`
+}
+
+// An image decoder whose results the test delivers by hand, in any order
+// and at any time, to interleave opens, restores and dispose.
+export function deferredDecode() {
+  type Job = {
+    url: string
+    resolve: (image: PixelCanvas) => void
+    reject: (e: Error) => void
+    settled: boolean
+  }
+  const jobs: Job[] = []
+  const image = (url: string) => {
+    const known = encoded.get(url)
+    if (known) {
+      const c = pixelCanvas(known.width, known.height)
+      c.data.set(known.data)
+      return c
+    }
+    const m = /FAKE-(\d+)x(\d+)-([0-9a-f]{6})$/i.exec(url)
+    if (!m) throw new Error(`deferredDecode: not a fake image ${url}`)
+    const c = pixelCanvas(+m[1], +m[2])
+    c.ctx.fillStyle = `#${m[3]}`
+    c.ctx.fillRect(0, 0, c.width, c.height)
+    return c
+  }
+  const decode = (url: string) =>
+    new Promise<HTMLImageElement>((resolve, reject) => {
+      jobs.push({
+        url,
+        resolve: (img) => resolve(img as unknown as HTMLImageElement),
+        reject,
+        settled: false,
+      })
+    })
+  const take = (i: number) => {
+    const job = jobs.filter((j) => !j.settled)[i]
+    if (!job) throw new Error('deferredDecode: no pending decode')
+    job.settled = true
+    return job
+  }
+  return {
+    decode,
+    get pending() {
+      return jobs.filter((j) => !j.settled).length
+    },
+    // Settles the i-th pending decode (oldest first).
+    resolve(i = 0) {
+      const job = take(i)
+      job.resolve(image(job.url))
+    },
+    reject(i = 0, message = 'Could not decode a raster layer') {
+      take(i).reject(new Error(message))
+    },
+    // Resolves everything pending, including decodes started meanwhile.
+    async drain() {
+      while (jobs.some((j) => !j.settled)) {
+        this.resolve(0)
+        await flushPromises()
+      }
+    },
+  }
+}
+
+// Lets pending promise callbacks run.
+export async function flushPromises() {
+  for (let i = 0; i < 10; i++) await Promise.resolve()
 }

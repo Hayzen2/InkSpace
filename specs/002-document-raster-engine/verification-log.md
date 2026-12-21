@@ -115,3 +115,20 @@ The deterministic counters confirm that the baseline redraws every layer over th
 ### Gate G1 status
 
 No capacity step could be measured, so the design §6.4 rule yields no value: `S_browser` = 0 for every browser because no step ran, not because a step failed. No `B_max` can be recommended from evidence yet. See the G1 report.
+
+## T09 — Engine lifecycle
+
+The engine now runs on `DocumentState`, `Renderer` and the injected raster factory, with the lifecycle states `empty`, `idle`, `opening`, `drawing`, `restoring` and `disposed`. Strokes still redraw the whole canvas; stroke regions follow in T10.
+
+`engine.lifecycle.test.ts` (33 tests, small fake rasters and a hand-settled decoder) covers:
+
+- superseded opens: rasters released before the newer open allocates; late resolution and late rejection change nothing;
+- `cancelPendingOpen`, including when the newer open then fails, and on an empty engine;
+- dispose during an open (late resolve and late reject both give `disposed`) and during a restore;
+- a renderer attach that fails with a working rollback, and one whose rollback also fails: candidate rasters released, document, session and notifications unchanged, engine still usable;
+- restore through a temporary raster; history entry kept until commit; decode failure and allocation failure leave the layer and the entry in place; a restore overtaken by an open;
+- lifecycle guards; atomic merge under allocation failure; budget refusal before allocation; exact raster counts; separate notification channels; serialize round trip.
+
+Mutation check: removing the candidate release in the rollback path fails both rollback tests.
+
+Checks (2026-12-21): `npm run build` passes; `npm test` 179 passed; lint and format clean. Chromium `studio`, `controls` and `canvas` specs: 21 passed. Port 4173 was held by an unrelated project's Vite server, so this build was served on 4174 and the specs ran with `PLAYWRIGHT_BASE_URL` (only the named specs, so the stack tests stayed out). The server I started was stopped afterwards.

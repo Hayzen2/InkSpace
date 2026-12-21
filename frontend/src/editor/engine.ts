@@ -1,12 +1,57 @@
-import type { DrawingDocument, LayerInfo, SavedLayer } from './model'
-import { MAX_LAYERS, validateDocument } from './model'
-import type { RasterBrush } from './wasm-brush'
+// The drawing engine facade: the only object the Vue editor talks to. It
+// owns the open document, the renderer, the raster factory, the current
+// stroke and the undo history, and it runs every operation through one
+// lifecycle so that no failed, cancelled or outdated operation can change
+// the document.
+//
+// Lifecycle: `empty` (no document), `idle`, `opening`, `drawing`,
+// `restoring` (undo or redo is decoding) and `disposed`. Every asynchronous
+// operation takes a new generation number when it starts and checks it
+// after each await; if the number has moved on, the operation gives up
+// quietly and leaves state, document, history and notifications alone,
+// because a newer operation owns them now.
+import {
+  DocumentState,
+  type DocumentChange,
+  type DocumentMeta,
+  type Background,
+} from './document'
+import { clientToDocument, type Point } from './geometry'
+import {
+  MAX_LAYERS,
+  denormalizeLayer,
+  normalizeLayer,
+  validateDocument,
+  type DrawingDocument,
+  type LayerInfo,
+  type LayerProps,
+} from './model'
 import { withDensity } from './png'
+import {
+  RASTER_BUDGET_DEV,
+  RasterBudgetError,
+  budgetFor,
+  createCanvasRasterFactory,
+  type CapacityEstimate,
+  type CapacityRequest,
+  type RasterFactory,
+  type RasterSurface,
+} from './raster'
+import { Renderer, compositeRegion, type FrameScheduler } from './renderer'
+import type { RasterBrush } from './wasm-brush'
 
-type RasterLayer = LayerInfo & {
-  canvas: HTMLCanvasElement
-  ctx: CanvasRenderingContext2D
-}
+export type EngineState =
+  'empty' | 'idle' | 'opening' | 'drawing' | 'restoring' | 'disposed'
+export type OpenResult = 'opened' | 'superseded' | 'disposed'
+export type SessionChange =
+  'active-layer' | 'state' | 'history' | 'brush-mode' | 'integrity' | 'session'
+export type Integrity = 'ok' | 'suspect'
+
+export const BUSY_MESSAGE = 'Wait for the current edit to finish'
+export const NO_DOCUMENT_MESSAGE = 'No document is open'
+const DISPOSED_MESSAGE = 'The drawing engine was closed'
+const HISTORY_LIMIT = 12
+
 type BrushSettings = {
   color: string
   size: number
@@ -20,20 +65,40 @@ type BrushSettings = {
 }
 type Sample = { x: number; y: number; pressure: number }
 type HistoryEntry = { layerId: string; before: string; after: string }
+type Decoded = CanvasImageSource & { width: number; height: number }
+type Decoder = (url: string) => Promise<Decoded>
 
-function makeRaster(
-  width: number,
-  height: number,
-): Pick<RasterLayer, 'canvas' | 'ctx'> {
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  const ctx = canvas.getContext('2d', { willReadFrequently: false })
-  if (!ctx) throw new Error('Canvas 2D is not supported')
-  return { canvas, ctx }
+export interface EngineOptions {
+  rasters?: RasterFactory
+  scheduler?: FrameScheduler
+  decode?: Decoder
+  // Defaults to the `inkspace:perf` local storage flag: '1' records
+  // performance entries, 'full' also forces full redraws for comparison.
+  instrument?: 'off' | '1' | 'full'
+  context?: CanvasRenderingContext2D
+  // Checks document invariants after every change; on in development and tests.
+  checkInvariants?: boolean
 }
 
-// The same immutable snapshot can back a history entry and multiple local saves.
+export interface EngineStats {
+  live: number
+  liveBytes: number
+  steadyBytes: number
+  peakBytes: number
+  budget: number
+  historyBytes: number
+  layers: number
+  frames: number
+  compositedPixels: number
+  encodes: number
+}
+
+// Operation kinds for the lifecycle table.
+type Kind =
+  'structural' | 'property' | 'active' | 'serialize' | 'begin' | 'undo'
+
+// The same immutable PNG snapshot can back a history entry and several
+// saves, so it is encoded once per canvas until the pixels change.
 const snapshots = new WeakMap<HTMLCanvasElement, string>()
 function snapshot(canvas: HTMLCanvasElement) {
   const existing = snapshots.get(canvas)
@@ -42,32 +107,60 @@ function snapshot(canvas: HTMLCanvasElement) {
   snapshots.set(canvas, png)
   return png
 }
-async function drawPNG(layer: RasterLayer, url: string) {
-  const { canvas, ctx } = layer
-  if (!url) {
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-    snapshots.set(canvas, '')
-    return
-  }
+
+function decodeImage(url: string): Promise<Decoded> {
   const image = new Image()
-  await new Promise<void>((resolve, reject) => {
-    image.onload = () => resolve()
+  return new Promise((resolve, reject) => {
+    image.onload = () => resolve(image)
     image.onerror = () => reject(new Error('Could not decode a raster layer'))
     image.src = url
   })
-  ctx.clearRect(0, 0, canvas.width, canvas.height)
-  ctx.drawImage(image, 0, 0)
-  // Cropped or expanded documents must serialize at the new dimensions.
-  if (image.width === canvas.width && image.height === canvas.height)
+}
+
+// Draws a decoded layer image into a raster. Images smaller or larger than
+// the document (after a canvas resize) are drawn at the top left.
+function drawInto(raster: RasterSurface, image: Decoded | null, url: string) {
+  const { canvas, ctx } = raster
+  ctx.save()
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.globalAlpha = 1
+  ctx.globalCompositeOperation = 'source-over'
+  ctx.clearRect(0, 0, raster.width, raster.height)
+  if (image) ctx.drawImage(image, 0, 0)
+  ctx.restore()
+  // A snapshot is only valid if it has exactly the raster's dimensions.
+  if (!image) snapshots.set(canvas, '')
+  else if (image.width === raster.width && image.height === raster.height)
     snapshots.set(canvas, url)
   else snapshots.delete(canvas)
+}
+
+function readFlag(): 'off' | '1' | 'full' {
+  try {
+    const v = globalThis.localStorage?.getItem('inkspace:perf')
+    return v === '1' || v === 'full' ? v : 'off'
+  } catch {
+    return 'off'
+  }
+}
+
+function defaultFactory() {
+  const memory = (globalThis.navigator as { deviceMemory?: number } | undefined)
+    ?.deviceMemory
+  return createCanvasRasterFactory(budgetFor(RASTER_BUDGET_DEV, memory))
 }
 
 export class DrawingEngine {
   private readonly viewer: HTMLCanvasElement
   private readonly display: CanvasRenderingContext2D
-  private layers: RasterLayer[] = []
-  private activeId = ''
+  private readonly rasters: RasterFactory
+  private readonly renderer: Renderer
+  private readonly decode: Decoder
+  private readonly verify: boolean
+  private doc: DocumentState | null = null
+  private _state: EngineState = 'empty'
+  private generation = 0
+  private inflight: { gen: number; rasters: RasterSurface[] } | null = null
   private activeStroke: {
     layerId: string
     before: string
@@ -76,139 +169,302 @@ export class DrawingEngine {
   } | null = null
   private history: HistoryEntry[] = []
   private future: HistoryEntry[] = []
-  private frame = 0
-  private busy = false
   private rasterBrush: RasterBrush | null = null
-  onChange: (() => void) | null = null
-  width = 1280
-  height = 800
+  private _session = 0
+  private _integrity: Integrity = 'ok'
+  private lastPeak = 0
+  private idleWaiters: (() => void)[] = []
 
-  constructor(viewer: HTMLCanvasElement) {
+  onDocumentChange: ((change: DocumentChange) => void) | null = null
+  onSessionChange: ((change: SessionChange) => void) | null = null
+  // Older single notification, still fired for document changes until the
+  // editor listens to the two channels above.
+  onChange: (() => void) | null = null
+
+  constructor(viewer: HTMLCanvasElement, options: EngineOptions = {}) {
     this.viewer = viewer
-    const ctx = viewer.getContext('2d')
+    const ctx = options.context ?? viewer.getContext('2d')
     if (!ctx) throw new Error('Canvas 2D not available')
     this.display = ctx
+    this.rasters = options.rasters ?? defaultFactory()
+    this.decode = options.decode ?? decodeImage
+    this.verify = options.checkInvariants ?? !!import.meta.env?.DEV
+    const flag = options.instrument ?? readFlag()
+    this.renderer = new Renderer(viewer, ctx, {
+      factory: this.rasters,
+      scheduler: options.scheduler,
+      fullFrames: flag === 'full',
+      instrument: flag !== 'off',
+    })
   }
 
-  setRasterBrush(brush: RasterBrush | null) {
-    this.rasterBrush = brush
+  // ---- State and notifications ------------------------------------------
+
+  state(): EngineState {
+    return this._state
+  }
+  get disposed() {
+    return this._state === 'disposed'
+  }
+  // Increases on every successful open, so saves can tell documents apart
+  // even when the same project is closed and opened again.
+  session() {
+    return this._session
+  }
+  integrity(): Integrity {
+    return this._integrity
   }
 
-  private background = '#ffffff'
-  private dpi = 96
-  async open(doc: DrawingDocument) {
-    validateDocument(doc)
-    const next: RasterLayer[] = []
-    for (const { png, ...saved } of doc.layers) {
-      const layer = { ...saved, ...makeRaster(doc.width, doc.height) }
-      await drawPNG(layer, png)
-      next.push(layer)
+  // Resolves when no open, stroke or restore is running.
+  whenIdle(): Promise<void> {
+    if (!['opening', 'drawing', 'restoring'].includes(this._state))
+      return Promise.resolve()
+    return new Promise((resolve) => this.idleWaiters.push(resolve))
+  }
+
+  private setState(next: EngineState) {
+    if (this._state === next) return
+    this._state = next
+    this.emitSession('state')
+    if (next !== 'opening' && next !== 'drawing' && next !== 'restoring') {
+      const waiters = this.idleWaiters
+      this.idleWaiters = []
+      for (const w of waiters) w()
     }
-    this.activeStroke = null
-    this.history = []
-    this.future = []
-    this.width = doc.width
-    this.height = doc.height
-    this.background = doc.background ?? '#ffffff'
-    this.dpi = doc.dpi ?? 96
-    this.viewer.classList.toggle(
-      'alpha-grid',
-      this.background === 'transparent',
-    )
-    this.viewer.width = doc.width
-    this.viewer.height = doc.height
-    this.layers = next
-    this.activeId = this.layers[this.layers.length - 1].id
-    this.paint()
   }
 
+  private emitDocument(change: DocumentChange) {
+    this.check()
+    this.onDocumentChange?.(change)
+    this.onChange?.()
+  }
+  private emitSession(change: SessionChange) {
+    this.onSessionChange?.(change)
+  }
+
+  private check() {
+    if (!this.verify || !this.doc) return
+    this.doc.checkInvariants(this.rasters)
+    const expected =
+      this.doc.layers.length + (this.inflight?.rasters.length ?? 0)
+    if (this._state === 'idle' && this.rasters.live !== expected)
+      throw new Error(
+        `Raster leak: ${this.rasters.live} live, ${expected} expected`,
+      )
+  }
+
+  // Applies the lifecycle table. Returns false when the call should quietly
+  // do nothing; throws when it must be refused.
+  private allow(kind: Kind): boolean {
+    const s = this._state
+    if (s === 'disposed') throw new Error(DISPOSED_MESSAGE)
+    if (s === 'empty') {
+      if (kind === 'active' || kind === 'begin' || kind === 'undo') return false
+      throw new Error(NO_DOCUMENT_MESSAGE)
+    }
+    if (kind === 'undo') return s === 'idle'
+    if (kind === 'begin') return s === 'idle'
+    if (s === 'idle') return true
+    if (s === 'opening') {
+      if (kind === 'serialize') {
+        if (!this.doc) throw new Error(NO_DOCUMENT_MESSAGE)
+        return true
+      }
+      throw new Error(BUSY_MESSAGE)
+    }
+    // drawing or restoring
+    if (kind === 'structural' || kind === 'serialize')
+      throw new Error(BUSY_MESSAGE)
+    return true
+  }
+
+  private get document(): DocumentState {
+    if (!this.doc) throw new Error(NO_DOCUMENT_MESSAGE)
+    return this.doc
+  }
+
+  private stale(gen: number) {
+    return gen !== this.generation || this._state === 'disposed'
+  }
+  private staleResult(): OpenResult {
+    return this._state === 'disposed' ? 'disposed' : 'superseded'
+  }
+
+  private releaseInflight() {
+    if (!this.inflight) return
+    for (const r of this.inflight.rasters) r.release()
+    this.inflight = null
+  }
+
+  // ---- Opening documents --------------------------------------------------
+
+  private static sizeOf(data: DrawingDocument) {
+    return {
+      width: data.width,
+      height: data.height,
+      layers: data.layers.length,
+    }
+  }
+
+  // Estimates the memory needed to open a project, for the warning shown
+  // before an over-budget project is opened.
+  estimateOpen(data: DrawingDocument): CapacityEstimate {
+    validateDocument(data)
+    return this.rasters.estimate({
+      kind: 'open',
+      next: DrawingEngine.sizeOf(data),
+    })
+  }
+
+  // Refuses an operation that would exceed the memory budget, before any
+  // preparation starts. Returns the estimate when it fits.
+  checkCapacity(request: CapacityRequest): CapacityEstimate {
+    return this.rasters.check(request)
+  }
+
+  // Makes an open that is still decoding give up. The editor calls this
+  // when a newer request starts, so an older request's open can never
+  // complete later, even if the newer request is then cancelled.
+  cancelPendingOpen() {
+    if (this._state !== 'opening') return
+    this.generation++
+    this.releaseInflight()
+    this.setState(this.doc ? 'idle' : 'empty')
+  }
+
+  async open(
+    data: DrawingDocument,
+    options: { growth?: boolean; allowOverBudget?: boolean } = {},
+  ): Promise<OpenResult> {
+    if (this._state === 'disposed') throw new Error(DISPOSED_MESSAGE)
+    if (this._state === 'drawing') this.end()
+    const gen = ++this.generation
+    // Supersedes any open still decoding and frees its rasters before this
+    // open allocates anything.
+    this.releaseInflight()
+    this.setState('opening')
+    try {
+      validateDocument(data)
+      const layers = data.layers.map(normalizeLayer)
+      const next = DrawingEngine.sizeOf(data)
+      const estimate = this.rasters.estimate(
+        options.growth ? { kind: 'new', next } : { kind: 'open', next },
+      )
+      if (estimate.over && (options.growth || !options.allowOverBudget))
+        throw new RasterBudgetError(estimate)
+      this.lastPeak = estimate.peak
+      const inflight = { gen, rasters: [] as RasterSurface[] }
+      this.inflight = inflight
+      for (const layer of layers) {
+        const raster = this.rasters.create(data.width, data.height)
+        inflight.rasters.push(raster)
+        const image = layer.png ? await this.decode(layer.png) : null
+        if (this.stale(gen)) return this.staleResult()
+        drawInto(raster, image, layer.png)
+      }
+      const meta: DocumentMeta = {
+        id: data.id,
+        ...(data.cloudId !== undefined ? { cloudId: data.cloudId } : {}),
+        title: data.title,
+        width: data.width,
+        height: data.height,
+        dpi: data.dpi ?? 96,
+        background: (data.background ?? '#ffffff') as Background,
+      }
+      const doc = DocumentState.fromLayers(
+        meta,
+        layers.map((l, i) => ({
+          id: l.id,
+          props: {
+            name: l.name,
+            visible: l.visible,
+            opacity: l.opacity,
+            locked: l.locked,
+            blend: l.blend,
+          },
+          raster: inflight.rasters[i],
+        })),
+      )
+      this.inflight = null
+      const previous = this.doc
+      try {
+        this.renderer.attach(doc)
+      } catch (error) {
+        // Put the previous document back on screen. If even that fails,
+        // the previous document still stays the authoritative one.
+        try {
+          this.renderer.attach(previous)
+        } catch {
+          /* the display is stale, but no state was changed */
+        }
+        for (const l of doc.layers) l.raster.release()
+        throw error
+      }
+      this.doc = doc
+      this.activeStroke = null
+      this.history = []
+      this.future = []
+      if (previous) for (const l of previous.layers) l.raster.release()
+      this._session++
+      this._integrity = 'ok'
+      this.setState('idle')
+      this.check()
+      this.emitSession('session')
+      this.emitSession('active-layer')
+      this.emitSession('history')
+      this.emitSession('integrity')
+      this.renderer.markStats(this.stats())
+      return 'opened'
+    } catch (error) {
+      // A late failure of an outdated open is no longer anyone's concern.
+      if (this.stale(gen)) return this.staleResult()
+      this.releaseInflight()
+      this.setState(this.doc ? 'idle' : 'empty')
+      throw error
+    }
+  }
+
+  // ---- Reading -----------------------------------------------------------
+
+  get width() {
+    return this.doc?.meta.width ?? 1280
+  }
+  get height() {
+    return this.doc?.meta.height ?? 800
+  }
+  meta(): DocumentMeta | undefined {
+    return this.doc?.meta
+  }
   list(): LayerInfo[] {
-    return this.layers.map(({ id, name, visible, opacity, locked, blend }) => ({
-      id,
-      name,
-      visible,
-      opacity,
-      locked,
-      blend,
-    }))
+    return this.doc?.info() ?? []
   }
-  preview(id?: string, width = 360) {
-    const target = makeRaster(
-      width,
-      Math.max(1, Math.round(width * Math.min(2, this.height / this.width))),
-    )
-    if (!id && this.background !== 'transparent') {
-      target.ctx.fillStyle = this.background
-      target.ctx.fillRect(0, 0, width, target.canvas.height)
-    }
-    target.ctx.scale(width / this.width, target.canvas.height / this.height)
-    if (id) {
-      const layer = this.layers.find((l) => l.id === id)
-      if (layer) target.ctx.drawImage(layer.canvas, 0, 0)
-    } else this.composite(target.ctx)
-    return target.canvas.toDataURL(
-      id || this.background === 'transparent' ? 'image/png' : 'image/jpeg',
-      0.82,
-    )
+  activeLayerId() {
+    return this.doc?.activeLayer.id ?? ''
+  }
+  canUndo() {
+    return this._state === 'idle' && this.history.length > 0
+  }
+  canRedo() {
+    return this._state === 'idle' && this.future.length > 0
   }
   strokes() {
     return this.history.map(
-      (h) => this.layers.find((l) => l.id === h.layerId)?.name,
+      (h) => this.doc?.layers.find((l) => l.id === h.layerId)?.name,
     )
   }
-  edit(options: Pick<LayerInfo, 'locked' | 'blend'>) {
-    Object.assign(
-      this.layers.find((l) => l.id === this.activeId)!,
-      options,
-    )
-    this.changed()
+
+  preview(id?: string, width = 360): string | undefined {
+    if (this._state === 'disposed') throw new Error(DISPOSED_MESSAGE)
+    if (!this.doc) return undefined
+    const url = this.renderer.preview(id, width)
+    return url
   }
-  reorder(index: number) {
-    const i = this.layers.findIndex((l) => l.id === this.activeId)
-    if (index < 0 || index >= this.layers.length) return
-    this.layers.splice(index, 0, this.layers.splice(i, 1)[0])
-    this.changed()
-  }
-  duplicate() {
-    const source = this.layers.find((l) => l.id === this.activeId)!
-    this.addLayer()
-    const layer = this.layers.find((l) => l.id === this.activeId)!
-    layer.ctx.drawImage(source.canvas, 0, 0)
-    snapshots.set(layer.canvas, snapshot(source.canvas))
-    Object.assign(layer, {
-      name: source.name + ' copy',
-      blend: source.blend,
-      opacity: source.opacity,
-    })
-    this.changed()
-  }
-  merge() {
-    const i = this.layers.findIndex((l) => l.id === this.activeId)
-    const top = this.layers[i],
-      lower = this.layers[i - 1]
-    if (
-      !lower ||
-      lower.locked ||
-      top.locked ||
-      !top.visible ||
-      !lower.visible ||
-      [lower, top].some((l) => l.blend && l.blend !== 'source-over')
-    )
-      throw new Error('Merge requires two visible, unlocked Normal layers')
-    const raster = makeRaster(this.width, this.height)
-    for (const l of [lower, top]) {
-      raster.ctx.globalAlpha = l.opacity
-      raster.ctx.drawImage(l.canvas, 0, 0)
-    }
-    raster.ctx.globalAlpha = 1
-    Object.assign(lower, raster, { opacity: 1 })
-    this.removeLayer(top.id)
-    this.activeId = lower.id
-    this.changed()
-  }
+
   pick(event: PointerEvent) {
-    this.paint()
-    const { x, y } = this.sample(event)
+    this.renderer.flush()
+    const point = this.toDocument(event) ?? { x: 0, y: 0 }
+    const x = Math.min(this.width - 1, Math.max(0, Math.floor(point.x)))
+    const y = Math.min(this.height - 1, Math.max(0, Math.floor(point.y)))
     return (
       '#' +
       Array.from(this.display.getImageData(x, y, 1, 1).data.slice(0, 3), (v) =>
@@ -216,95 +472,274 @@ export class DrawingEngine {
       ).join('')
     )
   }
-  activeLayerId() {
-    return this.activeId
-  }
-  canUndo() {
-    return this.history.length > 0
-  }
-  canRedo() {
-    return this.future.length > 0
-  }
-  setActive(id: string) {
-    if (this.layers.some((l) => l.id === id)) this.activeId = id
-  }
-  addLayer() {
-    if (this.layers.length >= MAX_LAYERS)
-      throw new Error('Maximum 40 layers in this starter')
-    const raster = makeRaster(this.width, this.height)
-    const layer: RasterLayer = {
-      ...raster,
-      id: crypto.randomUUID(),
-      name: `Layer ${this.layers.length + 1}`,
-      visible: true,
-      opacity: 1,
+
+  stats(): EngineStats {
+    const doc = this.doc
+    const b = doc ? doc.meta.width * doc.meta.height * 4 : 0
+    const c = this.renderer.counters()
+    return {
+      live: this.rasters.live,
+      liveBytes: this.rasters.liveBytes,
+      steadyBytes: doc ? (doc.layers.length + 1) * b : 0,
+      peakBytes: this.lastPeak,
+      budget: this.rasters.budget,
+      historyBytes: this.history.reduce(
+        (sum, h) => sum + h.before.length + h.after.length,
+        0,
+      ),
+      layers: doc?.layers.length ?? 0,
+      ...c,
     }
-    const i = this.layers.findIndex((l) => l.id === this.activeId)
-    this.layers.splice(i + 1, 0, layer)
-    this.activeId = layer.id
-    this.changed()
   }
-  removeLayer(id: string) {
-    if (this.layers.length === 1)
-      throw new Error('The document must contain at least one layer')
-    this.layers = this.layers.filter((l) => l.id !== id)
-    this.activeId = this.layers[this.layers.length - 1].id
-    this.history = []
-    this.future = []
-    this.changed()
+
+  // ---- Metadata and layer properties -------------------------------------
+
+  updateMeta(patch: { title?: string; cloudId?: string | null }) {
+    this.allow('property')
+    const change = this.document.updateMeta(patch)
+    if (change) this.emitDocument(change)
+    return !!change
   }
+
+  private updateLayer(id: string, patch: Partial<LayerProps>) {
+    this.allow('property')
+    const change = this.document.updateLayer(id, patch)
+    if (!change) return
+    if (
+      change.kind === 'layer' &&
+      change.keys.some((k) => k !== 'name' && k !== 'locked')
+    )
+      this.renderer.invalidate()
+    this.emitDocument(change)
+  }
+
   setVisibility(id: string, visible: boolean) {
-    const layer = this.layers.find((l) => l.id === id)
-    if (layer) {
-      layer.visible = visible
-      this.changed()
-    }
+    this.updateLayer(id, { visible })
   }
   setOpacity(id: string, opacity: number) {
-    const layer = this.layers.find((l) => l.id === id)
-    if (layer) {
-      layer.opacity = Math.min(1, Math.max(0, opacity))
-      this.changed()
-    }
+    this.updateLayer(id, { opacity })
   }
   rename(id: string, name: string) {
-    const layer = this.layers.find((l) => l.id === id)
-    if (layer) {
-      layer.name = name.slice(0, 100) || 'Layer'
-      this.changed()
+    this.updateLayer(id, { name })
+  }
+  edit(options: Partial<Pick<LayerProps, 'locked' | 'blend'>>) {
+    const patch: Partial<LayerProps> = {}
+    if (options.locked !== undefined) patch.locked = options.locked
+    if (options.blend !== undefined) patch.blend = options.blend
+    this.updateLayer(this.activeLayerId(), patch)
+  }
+
+  setActive(id: string): boolean {
+    if (!this.allow('active')) return false
+    const before = this.document.activeLayer.id
+    if (!this.document.setActive(id)) return false
+    if (before !== id) this.emitSession('active-layer')
+    return true
+  }
+
+  // ---- Structure ----------------------------------------------------------
+
+  private grow() {
+    const { width, height } = this.document.meta
+    this.rasters.check({
+      kind: 'grow',
+      current: { width, height, layers: this.document.layers.length },
+    })
+  }
+
+  private clearHistory() {
+    const had = this.history.length || this.future.length
+    this.history = []
+    this.future = []
+    if (had) this.emitSession('history')
+  }
+
+  addLayer() {
+    this.allow('structural')
+    const doc = this.document
+    if (doc.layers.length >= MAX_LAYERS) throw new Error('Maximum 40 layers')
+    this.grow()
+    const raster = this.rasters.create(doc.meta.width, doc.meta.height)
+    snapshots.set(raster.canvas, '')
+    const index = doc.layers.findIndex((l) => l.id === doc.activeLayer.id) + 1
+    const id = crypto.randomUUID()
+    const change = doc.insertLayer(
+      {
+        id,
+        props: {
+          name: `Layer ${doc.layers.length + 1}`,
+          visible: true,
+          opacity: 1,
+          locked: false,
+          blend: 'source-over',
+        },
+        raster,
+      },
+      index,
+    )
+    doc.setActive(id)
+    this.renderer.invalidate()
+    this.emitDocument(change)
+    this.emitSession('active-layer')
+  }
+
+  duplicate() {
+    this.allow('structural')
+    const doc = this.document
+    if (doc.layers.length >= MAX_LAYERS) throw new Error('Maximum 40 layers')
+    this.grow()
+    const source = doc.activeLayer
+    const raster = this.rasters.create(doc.meta.width, doc.meta.height)
+    raster.ctx.drawImage(source.raster.canvas, 0, 0)
+    snapshots.set(raster.canvas, snapshot(source.raster.canvas))
+    const id = crypto.randomUUID()
+    const index = doc.layers.findIndex((l) => l.id === source.id) + 1
+    const change = doc.insertLayer(
+      {
+        id,
+        props: {
+          name: source.name + ' copy',
+          visible: true,
+          opacity: source.opacity,
+          locked: false,
+          blend: source.blend,
+        },
+        raster,
+      },
+      index,
+    )
+    doc.setActive(id)
+    this.renderer.invalidate()
+    this.emitDocument(change)
+    this.emitSession('active-layer')
+  }
+
+  removeLayer(id: string) {
+    this.allow('structural')
+    const { change, removed } = this.document.removeLayer(id)
+    removed.raster.release()
+    this.renderer.evict(id)
+    this.renderer.invalidate()
+    this.clearHistory()
+    this.emitDocument(change)
+    this.emitSession('active-layer')
+  }
+
+  reorder(index: number) {
+    this.allow('structural')
+    const change = this.document.moveLayer(this.document.activeLayer.id, index)
+    if (!change) return
+    this.renderer.invalidate()
+    this.emitDocument(change)
+  }
+
+  // Merges the active layer into the one below. The result is composited
+  // into a new raster first; the document changes only after that worked.
+  merge() {
+    this.allow('structural')
+    const doc = this.document
+    const i = doc.layers.findIndex((l) => l.id === doc.activeLayer.id)
+    const top = doc.layers[i]
+    const lower = doc.layers[i - 1]
+    if (
+      !lower ||
+      lower.locked ||
+      top.locked ||
+      !top.visible ||
+      !lower.visible ||
+      [lower, top].some((l) => l.blend !== 'source-over')
+    )
+      throw new Error('Merge requires two visible, unlocked Normal layers')
+    this.grow()
+    const { width, height } = doc.meta
+    const result = this.rasters.create(width, height, 'temp')
+    try {
+      compositeRegion(result.ctx, [lower, top], 'transparent', {
+        x: 0,
+        y: 0,
+        width,
+        height,
+      })
+    } catch (error) {
+      result.release()
+      throw error
+    }
+    const { old } = doc.replaceRaster(lower.id, result)
+    doc.updateLayer(lower.id, { opacity: 1 })
+    const { change, removed } = doc.removeLayer(top.id)
+    doc.setActive(lower.id)
+    old.release()
+    removed.raster.release()
+    this.renderer.evict(top.id)
+    this.renderer.invalidate()
+    this.clearHistory()
+    this.emitDocument(change)
+    this.emitSession('active-layer')
+  }
+
+  // ---- Strokes -------------------------------------------------------------
+
+  setRasterBrush(brush: RasterBrush | null) {
+    this.rasterBrush = brush
+  }
+
+  private toDocument(event: {
+    clientX: number
+    clientY: number
+  }): Point | null {
+    return clientToDocument(
+      { x: event.clientX, y: event.clientY },
+      this.viewer.getBoundingClientRect(),
+      { width: this.width, height: this.height },
+    )
+  }
+
+  private sample(event: PointerEvent, settings: BrushSettings): Sample | null {
+    const point = this.toDocument(event)
+    if (!point) return null
+    return {
+      ...point,
+      pressure: !settings.pressure
+        ? 1
+        : event.pointerType === 'pen'
+          ? Math.max(0.08, event.pressure ** (settings.curve ?? 1))
+          : 0.75,
     }
   }
 
   begin(event: PointerEvent, settings: BrushSettings): boolean {
+    if (!this.allow('begin')) return false
     if (
-      this.busy ||
       this.activeStroke ||
       (event.pointerType === 'mouse' && event.button !== 0)
     )
       return false
-    const layer = this.layers.find((l) => l.id === this.activeId)
-    if (!layer || !layer.visible || layer.locked) return false
+    const layer = this.document.activeLayer
+    if (!layer.visible || layer.locked) return false
     const point = this.sample(event, settings)
+    if (!point) return false
     this.activeStroke = {
       layerId: layer.id,
-      before: snapshot(layer.canvas),
+      before: snapshot(layer.raster.canvas),
       settings,
       last: point,
     }
-    snapshots.delete(layer.canvas)
-    this.drawSegment(layer, point, point, settings)
-    this.schedulePaint()
+    snapshots.delete(layer.raster.canvas)
+    this.setState('drawing')
+    this.drawSegment(layer.raster, point, point, settings)
+    this.renderer.invalidate()
     return true
   }
 
   move(event: PointerEvent) {
     const stroke = this.activeStroke
-    if (!stroke) return
-    const layer = this.layers.find((l) => l.id === stroke.layerId)
+    if (!stroke || !this.doc) return
+    const layer = this.doc.layers.find((l) => l.id === stroke.layerId)
     if (!layer) return
     const samples = event.getCoalescedEvents?.() ?? []
     for (const item of samples.length ? samples : [event]) {
       const point = this.sample(item, stroke.settings)
+      if (!point) continue
       const alpha = 1 - stroke.settings.stabilize / 115
       const smooth: Sample = {
         x: stroke.last.x + (point.x - stroke.last.x) * alpha,
@@ -312,23 +747,19 @@ export class DrawingEngine {
         pressure: point.pressure,
       }
       const from = stroke.last
-      const length = Math.hypot(smooth.x - from.x, smooth.y - from.y)
-      const spacing = Math.max(
-        1,
-        (stroke.settings.size * stroke.settings.spacing) / 100,
-      )
-      const steps = Math.max(1, Math.ceil(length / spacing))
-      if (
-        this.rasterBrush &&
-        stroke.settings.hardness === 100 &&
-        stroke.settings.spacing === 18
-      ) {
-        this.drawSegment(layer, from, smooth, stroke.settings)
-      } else {
+      if (this.useWasm(stroke.settings))
+        this.drawSegment(layer.raster, from, smooth, stroke.settings)
+      else {
+        const length = Math.hypot(smooth.x - from.x, smooth.y - from.y)
+        const spacing = Math.max(
+          1,
+          (stroke.settings.size * stroke.settings.spacing) / 100,
+        )
+        const steps = Math.max(1, Math.ceil(length / spacing))
         for (let i = 1; i <= steps; i++) {
           const t = i / steps
           this.stamp(
-            layer,
+            layer.raster,
             {
               x: from.x + (smooth.x - from.x) * t,
               y: from.y + (smooth.y - from.y) * t,
@@ -340,138 +771,59 @@ export class DrawingEngine {
       }
       stroke.last = smooth
     }
-    this.schedulePaint()
+    this.renderer.invalidate()
   }
 
   end() {
     const stroke = this.activeStroke
-    if (!stroke) return
-    const layer = this.layers.find((l) => l.id === stroke.layerId)
+    if (!stroke || !this.doc) return
+    this.activeStroke = null
+    const layer = this.doc.layers.find((l) => l.id === stroke.layerId)
     if (layer) {
       this.history.push({
         layerId: layer.id,
         before: stroke.before,
-        after: snapshot(layer.canvas),
+        after: snapshot(layer.raster.canvas),
       })
-      if (this.history.length > 12) this.history.shift() // Small prototype-only history cap.
+      if (this.history.length > HISTORY_LIMIT) this.history.shift()
       this.future = []
     }
-    this.activeStroke = null
-    this.changed()
+    this.setState('idle')
+    const { width, height } = this.doc.meta
+    const change = this.doc.markPixels(stroke.layerId, {
+      x: 0,
+      y: 0,
+      width,
+      height,
+    })
+    if (change) this.emitDocument(change)
+    this.emitSession('history')
+    this.renderer.markStats(this.stats())
   }
 
-  async undo() {
-    if (this.busy || this.activeStroke) return
-    const entry = this.history.pop()
-    if (!entry) return
-    const layer = this.layers.find((l) => l.id === entry.layerId)
-    if (!layer) return
-    this.busy = true
-    try {
-      await drawPNG(layer, entry.before)
-      this.future.push(entry)
-      this.changed()
-    } finally {
-      this.busy = false
-    }
-  }
-  async redo() {
-    if (this.busy || this.activeStroke) return
-    const entry = this.future.pop()
-    if (!entry) return
-    const layer = this.layers.find((l) => l.id === entry.layerId)
-    if (!layer) return
-    this.busy = true
-    try {
-      await drawPNG(layer, entry.after)
-      this.history.push(entry)
-      this.changed()
-    } finally {
-      this.busy = false
-    }
+  private useWasm(brush: BrushSettings) {
+    return !!this.rasterBrush && brush.hardness === 100 && brush.spacing === 18
   }
 
-  serialize(
-    meta: Pick<DrawingDocument, 'id' | 'cloudId' | 'title'>,
-  ): DrawingDocument {
-    if (this.activeStroke || this.busy)
-      throw new Error('Finish the edit before saving')
-    return {
-      version: 1,
-      ...meta,
-      width: this.width,
-      height: this.height,
-      background: this.background,
-      dpi: this.dpi,
-      layers: this.layers.map(
-        ({
-          id,
-          name,
-          visible,
-          opacity,
-          canvas,
-          locked,
-          blend,
-        }): SavedLayer => ({
-          id,
-          name,
-          visible,
-          opacity,
-          locked,
-          blend,
-          png: snapshot(canvas),
-        }),
-      ),
-    }
-  }
-
-  async exportPNG() {
-    const canvas = makeRaster(this.width, this.height)
-    this.render(canvas.ctx)
-    const dpi = this.dpi
-    const file = await new Promise<Blob>((resolve, reject) =>
-      canvas.canvas.toBlob(
-        (blob) =>
-          blob ? resolve(blob) : reject(Error('Could not encode PNG')),
-        'image/png',
-      ),
-    )
-    return withDensity(file, dpi)
-  }
-
-  private sample(event: PointerEvent, settings?: BrushSettings): Sample {
-    const rect = this.viewer.getBoundingClientRect()
-    return {
-      x: ((event.clientX - rect.left) * this.width) / rect.width,
-      y: ((event.clientY - rect.top) * this.height) / rect.height,
-      pressure:
-        settings && !settings.pressure
-          ? 1
-          : event.pointerType === 'pen'
-            ? Math.max(0.08, event.pressure ** (settings?.curve ?? 1))
-            : 0.75,
-    }
-  }
   private drawSegment(
-    layer: RasterLayer,
+    raster: RasterSurface,
     from: Sample,
     to: Sample,
     brush: BrushSettings,
   ) {
-    if (this.rasterBrush && brush.hardness === 100 && brush.spacing === 18) {
-      this.rasterBrush.paint(layer.ctx, from, to, brush)
-    } else {
-      this.stamp(layer, to, brush)
-    }
+    if (this.useWasm(brush))
+      this.rasterBrush!.paint(raster.ctx, from, to, brush)
+    else this.stamp(raster, to, brush)
   }
 
-  private stamp(layer: RasterLayer, point: Sample, brush: BrushSettings) {
-    const ctx = layer.ctx
+  private stamp(raster: RasterSurface, point: Sample, brush: BrushSettings) {
+    const ctx = raster.ctx
     const size = Math.max(
       1,
       brush.size * (0.18 + 0.82 * Math.pow(point.pressure, 0.75)),
     )
     ctx.save()
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalCompositeOperation = brush.eraser
       ? 'destination-out'
       : 'source-over'
@@ -495,36 +847,161 @@ export class DrawingEngine {
     ctx.fill()
     ctx.restore()
   }
-  private composite(ctx: CanvasRenderingContext2D) {
-    for (const layer of this.layers) {
-      if (!layer.visible) continue
-      ctx.save()
-      ctx.globalAlpha = layer.opacity
-      ctx.globalCompositeOperation = layer.blend ?? 'source-over'
-      ctx.drawImage(layer.canvas, 0, 0)
-      ctx.restore()
+
+  // ---- Undo and redo ---------------------------------------------------
+
+  // Puts earlier pixels back on a layer. The image is decoded and drawn into
+  // a new raster first; the layer's raster is swapped only when that worked,
+  // so a failure leaves the layer as it was. Returns false when a newer
+  // operation (an open, or dispose) took over while decoding.
+  private async restore(layerId: string, png: string): Promise<boolean> {
+    const doc = this.document
+    const gen = ++this.generation
+    this.setState('restoring')
+    let image: Decoded | null
+    try {
+      image = png ? await this.decode(png) : null
+    } catch (error) {
+      if (this.stale(gen)) return false
+      this.setState('idle')
+      throw error
     }
-  }
-  private render(ctx: CanvasRenderingContext2D) {
-    ctx.clearRect(0, 0, this.width, this.height)
-    if (this.background !== 'transparent') {
-      ctx.fillStyle = this.background
-      ctx.fillRect(0, 0, this.width, this.height)
+    if (this.stale(gen) || this.doc !== doc) return false
+    const { width, height } = doc.meta
+    let temp: RasterSurface | null = null
+    try {
+      this.lastPeak = this.rasters.estimate({
+        kind: 'restore',
+        current: { width, height, layers: doc.layers.length },
+      }).peak
+      temp = this.rasters.create(width, height, 'temp')
+      drawInto(temp, image, png)
+    } catch (error) {
+      temp?.release()
+      this.setState('idle')
+      throw error
     }
-    this.composite(ctx)
+    const { old } = doc.replaceRaster(layerId, temp, { restore: true })
+    old.release()
+    this.setState('idle')
+    this.renderer.invalidate()
+    return true
   }
-  private paint() {
-    this.render(this.display)
-  }
-  private schedulePaint() {
-    if (this.frame) return
-    this.frame = requestAnimationFrame(() => {
-      this.frame = 0
-      this.paint()
+
+  async undo() {
+    if (!this.allow('undo')) return
+    const entry = this.history[this.history.length - 1]
+    if (!entry || !this.doc?.layers.some((l) => l.id === entry.layerId)) return
+    if (!(await this.restore(entry.layerId, entry.before))) return
+    this.history.pop()
+    this.future.push(entry)
+    this.emitDocument({
+      kind: 'pixels',
+      layerId: entry.layerId,
+      rect: { x: 0, y: 0, width: this.width, height: this.height },
     })
+    this.emitSession('history')
   }
-  private changed() {
-    this.schedulePaint()
-    this.onChange?.()
+
+  async redo() {
+    if (!this.allow('undo')) return
+    const entry = this.future[this.future.length - 1]
+    if (!entry || !this.doc?.layers.some((l) => l.id === entry.layerId)) return
+    if (!(await this.restore(entry.layerId, entry.after))) return
+    this.future.pop()
+    this.history.push(entry)
+    this.emitDocument({
+      kind: 'pixels',
+      layerId: entry.layerId,
+      rect: { x: 0, y: 0, width: this.width, height: this.height },
+    })
+    this.emitSession('history')
+  }
+
+  // ---- Saving and export -----------------------------------------------
+
+  // The optional argument is accepted for the editor code that still passes
+  // the title, id and cloud id; the engine's own metadata is used otherwise.
+  serialize(
+    meta?: Pick<DrawingDocument, 'id' | 'cloudId' | 'title'>,
+  ): DrawingDocument {
+    this.allow('serialize')
+    const doc = this.document
+    const m = doc.meta
+    const out: DrawingDocument = {
+      version: 1,
+      id: meta?.id ?? m.id,
+      ...((meta ? meta.cloudId : m.cloudId) !== undefined
+        ? { cloudId: meta ? meta.cloudId : m.cloudId }
+        : {}),
+      title: meta?.title ?? m.title,
+      width: m.width,
+      height: m.height,
+      background: m.background,
+      dpi: m.dpi,
+      layers: doc.layers.map((l) =>
+        denormalizeLayer({
+          id: l.id,
+          name: l.name,
+          visible: l.visible,
+          opacity: l.opacity,
+          locked: l.locked,
+          blend: l.blend,
+          png: snapshot(l.raster.canvas),
+        }),
+      ),
+    }
+    return out
+  }
+
+  async exportPNG() {
+    if (this._state === 'disposed') throw new Error(DISPOSED_MESSAGE)
+    const doc = this.document
+    const { width, height, background, dpi } = doc.meta
+    // Export is always allowed, even over the budget, so artwork can be
+    // rescued; only a real allocation failure stops it.
+    this.lastPeak = this.rasters.estimate({
+      kind: 'export',
+      current: { width, height, layers: doc.layers.length },
+    }).peak
+    const target = this.rasters.create(width, height, 'temp')
+    try {
+      compositeRegion(target.ctx, doc.layers, background, {
+        x: 0,
+        y: 0,
+        width,
+        height,
+      })
+      const file = await new Promise<Blob>((resolve, reject) =>
+        target.canvas.toBlob(
+          (blob) =>
+            blob ? resolve(blob) : reject(Error('Could not encode PNG')),
+          'image/png',
+        ),
+      )
+      return withDensity(file, dpi)
+    } finally {
+      target.release()
+    }
+  }
+
+  // ---- Disposal --------------------------------------------------------
+
+  // Releases everything. Safe in every state and when called twice;
+  // operations still running give up when they resume.
+  dispose() {
+    if (this._state === 'disposed') return
+    this.generation++
+    this.releaseInflight()
+    this.renderer.dispose()
+    this.activeStroke = null
+    this.history = []
+    this.future = []
+    if (this.doc) for (const l of this.doc.layers) l.raster.release()
+    this.doc = null
+    this.setState('disposed')
+    this.onDocumentChange = null
+    this.onSessionChange = null
+    this.onChange = null
   }
 }
