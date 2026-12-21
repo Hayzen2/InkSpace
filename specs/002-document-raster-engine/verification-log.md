@@ -225,3 +225,27 @@ Runs (2026-12-22):
 - The inverse test, preview build: Chromium, Firefox and WebKit, 3 of 3.
 
 **Pending:** the acceptance run against `docker compose up --build`, when memory allows.
+
+## T14 — Compatibility in both directions
+
+**Unit tests** (`engine.lifecycle.test.ts`, 3 new): the baseline fixture is opened through the engine, with the fake decoder returning the pixels the baseline build decoded from each layer image (new test helper `registerImage`).
+
+- **Opening:** ids, metadata and layer properties are as in the file; absent lock and blend read as the defaults.
+- **Saving unchanged:** `serialize()` equals the original `project.json` exactly. That includes the absent `locked` and `blend` keys and byte-identical layer PNG strings, and the frozen baseline validator accepts the result.
+- **After a stroke:** only the stroked layer's image string changes.
+- **Mutation check:** making `open` forget the original image string fails the last two tests.
+
+**Browser, this build** (`engine.spec.ts`): importing `baseline-v1.inkproj` gives the composite recorded from the baseline build.
+
+- Opaque pixels must match exactly, translucent ones within 2 levels.
+- Values are compared premultiplied, because at low alpha the stored colour of a pixel can differ a lot between browsers with no visible difference.
+- Passes on Chromium, Firefox and WebKit.
+
+**Browser, the older build** (`tests/compat.spec.ts`; the config collects it only when `COMPAT_BASE_URL` is set, so the normal suite is unchanged): a project with every saved layer property (hidden; Multiply at 60 %, locked; transparent background) is imported into this build, drawn on and exported.
+
+- The baseline build opens that file with the same composite, within 2 premultiplied levels.
+- Exported again by the baseline build, every layer property is unchanged.
+- **Where the baseline ran:** the `dist` built from `c86eec7` at T01, saved in the session scratch folder and served on port 4175 with `python -m http.server`. Its page was checked to load the baseline bundle (`index-By3rUPTj.js`, served as JavaScript). This replaced the plan's worktree, `npm ci` and rebuild, to save memory and disk.
+- **Command:** `PLAYWRIGHT_BASE_URL=http://127.0.0.1:4174 COMPAT_BASE_URL=http://127.0.0.1:4175 npx playwright test tests/compat.spec.ts --workers=2`. Result: 3 of 3.
+
+Checks: `npm test` 230 passed; `vue-tsc` over src and tests, lint and format clean. `npx playwright test --list`: 206 tests (compat and perf not collected).

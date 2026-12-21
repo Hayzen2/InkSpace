@@ -366,6 +366,17 @@ const encoded = new Map<
   { width: number; height: number; data: Uint8ClampedArray }
 >()
 
+// Lets `deferredDecode` decode a real PNG URL, such as one from a fixture
+// project, to pixels the test already knows.
+export function registerImage(
+  url: string,
+  width: number,
+  height: number,
+  rgba: Uint8ClampedArray,
+) {
+  encoded.set(url, { width, height, data: rgba.slice() })
+}
+
 export function pixelCanvas(width: number, height: number): PixelCanvas {
   const canvas = {
     width,

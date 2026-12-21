@@ -1048,6 +1048,47 @@ test('without the WASM build, a wide dab has one alpha value inside', async ({
   expect(new Set(alpha)).toEqual(new Set([255]))
 })
 
+test('the baseline fixture project looks the same as in the baseline build', async ({
+  page: p,
+}) => {
+  const read = (name: string) =>
+    readFileSync(new URL(`../src/editor/fixtures/${name}`, import.meta.url))
+  const reference = JSON.parse(read('baseline-v1.pixels.json').toString())
+  await open(p)
+  await start(p)
+  await importFile(p, 'baseline-v1.inkproj', read('baseline-v1.inkproj'))
+  await expect(canvas(p)).toHaveAttribute('width', String(reference.width))
+  await saved(p)
+  await frame(p)
+  // Pixels are compared premultiplied: at low alpha the stored colour of a
+  // pixel can differ a lot between browsers without any visible difference.
+  const result = await canvas(p).evaluate(
+    (c: HTMLCanvasElement, expected: string) => {
+      const want = Uint8Array.from(atob(expected), (ch) => ch.charCodeAt(0))
+      const got = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+      let worst = 0,
+        opaque = 0
+      for (let i = 0; i < want.length; i += 4) {
+        const [a, b] = [want[i + 3], got[i + 3]]
+        if (a === 255 || b === 255) {
+          for (let k = 0; k < 4; k++) if (want[i + k] !== got[i + k]) opaque++
+          continue
+        }
+        worst = Math.max(worst, Math.abs(a - b))
+        for (let k = 0; k < 3; k++)
+          worst = Math.max(
+            worst,
+            Math.abs((want[i + k] * a) / 255 - (got[i + k] * b) / 255),
+          )
+      }
+      return { worst: Math.round(worst * 100) / 100, opaque }
+    },
+    reference.composite,
+  )
+  expect(result.opaque).toBe(0)
+  expect(result.worst).toBeLessThanOrEqual(2)
+})
+
 test('engine start failure shows a message and keeps the library usable', async ({
   page: p,
 }) => {

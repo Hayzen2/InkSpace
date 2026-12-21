@@ -265,7 +265,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 
 ### T14 — Compatibility in both directions
 
-- [ ] **Scope:** Vitest: open the T03 fixture through the facade with fakes and compare ids, metadata and properties; F002 serialization passes the frozen baseline validator and keeps untouched layers' PNG strings byte-identical. Playwright: in `engine.spec.ts`, import `baseline-v1.inkproj` and compare composite samples with `baseline-v1.pixels.json` (±2 translucent, exact opaque). `tests/compat.spec.ts` (opt-in, `COMPAT_BASE_URL`): import an F002-saved project into a baseline build and compare its composite samples with F002's. Ignore `compat.spec.ts` unless `COMPAT_BASE_URL` is set.
+- [x] **Scope:** Vitest: open the T03 fixture through the facade with fakes and compare ids, metadata and properties; F002 serialization passes the frozen baseline validator and keeps untouched layers' PNG strings byte-identical. Playwright: in `engine.spec.ts`, import `baseline-v1.inkproj` and compare composite samples with `baseline-v1.pixels.json` (±2 translucent, exact opaque). `tests/compat.spec.ts` (opt-in, `COMPAT_BASE_URL`): import an F002-saved project into a baseline build and compare its composite samples with F002's. Ignore `compat.spec.ts` unless `COMPAT_BASE_URL` is set.
 - **Files:** `frontend/src/editor/engine.lifecycle.test.ts`, `frontend/tests/engine.spec.ts`, `frontend/tests/compat.spec.ts` (new), `frontend/playwright.config.ts`, `verification-log.md`
 - **Prerequisites:** T03, T11
 - **Requirements:** FR-CMP-01..06; NFR-COMP-02
