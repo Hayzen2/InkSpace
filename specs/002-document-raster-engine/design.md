@@ -635,7 +635,7 @@ sequenceDiagram
 5. **`Layers.vue`**: drops its local `selection` counter; `active` depends on `session`. No template or style change.
 6. **Pinia store, `input.ts`**: unchanged.
 
-`engine` stays a `shallowRef`; `list()` and `meta()` return fresh plain objects; nothing reactive holds pixels. Facade additions for Vue: `whenIdle(): Promise<void>`, `session(): number`, `integrity(): 'ok' | 'suspect'`, `disposed: boolean`.
+`engine` stays a `shallowRef`; `list()` and `meta()` return fresh plain objects; nothing reactive holds pixels. Facade additions for Vue: `whenIdle(): Promise<void>`, `session(): number`, `integrity(): 'ok' | 'suspect'`, `disposed: boolean`, `cancelPendingOpen(): void`. Every new open request in `App.vue` calls `cancelPendingOpen()` before its first await, so an older request's engine open can never commit, even when the newer request is later cancelled at its confirmation or fails. The request tokens live in `lib/open-requests.ts` and the save decisions in `lib/autosave.ts`; both are DOM-free and unit tested.
 
 ## 13. Rust/WASM integration and the atomic patch contract
 

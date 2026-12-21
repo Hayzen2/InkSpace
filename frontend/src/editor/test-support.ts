@@ -28,6 +28,13 @@ export interface PixelCanvas {
   height: number
   data: Uint8ClampedArray
   ctx: PixelContext
+  // Counts encodes; the returned URL identifies the pixels it was made from.
+  encodes: number
+  toDataURL(type?: string): string
+  classList: {
+    contains(name: string): boolean
+    toggle(name: string, on?: boolean): boolean
+  }
 }
 
 const IDENTITY: State['transform'] = [1, 0, 0, 1, 0, 0]
@@ -240,15 +247,14 @@ export class PixelContext {
     this.calls.push(`drawImage ${sx},${sy},${sw},${sh} ${dx},${dy},${dw},${dh}`)
     if (this.failWrites) throw new Error('pixelCanvas: write failed')
     this.identity()
-    if (sw !== dw || sh !== dh)
-      throw new Error('pixelCanvas: scaled drawImage is not supported')
+    // Scaled draws (previews) sample the nearest source pixel.
     const op = this.op()
     const d = this.canvas.data
     const r = this.rect(dx, dy, dw, dh)
     for (let py = r.y0; py < r.y1; py++)
       for (let px = r.x0; px < r.x1; px++) {
-        const qx = px - dx + sx,
-          qy = py - dy + sy
+        const qx = sx + Math.floor(((px - dx + 0.5) * sw) / dw),
+          qy = sy + Math.floor(((py - dy + 0.5) * sh) / dh)
         if (qx < 0 || qy < 0 || qx >= source.width || qy >= source.height)
           continue
         const si = (qy * source.width + qx) * 4
@@ -339,6 +345,22 @@ export function pixelCanvas(width: number, height: number): PixelCanvas {
     },
   })
   canvas.ctx = new PixelContext(canvas)
+  canvas.encodes = 0
+  canvas.toDataURL = (type = 'image/png') => {
+    canvas.encodes++
+    let hash = 0
+    for (const v of canvas.data) hash = (hash * 31 + v) >>> 0
+    return `data:${type};fake,${w}x${h}:${hash}`
+  }
+  const classes = new Set<string>()
+  canvas.classList = {
+    contains: (name) => classes.has(name),
+    toggle: (name, on = !classes.has(name)) => {
+      if (on) classes.add(name)
+      else classes.delete(name)
+      return on
+    },
+  }
   return canvas
 }
 
@@ -387,4 +409,42 @@ export function normalOver(
   src: [number, number, number, number],
 ): [number, number, number, number] {
   return compositePixel('source-over', dst, src, 1)
+}
+
+// Runs animation frames only when the test asks, so tests control exactly
+// when the renderer draws.
+export function manualScheduler() {
+  let next = 1
+  const pending = new Map<number, () => void>()
+  return {
+    request(cb: () => void) {
+      const id = next++
+      pending.set(id, cb)
+      return id
+    },
+    cancel(id: number) {
+      pending.delete(id)
+    },
+    get pending() {
+      return pending.size
+    },
+    run() {
+      const due = [...pending.values()]
+      pending.clear()
+      for (const cb of due) cb()
+      return due.length
+    },
+  }
+}
+
+// Deterministic random numbers for property tests.
+export function seeded(seed: number) {
+  let s = seed >>> 0
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0
+    let t = s
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
 }
