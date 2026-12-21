@@ -27,9 +27,12 @@ const presets = {
         type="button"
         v-for="(size, key) in presets"
         :key="key"
-        @click="() => {           w = size[0]
-          h = size[1]
-         }"
+        @click="
+          () => {
+            w = size[0]
+            h = size[1]
+          }
+        "
         :aria-pressed="w === size[0] && h === size[1]"
       >
         {{ key }}

@@ -40,7 +40,8 @@ export function packForStorage(doc: DrawingDocument): Promise<Blob> {
   return new Promise((resolve, reject) => {
     zip({ 'project.json': entry }, { level: 4 }, (error, data) => {
       if (error) reject(error)
-      else resolve(new Blob([new Uint8Array(data)], { type: 'application/zip' }))
+      else
+        resolve(new Blob([new Uint8Array(data)], { type: 'application/zip' }))
     })
   })
 }
