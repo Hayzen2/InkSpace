@@ -6,6 +6,8 @@ import {
   validateDocument,
 } from './model'
 import { validateBaselineDocument } from './fixtures/baseline-validate'
+import { readFileSync } from 'node:fs'
+import { strFromU8, unzipSync } from 'fflate'
 
 describe('native project document validation', () => {
   it('rejects unsupported versions', () => {
@@ -152,5 +154,33 @@ describe('layer normalization', () => {
       normalizeLayer({ ...saved, extra: 1 } as typeof saved),
     )
     expect('extra' in out).toBe(false)
+  })
+})
+
+describe('baseline project fixture', () => {
+  const read = (name: string) =>
+    readFileSync(new URL(`./fixtures/${name}`, import.meta.url))
+  const project = JSON.parse(
+    strFromU8(unzipSync(read('baseline-v1.inkproj'))['project.json']),
+  )
+  const pixels = JSON.parse(read('baseline-v1.pixels.json').toString())
+
+  it('is accepted by the baseline and current validators', () => {
+    expect(() => validateBaselineDocument(project)).not.toThrow()
+    expect(() => validateDocument(project)).not.toThrow()
+  })
+
+  it('keeps ids, metadata and properties after normalize and denormalize', () => {
+    const round = project.layers.map(normalizeLayer).map(denormalizeLayer)
+    expect(round).toEqual(project.layers)
+    expect(project).toMatchObject({
+      width: pixels.width,
+      height: pixels.height,
+      background: 'transparent',
+      dpi: 300,
+    })
+    expect(project.layers.map((l: { id: string }) => l.id)).toEqual(
+      pixels.layers.map((l: { id: string }) => l.id),
+    )
   })
 })
