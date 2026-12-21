@@ -14,7 +14,7 @@ Each top-level checkbox represents one specification. The nested scope items pre
 
 ### System Foundation
 
-- [ ] **F001 — System Foundation**
+- [x] **F001 — System Foundation**
   - Backend Foundation: Spring Boot, PostgreSQL, Flyway, MinIO, Docker, API conventions. (Original F001)
   - Frontend Service Integration: Replaceable API clients, mock adapters, error handling. (Original F002)
 

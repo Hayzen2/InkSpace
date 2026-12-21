@@ -219,3 +219,56 @@ Not changed (reviewed and kept): `exists` stays on the storage interface (the sp
 | Cleanup | `docker compose down -v` (volumes created by this run), `.env` removed |
 | Diagrams | `database.json` and `render.mjs` "Planned · T080–083" corrected to "Planned · F021"; `database.svg` re-rendered (one line), `system.svg` unchanged |
 | `/impeccable doctor --target frontend` | one finding: `PRODUCT.md` uses the legacy schema; fixed by running `/impeccable init`, which is interactive and left to the user |
+
+### CI on the branch (AC-26)
+
+| Run | Commit | Event | Result |
+|---|---|---|---|
+| 50710832451 | `ae18333` | push | frontend, rust pass; **backend failed**: Maven Central answered `429 Too Many Requests` for the parent POM (no cache yet for the changed `pom.xml`); **e2e failed**: 10 screenshot comparisons |
+| 50710853828 | `ae18333` | dispatch | frontend, rust, backend, **stack** pass; e2e failed (same 10 screenshots) |
+| 50730590570 | `9ebc69d` | push | frontend, e2e, rust, backend **all pass** |
+| 50730619221 | `9ebc69d` | dispatch | frontend, e2e, rust, backend, **stack all pass** (AC-32 in CI) |
+| 50731424344 | `cd4f479` (throwaway `ci/lint-probe`, one unused variable) | push | **frontend failed at `npm run lint`** (`'lintProbe' is assigned a value but never used`), so the run failed; other jobs passed. Branch deleted afterwards |
+
+The backend failure was an external rate limit; the same commit passed in the next run and the cache is now populated. The screenshot failures were caused by the operating system, not the code: the baselines were rendered on Windows and CI renders on Linux. Text rasterization differed by about 1% of pixels (tolerance 0.1%) while the layout was identical (diff images inspected). With the user's approval, a separate `tests/baselines/linux` set was generated from the current code in `mcr.microsoft.com/playwright:v1.66.0-noble`, and the e2e job now runs in that image. The existing Windows baselines are unchanged. Before pushing, the chromium suite passed twice in that image (47/47, 47/47), and the screenshot specs passed on Windows (10/10). A run with zero integration tests fails through Failsafe `failIfNoTests=true` in `pom.xml`.
+
+Also on the final tree: `mvn -B clean test` with Docker Desktop stopped — BUILD SUCCESS, 78/78.
+
+### Acceptance criteria summary
+
+Every result below comes from a run recorded in this log on the final code (or, where marked T23, on the tree before the review fixes, in an area those fixes did not change).
+
+| AC | Result | Evidence |
+|---|---|---|
+| AC-01 | Pass | T23 and finalization stack runs: `up --build --wait` exit 0, three services healthy, readiness 200 |
+| AC-02 | Pass | T13 (`docker compose config` without `.env` names the missing variable) |
+| AC-03 | Pass | `AppPropertiesTest` (missing or short JWT key, blank secret, blank bucket; log names the property, no secret) |
+| AC-04 | Pass | `DatabaseMigrationIT.tablesAndIndexExist`, Hibernate validation in every IT context |
+| AC-05 | Pass | `DatabaseMigrationIT.secondMigrateAppliesNothing`; restart steps in AC-11 |
+| AC-06 | Pass | `DatabaseMigrationIT.failingMigrationFailsWithoutDroppingTheSchema`, `changedChecksumFailsValidationWithoutDroppingTheSchema` |
+| AC-07 | Pass | `HealthIT.databaseOutageIsReportedWhileLivenessStaysUp`; stack with PostgreSQL paused: 503 `db` DOWN in 2.02 s |
+| AC-08 | Pass | `ObjectStorageIT.startupCreatesTheMissingBucket`, `initializingAgainLeavesExistingContentsUnchanged` |
+| AC-09 | Pass | `ObjectStorageIT.putGetExistsDeleteRoundTrip` |
+| AC-10 | Pass | `HealthIT.storageOutageAfterStartupIsDetectedOnTheNextRequestAndRecovers`, `ObjectStorageIT.runtimeOutageFailsWithinTheTimeoutAndRecoversWithoutRestart`; stack: readiness 503 in 2.04 s, upload 503 `STORAGE_UNAVAILABLE` |
+| AC-11 | Pass | T23 restart sequence (`restart`, `down`/`up`, `up --build`): row and bytes unchanged |
+| AC-12 | Pass | `HealthIT` (liveness, readiness, aggregate public; no other Actuator endpoint), `StorageHealthIndicatorTest` (no details) |
+| AC-13 | Pass | `ErrorContractTest` (21 tests covering every case the criterion lists) |
+| AC-14 | Pass | `RequestIdFilterTest` (7), `ErrorContractTest` log checks (request ID present; no password or token) |
+| AC-15 | Pass | `ExistingApiRegressionIT` (9) |
+| AC-16 | Pass | Stack smoke (`tests/stack/smoke.spec.ts`), locally and in CI run 50730619221 |
+| AC-17 | Pass | `foundation.spec` "readiness degraded is shown in the Mock cloud dialog" (all browsers) |
+| AC-18 | Pass | `foundation.spec` "drawing, undo, local save, PNG export and mock upload work with every API call failing" and the slow-readiness test |
+| AC-19 | Pass | T23: `npm run dev` without backend and the `frontend` container alone |
+| AC-20 | Pass | Source search on the final tree: no `.vue` file imports `services/mock`, `services/http` or `services/adapters`; the only `fetch` outside `lib/api/client.ts` is the WASM asset probe; `services/index.test.ts` resolves the default to mock |
+| AC-21 | Pass | `client.test.ts` (problem+json, non-JSON, network, timeout, abort, request ID) |
+| AC-22 | Pass, with a recorded change | `studio` "library and mock account states" passes and still shows "Simulated". The test gained a readiness stub and an assertion for the new line (design §16.1); nothing was weakened |
+| AC-23 | Pass | CI rust job (`cargo test`, `wasm-pack build`); stack footer `Rust / WASM` (smoke); `foundation.spec` Canvas 2D fallback |
+| AC-24 | Pass | Frontend checks on the final tree; pre-commit rejection verified in T21 |
+| AC-25 | Pass | `mvn -B clean test` without Docker 78/78; `mvn -B clean verify` 78 + 27; `cargo test` 3/3; chromium E2E in the full runs |
+| AC-26 | Pass | CI table above: all jobs green on `9ebc69d`; the lint probe failed the frontend job |
+| AC-27 | Pass | `PackageBoundaryTest` (2) |
+| AC-28 | Pass | T23 followed the README on an exported clean tree |
+| AC-29 | Pass | `StorageStartupOutageIT`; stack degraded start and background recovery (finalization) |
+| AC-30 | Pass | T23: Actuator 503 direct, nginx 502 without `api`, dialog "unavailable" |
+| AC-31 | Pass | `visual`, `stability`, `studio` pass on all final runs; Windows baselines unchanged; `foundation.spec` dialog layout tests at 390 and 1440 px, light and dark |
+| AC-32 | Pass | Local smoke on the final code, and CI `stack` job on `9ebc69d` |

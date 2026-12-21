@@ -5,7 +5,7 @@
 | Specification | [spec.md](spec.md) |
 | Design | [design.md](design.md) |
 | Branch | `feat/001-system-foundation` (D14) |
-| Status | Ready for implementation. Gate G0 resolved on 2026-12-20. No task has started, and no test result in this document is claimed until the tasks run. |
+| Status | **Complete** (2026-12-21). All tasks T01–T25 are done, and every acceptance criterion passed; the evidence is in [verification-log.md](verification-log.md). Not merged into `main`. |
 
 ---
 
@@ -314,13 +314,14 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T22 — Extend CI
 
-- [ ] **Scope:** Frontend job: `npm ci`, `npm run lint`, `npm run format:check`, `npm run build`, `npm test`. New `e2e` job: `npm ci`, `npx playwright install --with-deps chromium`, `npm run build`, `npx playwright test --project=chromium --workers=2`, upload the report on failure. Backend job: `mvn -B clean verify` (unit and integration tests; Docker is available on `ubuntu-latest`; Failsafe `failIfNoTests` makes a run with zero integration tests fail). Rust job unchanged. `stack` job (D11) on `workflow_dispatch` and pushes to `main`: create `.env` from `.env.example`, run `docker compose up --build --wait`, `curl` readiness through nginx (expect 200), install chromium, run `PLAYWRIGHT_BASE_URL=http://localhost:5173 npx playwright test tests/stack --project=chromium --workers=2`, then `docker compose down -v`. Read the release notes of any action whose major version changes.
+- [x] **Scope:** Frontend job: `npm ci`, `npm run lint`, `npm run format:check`, `npm run build`, `npm test`. New `e2e` job: `npm ci`, `npx playwright install --with-deps chromium`, `npm run build`, `npx playwright test --project=chromium --workers=2`, upload the report on failure. Backend job: `mvn -B clean verify` (unit and integration tests; Docker is available on `ubuntu-latest`; Failsafe `failIfNoTests` makes a run with zero integration tests fail). Rust job unchanged. `stack` job (D11) on `workflow_dispatch` and pushes to `main`: create `.env` from `.env.example`, run `docker compose up --build --wait`, `curl` readiness through nginx (expect 200), install chromium, run `PLAYWRIGHT_BASE_URL=http://localhost:5173 npx playwright test tests/stack --project=chromium --workers=2`, then `docker compose down -v`. Read the release notes of any action whose major version changes.
 - **Files:** `.github/workflows/ci.yml`
 - **Prerequisites:** T03, T04, T12, T19, G0 (D11)
 - **Requirements:** FR-QA-07, FR-QA-09, NFR-02
 - **Acceptance criteria:** AC-26 on the branch: all jobs green, and a deliberately broken lint in a throwaway branch fails the frontend job. The `stack` job can be dispatched manually on the feature branch to provide AC-32 evidence.
 - **Required tests:** `gh run list --limit 1` after pushing the branch (pushing requires the user's approval); `gh run view <id> --log-failed` on any failure
 - **Commit:** `ci: run lint, format, e2e and clean backend build`
+- **As implemented:** the `e2e` job runs inside `mcr.microsoft.com/playwright:v1.66.0-noble` instead of installing browsers, and compares against a Linux baseline set (`tests/baselines/linux`), because Linux renders text differently from the Windows machine that made the original baselines (approved by the user). The `stack` job waits for readiness with `curl --retry`, since the API creates the bucket in the background a few seconds after storage starts. AC-26 evidence: CI runs 50730590570 and 50730619221 green on `9ebc69d`; the lint probe run 50731424344 failed the frontend job.
 
 ### T23 — Clean-environment verification
 
@@ -521,18 +522,18 @@ Every functional requirement maps to at least one acceptance criterion and one t
 
 F001 is done when all of the following hold:
 
-- [ ] All tasks T01–T25 are complete, or explicitly descoped with the user's approval and recorded.
-- [ ] Every acceptance criterion AC-01 to AC-32 is recorded as passing in `verification-log.md`.
-- [ ] `npm ci`, `npm run build`, `npm run lint`, `npm run format:check` and `npm test` pass in `frontend/`.
-- [ ] `npx playwright test --workers=2` passes on all three browsers, and `visual` passes on chromium with no unintended baseline changes.
-- [ ] `mvn -B clean test` passes without Docker, and `mvn -B clean verify` passes with Docker, with more than zero integration tests executed.
-- [ ] `cargo test` passes, and the WASM build is consumed by the Docker frontend (footer shows `Rust / WASM`).
-- [ ] A fresh `docker compose up --build --wait` is healthy with readiness 200. A start without `minio` gives a healthy `api` with readiness 503 that recovers without a restart. The restart sequence loses no data.
-- [ ] **Merge gate:** the full-stack Docker and Playwright smoke test (AC-32) passed on the final branch commit and is recorded.
-- [ ] The app draws, undoes, saves locally and exports with no backend, and falls back to Canvas 2D without the WASM asset. The mock cloud is still labelled as simulated, and the readiness line never implies real cloud saving.
-- [ ] Existing visual baselines are unchanged. The dialog shows no layout shift in light or dark mode at 390 px and 1440 px.
-- [ ] No foundation package imports a feature package, and `io.minio` and `okhttp3` are imported only under `dev.inkspace.api.storage.minio`.
-- [ ] No secrets were added. Error and health responses expose no internals.
-- [ ] CI on the feature branch is green with the extended jobs.
-- [ ] README, `docs/` and `CLAUDE.md` are updated, and the changed diagrams are re-rendered without depicting planned work as implemented.
-- [ ] The shared definition of done in `docs/tasks.md` is satisfied where it applies (Ink & Persimmon styling, light and dark modes, responsive layout and accessibility preserved; no layout shifts or canvas resets).
+- [x] All tasks T01–T25 are complete, or explicitly descoped with the user's approval and recorded.
+- [x] Every acceptance criterion AC-01 to AC-32 is recorded as passing in `verification-log.md`.
+- [x] `npm ci`, `npm run build`, `npm run lint`, `npm run format:check` and `npm test` pass in `frontend/`.
+- [x] `npx playwright test --workers=2` passes on all three browsers, and `visual` passes on chromium with no unintended baseline changes.
+- [x] `mvn -B clean test` passes without Docker, and `mvn -B clean verify` passes with Docker, with more than zero integration tests executed.
+- [x] `cargo test` passes, and the WASM build is consumed by the Docker frontend (footer shows `Rust / WASM`).
+- [x] A fresh `docker compose up --build --wait` is healthy with readiness 200. A start without `minio` gives a healthy `api` with readiness 503 that recovers without a restart. The restart sequence loses no data.
+- [x] **Merge gate:** the full-stack Docker and Playwright smoke test (AC-32) passed on the final branch commit and is recorded.
+- [x] The app draws, undoes, saves locally and exports with no backend, and falls back to Canvas 2D without the WASM asset. The mock cloud is still labelled as simulated, and the readiness line never implies real cloud saving.
+- [x] Existing visual baselines are unchanged. The dialog shows no layout shift in light or dark mode at 390 px and 1440 px.
+- [x] No foundation package imports a feature package, and `io.minio` and `okhttp3` are imported only under `dev.inkspace.api.storage.minio`.
+- [x] No secrets were added. Error and health responses expose no internals.
+- [x] CI on the feature branch is green with the extended jobs.
+- [x] README, `docs/` and `CLAUDE.md` are updated, and the changed diagrams are re-rendered without depicting planned work as implemented.
+- [x] The shared definition of done in `docs/tasks.md` is satisfied where it applies (Ink & Persimmon styling, light and dark modes, responsive layout and accessibility preserved; no layout shifts or canvas resets).
