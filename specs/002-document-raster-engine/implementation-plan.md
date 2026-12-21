@@ -29,7 +29,7 @@
 | Gate | When | Decision |
 |---|---|---|
 | G0 | — | Passed 2026-12-21: D1–D9 approved with corrections, applied in revision 3 |
-| G1 | after T02 | User approves `B_max` computed by the design §6.4 rule from recorded capacity data |
+| G1 | after T02 capacity runs | User approves `B_max` computed by the design §6.4 rule from recorded capacity data. Pending: on 2026-12-21 the host had too little free memory for the bounded steps (verification log). The user decided that work not depending on the production value continues; W3, W4 and W5 re-run, sequentially and with no overlapping builds, when memory allows. `RASTER_BUDGET_DEV` (1 GiB) is a development configuration only. G1 must pass before T15 and T18. |
 | G2 | in T15 | If NFR-PERF-01/02 fail or the budget blocks representative projects, stop and return to the user |
 | G3 | after T18 | Merge only with user approval, after branch CI, the dispatched stack job and the clean-environment run are green |
 
@@ -63,12 +63,12 @@ Inputs the spec implies but no requirement names directly; each has a test in it
 flowchart TD
   T01["T01 Baseline audit"] --> T02["T02 Perf + capacity harness, baseline numbers"]
   T01 --> T03["T03 Baseline compatibility fixtures"]
-  T02 --> G1{{"G1 approve B_max"}}
+  T02 --> G1{{"G1 approve B_max (pending)"}}
   T01 --> T04["T04 Geometry"]
   T01 --> T05["T05 Model normalization + compatibility"]
   T03 --> T05
-  T04 --> T06["T06 Raster storage, estimates, budget"]
-  G1 --> T06
+  T04 --> T06["T06 Raster storage, estimates, injected budget"]
+  G1 --> T15
   T05 --> T07["T07 DocumentState"]
   T06 --> T07
   T07 --> T08["T08 Renderer"]
@@ -152,10 +152,10 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 
 ### T06 — Raster storage, estimates and budget
 
-- [ ] **Scope:** `raster.ts` per design §6.2–§6.5 with `B_max` from G1. `test-support.ts` with `fakeRasterFactory`, `recordingContext`, `pixelContext`, `manualScheduler`, `deferredDecode`, `normalOver`. The real and fake factories share one counting and estimating implementation.
+- [ ] **Scope:** `raster.ts` per design §6.2–§6.5. The budget and the canvas source are injected; `RASTER_BUDGET_DEV` (1 GiB) is the development value until G1. Tests use budgets of a few kilobytes and allocations of a few pixels. `test-support.ts` with `fakeRasterFactory`, `recordingContext`, `pixelContext`, `manualScheduler`, `deferredDecode`, `normalOver`. The real and fake factories share one counting and estimating implementation.
 - **Files:** `frontend/src/editor/raster.ts`, `raster.test.ts`, `test-support.ts`
 - **Interfaces:** Produces `RasterSurface`, `RasterFactory` (with `setDisplayBytes(bytes)`), `CapacityRequest`, `CapacityEstimate` (`live`, `steady`, `peak`, `budget`, `over`), `RasterAllocationError`, `RasterBudgetError`, `budgetFor(maxBytes, deviceMemoryGiB?)`, `createCanvasRasterFactory(budget)`, `RASTER_BUDGET_MAX` (the G1 value).
-- **Prerequisites:** T04, G1
+- **Prerequisites:** T04 (G1 only sets the production value of the budget constant; the factory takes the budget as a parameter)
 - **Requirements:** FR-RAS-01..06; FR-MEM-01, -02, -07; NFR-MAINT-01
 - **Tests:** `counts live rasters and bytes for layer and temporary rasters`; `release is idempotent and updates accounting`; `released raster throws on use`; `fake factory fails the n-th allocation`; `estimates match the peak table for every operation` (one case per row of spec FR-MEM-01 with exact byte values, e.g. open 2 layers 1000² over current 1 layer 500² plus display: live 2,000,000 + 2×4,000,000 + 4,000,000 + 4,000,000 = 18,000,000); `estimates include live temporary and in-flight rasters` (the same open with an unreleased 1000² temporary raster adds 4,000,000); `restore peak counts a temporary raster and a decoded image`; `estimate marks over when peak exceeds the budget`; `budgetFor lowers the budget to a quarter of device memory`; `low device memory still allows default canvases` (Review focus 3: `budgetFor(B_max, 2)` = 512 MiB; open 1280×800×1 and 2480×3508×1 not over); `pixelContext composites each operation per the W3C formulas` (hand-computed pixels for source-over, multiply, screen, overlay, destination-out); `normalOver matches hand-computed fixtures`.
 - **Verification:** `cd frontend && npx vitest run src/editor/raster.test.ts`
@@ -274,7 +274,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
   - Store raw JSON under `perf/f002/`.
   - If NFR-PERF-01/02 fail or the budget blocks representative workloads, stop at G2.
 - **Files:** `verification-log.md`, `perf/f002/*.json`
-- **Prerequisites:** T02, T12
+- **Prerequisites:** T02, T12, G1
 - **Requirements:** NFR-PERF-01..08, -03a; NFR-MEM-01, -02; FR-MEM-07
 - **Acceptance criteria:** table with pass/fail per requirement, environment, and reproduction commands.
 - **Verification:** `cd frontend && npm run build && PERF=1 npx playwright test tests/perf --project=chromium --workers=1` (×5)

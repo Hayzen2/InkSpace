@@ -6,7 +6,7 @@
 | Backlog source | [`docs/tasks.md`](../../docs/tasks.md) |
 | Companion documents | [design.md](design.md) · [implementation-plan.md](implementation-plan.md) |
 | Suggested branch | `feat/002-document-raster-engine` |
-| Status | Revision 3. Architecture and D1–D9 approved on 2026-12-21 with targeted corrections, which this revision applies. `B_max` awaits gate G1. Nothing here is implemented unless marked **Existing**. |
+| Status | Revision 3. Architecture and D1–D9 approved on 2026-12-21 with targeted corrections, which this revision applies. Gate G1 (`B_max`) stays pending until the bounded capacity measurement can run; implementation continues with an injected budget, and F002 is not complete until the performance and memory verification passes. Nothing here is implemented unless marked **Existing**. |
 | Audit date | 2026-12-21, against `main` at `c86eec7` (F001 merge, CI run 50732664082 green) |
 
 Status markers: **Existing (verified)** — present and exercised by a passing check; **Existing (unverified)** — present, no check exercises it; **Partial** — present but incomplete or fragile; **Mocked** — simulated in the UI only; **Missing**; **Proposed** — added or changed by F002.
@@ -265,7 +265,9 @@ No backend, database, migration, MinIO or API change.
 - **FR-MEM-02.** The budget *B* is `min(B_max, navigator.deviceMemory × 1 GiB ÷ 4)` where `deviceMemory` exists, else `B_max`.
   - `navigator.deviceMemory` is a rough indicator of installed memory: Chromium rounds it and caps it at 8. It says nothing about the memory free at run time. It can only lower *B*, never raise it.
   - `B_max` is fixed at gate G1 from the bounded capacity measurements of plan T02, using the rule in design §6.4.
-  - Until then, 1 GiB is an evaluation ceiling. No measurement goes above it, and `B_max` cannot exceed it without new evidence the user approves.
+  - Until then, 1 GiB is an evaluation ceiling and a development configuration only, not a verified production limit. No measurement goes above it, and `B_max` cannot exceed it without new evidence the user approves.
+  - The budget is injected into the raster factory, never read from a global. Tests use small budgets and small allocations to exercise accounting, allocation failures, disposal and enforcement, so no test depends on the production value.
+  - No limit is inferred from a capacity step that did not run. A skipped step is recorded as skipped, separately from a failed one.
   - No minimum clamp applies: if the measured safe level is below a value that default canvases need, that is reported at G1 instead of being raised.
 - **FR-MEM-03.** Growth operations (new canvas, resize canvas, add, duplicate, merge) are checked against *B* before any preparation — for resize, before the current layers are serialized; for new canvas, before the blank document is built. If the peak exceeds *B*, the operation is refused with "This needs about X MiB of canvas memory, more than the Y MiB this browser allows Inkspace. Use fewer or smaller layers." and nothing changes.
 - **FR-MEM-04.** Opening an existing project (library, import, tab switch, recovery) whose peak exceeds *B* asks for confirmation: "This project needs about X MiB of canvas memory, more than the Y MiB limit. Opening it may make this tab slow or close it. Your saved copy is not changed. Open anyway?" Cancel leaves everything unchanged. Confirm opens it with every other protection active (atomic open, allocation probe, generation checks). The question is asked on every such open; there is no stored bypass.

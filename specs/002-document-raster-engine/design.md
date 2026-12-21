@@ -340,7 +340,12 @@ export interface RasterFactory {
 export class RasterAllocationError extends Error {}
 export class RasterBudgetError extends Error { constructor(readonly estimate: CapacityEstimate) }
 export function budgetFor(maxBytes: number, deviceMemoryGiB?: number): number
-export function createCanvasRasterFactory(budget: number): RasterFactory
+// The canvas source and the budget are injected, so tests run the real
+// accounting with fake canvases and budgets of a few kilobytes.
+export type CanvasSource = (width: number, height: number) => { canvas: CanvasLike; ctx: ContextLike } | null
+export function createRasterFactory(options: { budget: number; createCanvas: CanvasSource }): RasterFactory
+export function createCanvasRasterFactory(budget: number): RasterFactory   // document.createElement('canvas')
+export const RASTER_BUDGET_DEV: number   // 1 GiB: development configuration until gate G1, not a verified limit
 ```
 
 Allocation probe: create the canvas, check the context and size, write and read back the far-corner pixel, clear it; on failure set the canvas to 0 × 0 and throw. One 1-pixel readback per allocation.
@@ -755,7 +760,7 @@ sequenceDiagram
 |---|---|---|
 | D1 | One Canvas 2D buffer per layer behind `RasterSurface` | Approved |
 | D2 | Display backing store at document resolution; no DPR scaling | Approved |
-| D3 (rev. 3) | Estimated raster bytes: steady state and per-operation peaks over live bytes, so temporary and in-flight rasters count (spec FR-MEM-01); budget `B = min(B_max, deviceMemory ÷ 4)`, with `deviceMemory` a rough device indicator that only lowers *B*; `B_max` from bounded capacity steps by the §6.4 rule, no minimum clamp, 1 GiB evaluation ceiling, fixed at gate G1; growth refused before preparation; existing oversized projects open only after an explicit confirmation on every open, with all other protections; export always allowed | Approved with corrections (2026-12-21); `B_max` at G1 |
+| D3 (rev. 3, budget injected) | Estimated raster bytes: steady state and per-operation peaks over live bytes, so temporary and in-flight rasters count (spec FR-MEM-01); budget `B = min(B_max, deviceMemory ÷ 4)`, with `deviceMemory` a rough device indicator that only lowers *B*; `B_max` from bounded capacity steps by the §6.4 rule, no minimum clamp, 1 GiB evaluation ceiling, fixed at gate G1; growth refused before preparation; existing oversized projects open only after an explicit confirmation on every open, with all other protections; export always allowed | Approved with corrections (2026-12-21); `B_max` at G1 |
 | D4 | No Rust source change; WASM brush-only | Approved |
 | D5 | No workers, OffscreenCanvas rendering or WebGL | Approved |
 | D6 | Active layer is session state; removal selects the neighbour | Approved |
