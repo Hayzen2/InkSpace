@@ -768,7 +768,7 @@ sequenceDiagram
 - **Harness**: `tests/perf/engine.spec.ts`, chromium, one worker, against `vite preview` of the build under test. Workloads are built through the UI (custom-size New canvas, Add layer, fills with a large brush).
 - **Stroke**: 600 `pointermove` events dispatched one per animation frame along a fixed path.
 - **Metrics**
-  - Work (deterministic): composited pixels and frames per stroke, from `inkspace:stats`; preview encodes per stroke.
+  - Work (deterministic): composited pixels (sum of `drawImage` destination areas into the on-screen canvas) and image encodes (`toDataURL` calls), counted by wrapping those two functions in a separate counting pass. The wrapping works on any build, so these are shared metrics; `inkspace:stats` adds the engine's own counters where present.
   - Execution time: per-frame composite duration (`inkspace:composite`) and long-task durations (`PerformanceObserver` for `longtask`, Chromium), recorded separately. Main-thread busy time is the length of the union of both sets of intervals, so a composite inside a long task is counted once. Stroke-end latency.
   - Frame pacing: rAF intervals (median, p95, count over 33 ms).
   - Memory: `stats()` (live rasters, steady and peak estimates, history bytes); Chromium JS heap through CDP `Performance.getMetrics` after `HeapProfiler.collectGarbage`.
@@ -777,6 +777,7 @@ sequenceDiagram
 - **Repetitions**: five; medians and coefficient of variation; *N* per spec §8. The composite threshold *N_c* comes from the five forced-full runs of the F002 build.
 - **Claims**: only the comparisons in spec NFR-PERF-08 support an improvement claim; everything else is reported as an observation.
 - **Record**: raw JSON per run under `specs/002-document-raster-engine/perf/`; environment table in the verification log.
+- **Host guard**: a stroke workload or W4 is skipped, and recorded as skipped, when twice its estimated raster bytes exceed half the memory available at its start; W5 uses the stricter floor of §6.4. A skipped workload has no result, and it never counts as a pass.
 - **Escalation**: if NFR-PERF-01 or -02 fails, or W5 shows that the budget would block representative projects, record the data and return to the user before continuing (possible F029 tiles).
 
 ## 18. Persistence compatibility

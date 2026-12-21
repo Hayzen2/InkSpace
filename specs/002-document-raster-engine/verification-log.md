@@ -1,0 +1,117 @@
+# F002 — Verification log
+
+Evidence for the F002 tasks, newest section last. Raw performance results live in [perf/](perf/).
+
+## Environment
+
+| Item | Value |
+|---|---|
+| Machine | Windows 11 Home 10.0.26300, 12th Gen Intel Core i7-1260P (16 logical cores), 15.6 GiB RAM |
+| Memory at the start of T01 | about 1.1 GiB available (VS Code, Chrome and memory compression held most of it; commit 44.4 of 57.4 GiB). Nothing was closed: these programs are the user's. |
+| Disk | 25 GiB free on C: |
+| Node / npm | Node 22.23.4 |
+| Playwright | 1.66.0 (chromium-1260, firefox-1586, webkit-2405) |
+| Rust | `cargo` is installed, but native builds fail at the MSVC link step (`link.exe` exit 1); F001 ran Cargo tests in Docker for the same reason. Docker was not running, and starting it needs memory the machine did not have free. |
+| Baseline | branch `feat/002-document-raster-engine` before any source change = `c86eec7` source |
+
+## T01 — Baseline audit
+
+All commands run from `frontend/` on the unchanged baseline source.
+
+| Check | Command | Result |
+|---|---|---|
+| Install | `npm ci` | 218 packages; one existing deprecation warning (`lucide-vue-next`) |
+| Type-check and build | `npm run build` | pass |
+| Unit tests | `npm test` | 7 files, 59 tests passed |
+| Lint | `npm run lint` | pass |
+| Format | `npm run format:check` | pass |
+| Rust | `cargo test --manifest-path rust/ink-brush/Cargo.toml` | **not run locally**: native link fails (environment, see above). Baseline evidence: the `rust` job of CI run 50732664082 on `c86eec7` passed. The Docker form runs at T10, when Rust tests are added. The failed attempt created an untracked `rust/ink-brush/Cargo.lock`, which was deleted. |
+| CI | `gh run list --limit 1` | run 50732664082 on `main` (`c86eec7`): success |
+
+### Matched full-suite runs, baseline half
+
+Command: `npx playwright test --workers=2 --reporter=line` (125 tests, three browsers), against `vite preview` of the baseline `dist`. T16 repeats this command on the F002 build for the other half of the matched comparison.
+
+| Run | Start (UTC) | Result | Duration | Conditions |
+|---|---|---|---|---|
+| 1 | 08:10 | 119 passed, **6 failed** (all Firefox) | 6.0 min | Vitest, `vue-tsc` and a scratch `vite build` ran at the same time (my T04/T05 work), adding CPU load |
+| 2 | 08:16 | **125 passed** | 3.1 min | nothing else running |
+| 3 | 08:22 | **125 passed** | 2.8 min | nothing else running |
+
+Run 3 was first started at 08:20 and stopped within a minute, because the new, not yet ignored `tests/perf` folder would have been collected into it. Its partial output was discarded; the run above is the restart.
+
+Failure signatures, run 1 (snapshots kept in the session scratch folder):
+
+| Spec and test | Signature |
+|---|---|
+| `controls` interaction states light 390 | first `toBeVisible` after `goto('/')` timed out; snapshot stuck on "Opening library…" |
+| `studio` draw, erase, undo, redo… | same: "Opening library…" |
+| `studio` mobile drawer, theme before paint… | same: "Opening library…" |
+| `foundation` dialog does not move (dark, 390) | same: "Opening library…" |
+| `foundation` dialog does not move (dark, 1440) | `toBeVisible` timed out; the snapshot does not show "Opening library…" |
+| `canvas` responsive canvas sheet and stable preview | test timeout of 60 s in `locator.click` |
+
+These are the reference counts and signatures for spec NFR-REL-04. They do not classify anything by themselves.
+
+## T04 — Geometry
+
+`npx vitest run src/editor/geometry.test.ts`: 13 passed. While writing the tests, the plan's expected value for the footprint overlapping the left edge was corrected from width 8 to width 7 (centre −5, pad 12, so the right edge is at 7). Commit `974ed6e`.
+
+## T05 — Model normalization and compatibility
+
+`npx vitest run src/editor`: all pass. `validateDocument` is unchanged apart from reading the blend list from the new `BLEND_MODES` constant. A frozen copy of the baseline validator (`fixtures/baseline-validate.ts`, limits copied as literals) accepts and rejects the same 18 + 14 table cases with the same messages as the current one. The baseline writes `locked` and `blend` exactly as held in memory; F002 omits the defaults, which every version reads as the default. Commit `c5aa188`.
+
+## T03 — Baseline compatibility fixtures
+
+Captured on the baseline `dist` (Chromium) with a one-off Playwright script, kept in the session scratch folder as `capture-baseline.spec.ts` and not committed:
+
+1. New canvas "Baseline fixture", 96 × 64, 300 DPI, transparent background.
+2. Layer 1: two opaque default-brush strokes; hidden at the end.
+3. Layer 2: two strokes; Multiply, 50 % opacity, locked.
+4. Layer 3: brush opacity 40 %, two strokes crossing layer 2.
+5. Export → Download .inkproj; decode each layer PNG in the page and read the on-screen canvas.
+
+Result: `baseline-v1.inkproj` 10,579 bytes. Layers 1 and 3 have no `locked` or `blend` keys; layer 2 has `locked: true`, `blend: "multiply"`, opacity 0.5. `baseline-v1.pixels.json` holds the composite (6,144 pixels, 3,073 painted, all translucent) and each layer's decoded RGBA and SHA-256. Tests: both validators accept the file; normalize → denormalize returns the original layers. Commit `155657c`.
+
+## T02 — Performance and capacity harness; baseline numbers
+
+Harness: `frontend/tests/perf/engine.spec.ts` (version 1) and `summarize.mjs`. Runs only with `PERF=1`; `npx playwright test --list` shows 125 tests, none from `perf`. Raw results: [perf/baseline/](perf/baseline/), summary in `perf/baseline/summary.json`. Commands, from `frontend/` on the baseline `dist`:
+
+- `PERF=1 PERF_RUN=<n> PERF_OUT=../specs/002-document-raster-engine/perf/baseline npx playwright test tests/perf --project=chromium --workers=1 -g "W[12] "` for n = 1…5 (run 1 ran all workloads);
+- `… -g W5 --project=firefox` and `--project=webkit`, run 1;
+- `node tests/perf/summarize.mjs ../specs/002-document-raster-engine/perf/baseline`.
+
+Two harness faults were found and fixed before any recorded run:
+
+- Synthetic events were sent to `.viewport`. `input.ts` ignores a pointer-down whose target is not the canvas, so nothing was drawn. Events now go to the canvas.
+- A paint check now fails a workload whose stroke changed no pixel. It caught the first fault.
+
+During the recorded runs, run 3's first attempt failed in W1 counting. The error was not kept, because the output filter hid it and later runs replaced `test-results`. An immediate repeat passed, and run 3 was then redone into the baseline folder. If it recurs on the F002 build, it must be investigated.
+
+Host guard (added to the harness): a stroke workload or W4 is skipped and recorded as skipped when twice its estimated raster bytes exceed half the available memory. W5 uses the stricter floor of design §6.4.
+
+| Workload | Result on this machine |
+|---|---|
+| W1 1280 × 800 × 1 | 5 runs each, timing and counting |
+| W2 2560 × 1440 × 4 | 5 runs each, timing and counting |
+| W3 4096² × 8 | **skipped**: needs about 1.38 GiB × 2 available, 1.67–1.75 GiB was |
+| W4 open cycles | **skipped**: needs about 1.25 GiB × 2 available |
+| W5 capacity | **stopped before the first step** in all three browsers: 0.85–1.65 GiB available, floor 3.90 GiB |
+
+Baseline medians over five runs (Chromium; N = max(10 %, 2 × CV)):
+
+| Metric | W1 | W2 |
+|---|---|---|
+| Frame interval median / p95 (ms) | 16.7 / 16.8 | 16.7 / 16.8 (CV of p95 0.39) |
+| Frames over 33 ms | 0 | 4 (CV 0.95) |
+| Long-task total (ms) | 0 | 67 (CV 0.68) |
+| Stroke-end latency (ms) | 33.4 (CV 0.03) | 73.1 (CV 0.43) |
+| Composited pixels per stroke (counting pass) | 614,400,000 = 600 full frames | 8,847,360,000 = 600 full frames × 4 layers |
+| Encodes per stroke | 3 | 6 |
+| JS heap after GC (MiB) | 3.77 | 4.26 |
+
+The deterministic counters confirm that the baseline redraws every layer over the whole canvas on every frame. W2 timings are noisy under this memory pressure, so their thresholds N are wide (up to 190 %). A no-regression check against them is weak, and the F002 side must run under similar conditions.
+
+### Gate G1 status
+
+No capacity step could be measured, so the design §6.4 rule yields no value: `S_browser` = 0 for every browser because no step ran, not because a step failed. No `B_max` can be recommended from evidence yet. See the G1 report.
