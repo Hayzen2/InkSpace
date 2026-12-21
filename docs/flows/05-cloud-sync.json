@@ -3,7 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "Cloud save and synchronization",
-    "subtitle": "Local drawing and autosave continue independently. Today, the browser discovers connectivity failures during upload.",
+    "subtitle": "Local drawing and autosave continue independently. In the UI, the cloud steps run against a session-only mock; the server steps exist and are tested.",
     "locale": "en",
     "quality_profile": "showcase",
     "output": "05-cloud-sync.html"
@@ -41,7 +41,8 @@
       "col": 0,
       "type": "frontend",
       "label": "Signed in?",
-      "icon": "decision"
+      "icon": "decision",
+      "tag": "Mocked"
     },
     {
       "id": "upload",
@@ -49,7 +50,8 @@
       "col": 2,
       "type": "cloud",
       "label": "Upload via REST",
-      "sublabel": "POST or PUT"
+      "sublabel": "Mock until F020",
+      "tag": "Mocked"
     },
     {
       "id": "online",
@@ -57,7 +59,8 @@
       "col": 3,
       "type": "cloud",
       "label": "API reachable?",
-      "icon": "decision"
+      "icon": "decision",
+      "tag": "Mocked"
     },
     {
       "id": "check",
@@ -81,7 +84,8 @@
       "col": 0,
       "type": "security",
       "label": "Sign in",
-      "sublabel": "Then retry save"
+      "sublabel": "Mock until F019",
+      "tag": "Mocked"
     },
     {
       "id": "retry",
@@ -89,7 +93,8 @@
       "col": 1,
       "type": "frontend",
       "label": "Retry manually",
-      "sublabel": "When connected"
+      "sublabel": "When connected",
+      "tag": "Mocked"
     },
     {
       "id": "error",
@@ -97,7 +102,8 @@
       "col": 2,
       "type": "cloud",
       "label": "Show save error",
-      "sublabel": "Offline or failed"
+      "sublabel": "Offline or failed",
+      "tag": "Mocked"
     },
     {
       "id": "done",
@@ -105,7 +111,8 @@
       "col": 3,
       "type": "frontend",
       "label": "Confirm cloud save",
-      "sublabel": "Save project ID"
+      "sublabel": "Save project ID",
+      "tag": "Mocked"
     },
     {
       "id": "pg",

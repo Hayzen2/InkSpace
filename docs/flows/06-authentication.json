@@ -3,7 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "Authentication and project access",
-    "subtitle": "Guest drawing stays local. Only cloud projects require a session and an ownership check.",
+    "subtitle": "Guest drawing stays local. Only cloud projects require a session and an ownership check. The UI side is mocked until real sign-in ships.",
     "locale": "en",
     "quality_profile": "showcase",
     "output": "06-authentication.html"
@@ -48,7 +48,8 @@
       "col": 2,
       "type": "frontend",
       "label": "Sign in",
-      "sublabel": "Email + password"
+      "sublabel": "Mock until F019",
+      "tag": "Mocked"
     },
     {
       "id": "input",
@@ -88,7 +89,8 @@
       "col": 1,
       "type": "frontend",
       "label": "Register",
-      "sublabel": "Email + password"
+      "sublabel": "Mock until F019",
+      "tag": "Mocked"
     },
     {
       "id": "create",
@@ -160,7 +162,8 @@
       "col": 4,
       "type": "frontend",
       "label": "Request project",
-      "sublabel": "Bearer token"
+      "sublabel": "Mock until F020",
+      "tag": "Mocked"
     },
     {
       "id": "session",
@@ -168,7 +171,8 @@
       "col": 5,
       "type": "frontend",
       "label": "Store session",
-      "sublabel": "Browser tab"
+      "sublabel": "Mock until F019",
+      "tag": "Mocked"
     },
     {
       "id": "missing",

@@ -133,7 +133,7 @@ dev.inkspace.api
 │   └── minio/              # storage infrastructure boundary: the only place for vendor code
 │       ├── MinioObjectStorageService   # implements ObjectStorageService
 │       ├── MinioStorageConfiguration   # MinioClient and OkHttp client with timeouts
-│       └── StorageInitializer          # bucket creation at startup and lazily afterwards
+│       └── StorageInitializer          # bucket creation in the background, retried until it succeeds
 ├── auth/                   # existing feature module (F019 owns behaviour)
 └── project/                # existing feature module (F020 owns behaviour)
 ```
@@ -216,9 +216,9 @@ export function apiRequest<T>(path: string, options?: RequestOptions): Promise<T
 Behaviour:
 
 - **Base URL:** `import.meta.env.VITE_API_BASE_URL ?? '/api'`, with the path appended. The default relies on the same-origin proxy (§12).
-- **Timeout:** default 15 s for JSON requests and 5 s for the readiness check. These are targets (NFR-08). The caller's signal is combined with `AbortSignal.timeout(ms)` through `AbortSignal.any`. Where that API is missing, the client falls back to an `AbortController` and `setTimeout`. A timeout becomes kind `timeout`, a caller abort becomes kind `aborted`, and the two are told apart by checking the caller's signal.
+- **Timeout:** default 15 s for JSON requests and 5 s for the readiness check. These are targets (NFR-08). The client creates its own `AbortController`, aborts it from a `setTimeout` deadline, and forwards an abort of the caller's signal to it (§16.1: this works the same in every browser and with fake timers, so no fallback path is needed). A timeout becomes kind `timeout`, a caller abort becomes kind `aborted`, and the two are told apart by checking the caller's signal.
 - **Errors:** a `fetch` rejection becomes kind `network`. A non-2xx response becomes kind `http`. If the body is `application/problem+json` or JSON, the client reads `detail`, `title`, `code`, `requestId` and `errors`. Otherwise the message is `Request failed (<status>)`. A JSON parse failure on a 2xx response becomes kind `invalid-response`.
-- **Auth hook:** an optional `setAuthTokenProvider(fn)` adds `Authorization: Bearer …` when a token is present. In F001 it is used only by the unselected cloud prototype. F019 owns token storage.
+- **No auth hook.** The client adds no credentials of its own; a caller passes headers explicitly. The unselected cloud prototype (`services/http/cloud.ts`) adds `Authorization: Bearer …` to its project calls only, so the token never reaches readiness or sign-in requests (§16.1). F019 owns token storage.
 - **No retries.** Retry policy belongs to the features that need it (F022).
 
 ### 5.5 Mock adapters
@@ -340,10 +340,12 @@ management:
 | Path | Meaning | Checks | Status codes |
 |---|---|---|---|
 | `GET /api/health/liveness` | The process is running | liveness state only | 200; 503 only if Spring marks the app broken |
-| `GET /api/health/readiness` | The API and its dependencies can serve requests | readiness state, `db` (connection validation), `storage` (a live `checkAvailability()` call on every request, §8.3) | 200 UP, 503 DOWN |
+| `GET /api/health/readiness` | The API and its dependencies can serve requests | readiness state, `db` (a bounded connection check, see below), `storage` (a live `checkAvailability()` call on every request, §8.3) | 200 UP, 503 DOWN |
 | `GET /api/health` | Aggregate of all indicators | all | 200 or 503 |
 
 The body shows status values only, for example `{"status":"DOWN","components":{"db":{"status":"UP"},"storage":{"status":"DOWN"}}}`. There are no details, hostnames or messages (FR-BE-09, FR-BE-11). These bodies are outside the problem-details contract (§6.4). All three paths are `permitAll` for GET. No other Actuator endpoint is exposed.
+
+Readiness bound: Actuator runs the readiness contributors one after another. The `db` contributor is a custom `DatabaseHealthIndicator` (bean `dbHealthIndicator`, replacing Actuator's): it borrows and validates a connection on a separate thread and reports DOWN after 2 s. The storage probe client's call timeout is also 2 s. Readiness therefore answers in about 4 s at worst, when both dependencies hang, and in about 2 s when one does (§16.1).
 
 Roles: the **Docker healthcheck uses liveness**. After startup, liveness means the context started, Flyway migrated and the web server is serving. **Readiness** is what the frontend and the verification steps check. Keeping storage out of the container healthcheck lets the `api` container be healthy while storage is down (FR-DX-03, AC-29).
 
@@ -353,7 +355,7 @@ Compatibility: today `/api/health` returns `{"status":"ok","service":"inkspace-a
 
 - `SecurityConfig` stays the single place for access rules. Public endpoints are listed explicitly: `POST /api/auth/login`, `POST /api/auth/register`, `GET /api/health/**`, and the `/error` dispatch. Everything else under `/api/**` requires a valid bearer JWT.
 - Controllers receive identity as `JwtAuthenticationToken`, as they do today. F019 may introduce a small `CurrentUser` abstraction. F001 does not.
-- Frontend: `setAuthTokenProvider` in the API client is the hook through which F019 attaches tokens.
+- Frontend: the shared client accepts per-request headers. F019 decides how its adapters attach tokens; the prototype adapter shows one way (§5.4).
 
 ## 7. Database configuration and migration strategy
 
@@ -425,7 +427,7 @@ Initialization (creating the bucket) is **not** part of this interface. It is an
 
 ### 8.2 MinIO implementation (`dev.inkspace.api.storage.minio`)
 
-- `MinioStorageConfiguration` builds two `MinioClient` instances that share endpoint and credentials but use different OkHttp timeouts. The **operations client** has targets of 5 s connect and 30 s read and write, enough for a 25 MiB local transfer. The **probe client** has a 2 s target for both connect and read, so that a hung endpoint cannot stall readiness.
+- `MinioStorageConfiguration` builds two `MinioClient` instances that share endpoint and credentials but use different OkHttp timeouts. The **operations client** has targets of 5 s connect and 30 s read and write, enough for a 25 MiB local transfer. The **probe client** has 2 s for connect and read and a 2 s limit on the whole call, so that a hung endpoint cannot stall readiness. Both clients set the region (`us-east-1`), which stops the SDK from asking the server for the bucket's region before each call (§16.1).
 - Endpoint, access key, secret key and bucket come from `AppProperties.storage` (§9.2).
 - Vendor exceptions (`ErrorResponseException` with code `NoSuchKey`, `IOException`, `MinioException`) are translated to the two storage exceptions. Credentials, endpoints and bucket names never appear in exception messages that can reach a response.
 
@@ -435,12 +437,12 @@ Two separate concerns:
 
 | Concern | Owner | Behaviour |
 |---|---|---|
-| **Initialization:** make sure the bucket exists | `StorageInitializer` | Runs once at startup through an `ApplicationRunner`. On failure it logs a WARN with the failure category only and the API keeps starting. Until it succeeds, it is retried lazily: before a storage operation, and when a readiness check finds the endpoint reachable but the bucket missing. It is idempotent (create only if absent) and thread-safe (a single in-flight attempt). Its success is recorded only to avoid redundant *create* calls, and **never** counts as evidence of availability. |
+| **Initialization:** make sure the bucket exists | `StorageInitializer` | Attempts run on one background thread through the probe client, so startup never waits for storage. The first attempt starts with the application. On failure it logs one WARN with the failure category only, then retries every 5 s until it succeeds. A readiness check that finds the bucket missing, or an operation that arrives before the bucket is ready, starts an attempt at once. An operation waits at most 5 s for the bucket and then fails with 503 `STORAGE_UNAVAILABLE`. It is idempotent (create only if absent) and allows one attempt at a time; an attempt that started before the bucket was reported missing does not count. Its success is recorded only to avoid redundant *create* calls, and **never** counts as evidence of availability (§16.1). |
 | **Live availability:** can storage serve requests now? | `MinioObjectStorageService.checkAvailability()` | Every call performs a real `bucketExists` request through the probe client. Results: reachable and bucket present → `AVAILABLE`; reachable and bucket missing → `NOT_INITIALIZED`, which also triggers re-initialization; connection, timeout or credential failure → `UNAVAILABLE`. Results are not cached between readiness requests. |
 
 Consequences:
 
-- **Startup without storage (AC-29):** the API starts, readiness reports `storage` DOWN, and the first readiness check or operation after storage appears initializes the bucket. Readiness then returns UP with no restart.
+- **Startup without storage (AC-29):** the API starts, readiness reports `storage` DOWN, and the background retry creates the bucket within about 5 s of storage appearing (sooner if a readiness check or operation arrives first). Readiness then returns UP with no restart.
 - **Outage after a successful startup (AC-10):** the next readiness request fails its live probe and reports DOWN, even though initialization had succeeded earlier. Operations fail with `StorageUnavailableException` (503) within the operation timeouts. When storage comes back, the next probe reports UP.
 - **Bucket deleted at runtime (E-04):** the probe returns `NOT_INITIALIZED` (readiness DOWN) and re-initialization recreates the bucket.
 - `StorageHealthIndicator` maps `AVAILABLE` to UP, and `UNAVAILABLE` or `NOT_INITIALIZED` to DOWN, without details.
@@ -595,7 +597,7 @@ sequenceDiagram
   API->>API: bind and validate AppProperties (fail fast)
   API->>PG: Flyway migrate (V1 once, then no-op)
   API->>API: Hibernate validate schema
-  API->>S3: StorageInitializer: ensure bucket (WARN on failure, continue)
+  API->>S3: StorageInitializer: ensure bucket in the background (WARN on failure, retry every 5 s)
   API-->>C: liveness 200 → container healthy
   S3-->>C: health/live OK (healthy)
   Note over API,S3: Readiness = live probe on each request: storage DOWN until reachable, then UP.<br/>A later outage is detected on the next probe and recovers without a restart.
@@ -640,7 +642,7 @@ Drawing, undo, local autosave and export never enter this flow.
 | Missing `.env` value | Compose refuses to start | n/a |
 | Database down at startup | Flyway fails and the container exits; Compose ordering normally prevents this | n/a |
 | Database down at runtime | Readiness 503 (`db` DOWN); data requests 503 `SERVICE_UNAVAILABLE` | Degraded state; drawing unaffected |
-| Storage down at startup | API starts and its container is healthy (liveness); readiness 503; initialization retried lazily; recovers without a restart | Degraded state |
+| Storage down at startup | API starts and its container is healthy (liveness); readiness 503; initialization retried in the background every 5 s; recovers without a restart | Degraded state |
 | Storage lost after startup | Next readiness probe 503 (no cached success); storage requests 503 `STORAGE_UNAVAILABLE`; next probe after recovery 200 | Degraded state |
 | Storage slow | Request ends after the client timeout; 503 | n/a in F001 |
 | API down | n/a | Unavailable state; no retries loop; no unhandled rejections |
@@ -703,12 +705,30 @@ All decisions were resolved at gate G0 on 2026-12-20. Where approval came with a
 | D15 | Correct `docs/architecture/system.json` and flows 05 and 06 to distinguish implemented, mocked and planned functionality | Leave the flows to F019 and F020 | **Approved** |
 | D16 | Vendor SDK imports (`io.minio`, `okhttp3`) are confined to `dev.inkspace.api.storage.minio` (§4) | Allow vendor types in `health` or `config` | **Approved** (resolves the FR-OS-03 / AC-27 inconsistency) |
 
+### 16.1 Implementation deviations
+
+These changes were made during implementation and review. Each keeps the approved decisions and requirements; the sections above already describe the result.
+
+| Area | Planned | Implemented | Why |
+|---|---|---|---|
+| Storage initialization (§8.3) | Startup attempt, then lazy retries before operations | Background attempts with a 5 s retry; operations wait at most 5 s, then 503 | A hung storage server could otherwise hold a request for over a minute (nginx would answer 504), and readiness right after `compose up` stayed DOWN until something triggered a retry |
+| Database readiness (§6.6) | Actuator's DataSource indicator | `DatabaseHealthIndicator`, bounded at 2 s on a separate thread | Actuator validates with `isValid(0)`, which never times out when PostgreSQL is paused, and borrowing waits for Hikari's 5 s timeout |
+| Readiness bound | About 3 s overall | About 4 s when both dependencies hang, about 2 s when one does | Actuator runs contributors one after another; each is bounded at 2 s. The 5 s browser timeout still covers it |
+| Storage clients (§8.2) | Timeouts only | Region set; probe call limited to 2 s | Without a region every probe made two calls |
+| Request timeouts (§5.4) | `AbortSignal.any` and `AbortSignal.timeout`, with a fallback | Manual `AbortController` and `setTimeout` | One path for every browser; works with fake timers in unit tests |
+| Auth hook (§5.4) | `setAuthTokenProvider` in the shared client | Removed; the prototype adapter adds the header to project calls only | A global provider would send the token with every request, including readiness |
+| `ApiError` (§5.4) | Kind, status, message, code, request ID | Also `body`, the parsed JSON of an HTTP error | The health adapter tells an Actuator 503 (degraded) from a proxy or problem 503 (unavailable) without a second request path |
+| Compose (§10) | Fixed host port 5173 | `FRONTEND_PORT`, default 5173 | Docker Desktop silently skips a binding when the port is taken |
+| Readiness line (§5.6) | Reserved space | Invisible copies of every state stacked in one grid cell inside `App.vue` | Reserves the height of the longest message without new CSS, tokens or components |
+| Existing E2E (§15) | Unchanged | `studio.spec` stubs readiness with an Actuator UP fixture and asserts the line | The suite runs without a backend, and its existing guard fails on the new, intended proxy error |
+| Diagrams (§17.1) | Four mocked client steps in flow 05 | Every client cloud step marked mocked | All of them run only against the mock |
+
 Further trade-offs:
 
 - T1. Byte-array storage API instead of streams: simpler and matches the 25 MiB limit, but F020 may need streaming for larger files.
 - T2. No Spring profiles: fewer moving parts, but configuration differences between environments are expressed only through variables.
 - T3. Package boundaries are checked by grep, not ArchUnit: no new dependency, but the check is weaker. F030 may add ArchUnit if boundaries erode.
-- T4. Live storage probe inside readiness: each readiness request costs one `bucketExists` call, and a hung endpoint delays the response by up to the 2 s probe timeout. This is acceptable because readiness is called on demand (dialog, verification), not by the container healthcheck.
+- T4. Live storage probe inside readiness: each readiness request costs one `bucketExists` call, and a hung endpoint delays the response by up to the 2 s probe call timeout. This is acceptable because readiness is called on demand (dialog, verification), not by the container healthcheck.
 
 ## 17. Impact on existing codebase
 
@@ -738,7 +758,7 @@ Updated after implementation, then re-rendered with `node docs/architecture/rend
 |---|---|
 | F004 / F008 (local persistence, recovery) | Nothing from the backend. Confirms that local paths stay independent of `services/` |
 | F005 (project library) | Splits the local and sample logic out of `ProjectService.open` (§5.5) |
-| F019 (authentication) | `SecurityConfig` allowlist, problem-details 401/403 writer, `setAuthTokenProvider`, prototype `http/cloud.ts` auth calls, redefined `AuthService` contract, then switches `VITE_CLOUD_ADAPTER` handling for auth |
+| F019 (authentication) | `SecurityConfig` allowlist, problem-details 401/403 writer, per-request headers in the shared client, prototype `http/cloud.ts` auth calls, redefined `AuthService` contract, then switches `VITE_CLOUD_ADAPTER` handling for auth |
 | F020 (cloud projects) | `ObjectStorageService`, `STORAGE_UNAVAILABLE` mapping, prototype project calls, upload timeouts, `Location` header convention, removal of mock projects and sync |
 | F021 (versioning, consistency) | Storage `exists`/`delete` semantics, migration conventions |
 | F022 (sync) | Request IDs, `ApiError` kinds for retry decisions, readiness for connectivity hints |

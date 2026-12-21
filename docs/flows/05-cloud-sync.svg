@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="986" viewBox="0 0 1600 986" font-family="Segoe UI, Arial, sans-serif" role="img" aria-labelledby="title desc">
-<title id="title">Inkspace · Cloud save and synchronization</title><desc id="desc">Local drawing and autosave continue independently. Today, the browser discovers connectivity failures during upload. Creating a project assigns its owner from the JWT. Updating it checks the existing owner. A failed local write does not block an upload.</desc><defs>
+<title id="title">Inkspace · Cloud save and synchronization</title><desc id="desc">Local drawing and autosave continue independently. In the UI, the cloud steps run against a session-only mock; the server steps exist and are tested. Creating a project assigns its owner from the JWT. Updating it checks the existing owner. A failed local write does not block an upload.</desc><defs>
 <marker id="a225cc9" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#225cc9"/></marker>
 <marker id="a007c70" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#007c70"/></marker>
 <marker id="abb4c0a" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#bb4c0a"/></marker>
@@ -9,15 +9,17 @@
 <rect x="0" y="0" width="1600" height="986" rx="0" fill="#fbfcfe" stroke="none" stroke-width="1.6"/>
 <text x="36" y="36" text-anchor="start" font-size="17" font-weight="700" fill="#225cc9">INKSPACE   /   FLOW 05</text>
 <text x="34" y="84" text-anchor="start" font-size="38" font-weight="700" fill="#142941">Cloud save and synchronization</text>
-<text x="36" y="120" text-anchor="start" font-size="19" font-weight="500" fill="#475d74">Local drawing and autosave continue independently. Today, the browser discovers connectivity failures during upload.</text>
-<polyline points="837,69 879,69" fill="none" stroke="#bb4c0a" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#abb4c0a)"/>
-<text x="890" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Main path</text>
-<polyline points="994,69 1036,69" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
-<text x="1047" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Alternate</text>
-<rect x="1154" y="57" width="36" height="24" rx="5" fill="white" stroke="#49627d" stroke-width="2"/>
-<text x="1207" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Implemented</text>
-<rect x="1364" y="57" width="36" height="24" rx="5" fill="white" stroke="#49627d" stroke-width="2" stroke-dasharray="7 5"/>
-<text x="1417" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Planned</text>
+<text x="36" y="120" text-anchor="start" font-size="19" font-weight="500" fill="#475d74">Local drawing and autosave continue independently. In the UI, the cloud steps run against a session-only mock; the server steps exist and are tested.</text>
+<polyline points="722,69 764,69" fill="none" stroke="#bb4c0a" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#abb4c0a)"/>
+<text x="775" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Main path</text>
+<polyline points="872,69 914,69" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+<text x="925" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Alternate</text>
+<rect x="1022" y="57" width="36" height="24" rx="5" fill="white" stroke="#49627d" stroke-width="2"/>
+<text x="1075" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Implemented</text>
+<rect x="1212" y="57" width="36" height="24" rx="5" fill="white" stroke="#49627d" stroke-width="2" stroke-dasharray="1.5 4.5"/>
+<text x="1265" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Mocked in UI</text>
+<rect x="1414" y="57" width="36" height="24" rx="5" fill="white" stroke="#49627d" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="1467" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Planned</text>
 <rect x="28" y="156" width="1544" height="158" rx="19" fill="#225cc908" stroke="#225cc944" stroke-width="1.6"/>
 <g transform="translate(85.5 205.5) scale(1.2083333333333333)"><path d="M24,1.61H14.06L12,5.16,9.94,1.61H0L12,22.39ZM12,14.08,5.16,2.23H9.59L12,6.41l2.41-4.18h4.43Z" fill="#059669"/></g>
 <text x="100" y="257" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Upload</text>
@@ -103,17 +105,17 @@
 <text x="512" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Attempt local write</text>
 </g>
 <g id="auth">
-<path d="M276 174l100 61-100 61-100-61Z" fill="#225cc90b" stroke="#225cc9" stroke-width="2"/>
+<path d="M276 174l100 61-100 61-100-61Z" fill="#225cc90b" stroke="#225cc9" stroke-width="2" stroke-dasharray="1.5 4.5"/>
 <text x="276" y="241" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Signed in?</text>
 </g>
 <g id="upload">
-<rect x="651" y="187" width="194" height="96" rx="13" fill="white" stroke="#bb4c0a" stroke-width="1.8"/>
+<rect x="651" y="187" width="194" height="96" rx="13" fill="white" stroke="#bb4c0a" stroke-width="1.8" stroke-dasharray="1.5 4.5"/>
 <g transform="translate(736 197) scale(1)"><path d="M7 18H6a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 0 9h-1M12 21V11m-4 4 4-4 4 4" fill="none" stroke="#bb4c0a" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="748" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Upload via REST</text>
-<text x="748" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">POST or PUT</text>
+<text x="748" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Mock until F020</text>
 </g>
 <g id="online">
-<path d="M984 174l100 61-100 61-100-61Z" fill="#bb4c0a0b" stroke="#bb4c0a" stroke-width="2"/>
+<path d="M984 174l100 61-100 61-100-61Z" fill="#bb4c0a0b" stroke="#bb4c0a" stroke-width="2" stroke-dasharray="1.5 4.5"/>
 <text x="984" y="230.5" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">API</text>
 <text x="984" y="251.5" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">reachable?</text>
 </g>
@@ -130,25 +132,25 @@
 <text x="1456" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Set or verify owner</text>
 </g>
 <g id="login">
-<rect x="179" y="381" width="194" height="96" rx="13" fill="white" stroke="#bb4c0a" stroke-width="1.8"/>
+<rect x="179" y="381" width="194" height="96" rx="13" fill="white" stroke="#bb4c0a" stroke-width="1.8" stroke-dasharray="1.5 4.5"/>
 <g transform="translate(264 391) scale(1)"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3" fill="none" stroke="#bb4c0a" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="276" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Sign in</text>
-<text x="276" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Then retry save</text>
+<text x="276" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Mock until F019</text>
 </g>
 <g id="retry">
-<rect x="415" y="381" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<rect x="415" y="381" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8" stroke-dasharray="1.5 4.5"/>
 <g transform="translate(500 391) scale(1)"><path d="M3 10a9 9 0 0 1 16-4l2 3M15 9h6V3M21 14a9 9 0 0 1-16 4l-2-3M9 15H3v6" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="512" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Retry manually</text>
 <text x="512" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">When connected</text>
 </g>
 <g id="error">
-<rect x="651" y="381" width="194" height="96" rx="13" fill="white" stroke="#ad384d" stroke-width="1.8"/>
+<rect x="651" y="381" width="194" height="96" rx="13" fill="white" stroke="#ad384d" stroke-width="1.8" stroke-dasharray="1.5 4.5"/>
 <g transform="translate(736 391) scale(1)"><path d="M7 18H6a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 0 9h-1M12 21V11m-4 4 4-4 4 4" fill="none" stroke="#ad384d" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="748" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Show save error</text>
 <text x="748" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Offline or failed</text>
 </g>
 <g id="done">
-<rect x="887" y="381" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
+<rect x="887" y="381" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8" stroke-dasharray="1.5 4.5"/>
 <g transform="translate(972 391) scale(1)"><path d="M7 18H6a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.5 4.5 0 0 1 0 9h-1M12 21V11m-4 4 4-4 4 4" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="984" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Confirm cloud save</text>
 <text x="984" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Save project ID</text>

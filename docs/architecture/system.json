@@ -59,8 +59,8 @@
     {
       "id": "cloud",
       "type": "frontend",
-      "label": "Manual cloud save",
-      "sublabel": "Upload & open"
+      "label": "Service adapters",
+      "sublabel": "cloud: mock until F019/F020"
     },
     {
       "id": "proxy",
@@ -161,15 +161,15 @@
       "id": "doc-cloud",
       "from": "doc",
       "to": "cloud",
-      "variant": "security",
-      "label": "manual"
+      "variant": "dashed",
+      "label": "planned"
     },
     {
       "id": "cloud-proxy",
       "from": "cloud",
       "to": "proxy",
       "variant": "security",
-      "label": "/api"
+      "label": "/api/health"
     },
     {
       "id": "proxy-api",
@@ -189,7 +189,7 @@
       "from": "api",
       "to": "pg",
       "variant": "security",
-      "label": "accounts"
+      "label": "accounts · readiness"
     },
     {
       "id": "projects-pg",
@@ -210,7 +210,7 @@
       "from": "storage",
       "to": "minio",
       "variant": "security",
-      "label": "ZIP"
+      "label": "ZIP · readiness"
     }
   ],
   "boundaries": [
@@ -266,16 +266,16 @@
       "dot": "violet",
       "title": "Planned in the browser",
       "items": [
-        "OPFS and archive Web Workers · T067, T071",
-        "GPU evaluation · T106–109"
+        "OPFS and archive Web Workers · F004, F029",
+        "GPU evaluation · F029"
       ]
     },
     {
       "dot": "amber",
       "title": "Planned cloud features",
       "items": [
-        "Version management and references · T080–083",
-        "Opt-in sync queue · T087–090"
+        "Version management and references · F021",
+        "Opt-in sync queue · F022"
       ]
     }
   ]

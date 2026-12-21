@@ -39,8 +39,8 @@ function icon(x,y,k,c,size=24){
  if(!d)throw Error('Missing icon '+k)
  put(`<g transform="translate(${x} ${y}) scale(${size/24})"${marks[k]?' data-brand-mark="'+k+'"':''}><path d="${d}" ${marks[k]?'fill="'+c+'"':'fill="none" stroke="'+c+'" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"'}/></g>`)
 }
-function line(d,c,both=false,end=true){
- put(`<path d="${d}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round"${both?' marker-start="url(#a'+c.slice(1)+')"':''}${end?' marker-end="url(#a'+c.slice(1)+')"':''}/>`)
+function line(d,c,both=false,end=true,dash=false){
+ put(`<path d="${d}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round"${dash?' stroke-dasharray="7 5"':''}${both?' marker-start="url(#a'+c.slice(1)+')"':''}${end?' marker-end="url(#a'+c.slice(1)+')"':''}/>`)
 }
 function start(h,num,title,desc){
  parts=[]
@@ -70,7 +70,7 @@ function card(id,x,y,w,k,c,title,sub,planned=false){
  txt(x+15,y+71,sub||item.sublabel,16,500,muted)
  put('</g>')
 }
-start(950,'01','System architecture','Strokes stay in the browser. IndexedDB restores the latest project. Only optional cloud operations use the API.')
+start(950,'01','System architecture','Strokes stay in the browser. IndexedDB restores the latest project. The cloud UI is a session-only mock; the browser calls the API only to check readiness.')
 for(const [x,c,s] of [[506,blue,'Draw & render'],[706,teal,'Autosave & recover'],[965,orange,'Cloud save & sync']]){
  line('M'+x+' 69h36',c);txt(x+47,75,s,17,600)
 }
@@ -96,12 +96,13 @@ line('M547 447H514',blue)
 line('M302 447H270',blue,true)
 card('local',60,590,208,'store',teal,null,'Latest project')
 card('autosave',304,590,208,'disk',teal,'Local autosave','Editable ZIP')
-card('cloud',792,590,208,'cloud',blue,'Cloud projects','Manual save & open')
+card('cloud',792,590,208,'cloud',blue,'Service adapters','Cloud mocked in UI')
 line('M374 496V588',teal,true)
 line('M302 637H270',teal,true)
 txt(357,548,'Save / recover',17,600,teal,'end')
-line('M453 496V541H896V588',orange,true)
-txt(670,530,'Optional  ·  .inkproj',17,600,orange,'middle')
+// Real cloud saving from the UI is planned: the adapters only simulate it today.
+line('M453 496V541H896V588',orange,true,true,true)
+txt(670,530,'Planned cloud save  ·  .inkproj',17,600,orange,'middle')
 txt(60,751,'PLANNED IN THE BROWSER',16,700,muted)
 card('opfs',60,782,208,'folder',teal,'OPFS','Local checkpoints',true)
 card('workers',304,782,208,'chip',purple,'Web Workers','Archive processing',true)
@@ -113,6 +114,7 @@ rect(1102,197,440,76,'white',slate)
 rect(1120,217,36,36,'#098442','none',8);txt(1138,244,'N',25,700,'white','middle')
 txt(1172,242,'Nginx',21,700);txt(1264,242,'Reverse proxy  ·  /api/',18,500,muted)
 line('M1002 637H1052V235H1100',orange,true)
+put('<text transform="translate(1044 470) rotate(-90)" font-size="16" font-weight="600" fill="'+orange+'" text-anchor="middle" font-family="Consolas, monospace">/api/health</text>')
 panel(1080,330,484,350,'Backend  /  Spring Boot · Java',orange,'spring')
 line('M1500 275V394',orange,true)
 rect(1102,396,440,68,'white',orange)
@@ -131,6 +133,8 @@ txt(1206,900,'Version references',15,600,teal,'middle')
 card('minio',1334,782,208,'box',teal,null,'Artwork · .inkproj')
 line('M1206 652V697H1298V780',orange,true)
 line('M1438 652V780',orange,true)
+txt(1252,729,'readiness',15,600,orange,'middle')
+txt(1446,729,'readiness',15,600,orange)
 save('system')
 
 start(856,'02','Project data model','Each project belongs to one user. Its object key locates an editable ZIP in MinIO. Version references are planned.')
@@ -184,7 +188,7 @@ txt(1334,576,'Updates reuse the same key',18,500,muted,'middle')
 rect(36,698,1528,119,'#f5f3fc',purple,18,true,2)
 icon(64,738,'history',purple,36)
 txt(121,750,'Project versions',23,700)
-txt(121,781,'Planned  ·  T080–T083',17,600,purple)
+txt(121,781,'Planned  ·  F021',17,600,purple)
 txt(440,746,'PostgreSQL',20,700,teal)
 txt(440,781,'Version identity, revision, key, checksum and size',18,500,muted)
 line('M944 757H1090',orange)

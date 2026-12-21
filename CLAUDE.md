@@ -17,9 +17,11 @@ See `README.md` for how to run the app.
 | Frontend type-check + build | `cd frontend && npm run build` |
 | Unit tests (Vitest) | `cd frontend && npm test` |
 | Lint | `cd frontend && npm run lint` |
+| Format check | `cd frontend && npm run format:check` (fix with `npm run format`) |
 | E2E (Playwright) | `cd frontend && npm run e2e` |
 | Rust brush | `cargo test --manifest-path rust/ink-brush/Cargo.toml` |
-| Backend | `cd backend && mvn -B clean test` |
+| Backend | `cd backend && mvn -B clean verify` (unit + Testcontainers integration tests, Docker required; `mvn -B clean test` runs unit tests only) |
+| Full-stack smoke | with the stack up: `cd frontend && PLAYWRIGHT_BASE_URL=http://127.0.0.1:5173 npx playwright test tests/stack --project=chromium --workers=2` |
 | Full stack | `docker compose up --build` |
 
 ## Code Comment Guidelines
@@ -72,6 +74,7 @@ Pure logic changes with Vitest coverage, and backend-only or Rust-only changes, 
 | Drawing, erasing, undo/redo, layers, viewport, export, local recovery, library, account states, mobile drawer, theme | `studio` |
 | Storage failures, motion, pinch/touch navigation | `recovery` |
 | Library and gallery layout stability | `stability` |
+| API client, service adapters, backend status in the Mock cloud dialog, offline drawing without a backend | `foundation` |
 | Any visible layout change | `visual` (chromium only) |
 
 If a change spans several rows, run each spec they list. If no row fits, run the full chromium suite.
@@ -105,9 +108,9 @@ Other skills to use:
   - Write the subject in the imperative and lower case, with no trailing period and at most about 72 characters.
 - Make one logical change per commit, and don't mix unrelated work.
 - Before you commit, run the checks for each area you touched:
-  - Frontend: `npm run build`, `npm test` and `npm run lint`, plus the pre-commit E2E tier above if the UI changed.
+  - Frontend: `npm run build`, `npm test`, `npm run lint` and `npm run format:check`, plus the pre-commit E2E tier above if the UI changed.
   - Rust: `cargo test`.
-  - Backend: `mvn -B clean test`. Always use `clean`: CI builds from scratch, and a stale `target/` can hide compile errors or cause false `NoClassDefFoundError` failures.
+  - Backend: `mvn -B clean verify` (needs Docker for the integration tests; `mvn -B clean test` alone runs unit tests only). Always use `clean`: CI builds from scratch, and a stale `target/` can hide compile errors or cause false `NoClassDefFoundError` failures.
   - Don't commit if a check fails. Fix the cause, or tell the user.
 - Never commit secrets or local files: `.env`, credentials, `.claude/settings.local.json`, `node_modules/`, `backend/target/`, `frontend/dist/`, the generated `frontend/public/wasm/`, or Playwright `test-results/` and `playwright-report/`.
 - Stage files by name. Don't use `git add -A` or `git add .`.
@@ -126,7 +129,7 @@ Other skills to use:
 
 CI should only confirm what you already checked locally. It shouldn't be where you find out.
 
-- **Run what CI runs, the way CI runs it.** Read `.github/workflows/ci.yml` and run the same commands for every job your change can affect. CI starts from a clean checkout, so build clean too (`mvn -B clean test`, a fresh `npm run build`). Leftover build output can hide failures or invent new ones.
+- **Run what CI runs, the way CI runs it.** Read `.github/workflows/ci.yml` and run the same commands for every job your change can affect. CI starts from a clean checkout, so build clean too (`mvn -B clean verify`, a fresh `npm run build`). Leftover build output can hide failures or invent new ones.
 - **Treat dependency and config changes as code changes.** A version bump in `pom.xml`, `package.json` or `Cargo.toml`, or a change to the workflow, Docker or build config, needs the full checks for that area, even if no source file changed.
 - **Read the release notes before a major-version bump**, for libraries and for GitHub Actions alike. Look for breaking changes, renamed artifacts and changed signatures, then build to confirm.
 - **Fix CI warnings before they turn into errors.** Deprecations (old action versions, old runtimes, deprecated APIs) belong in their own small commit, not left to pile up.

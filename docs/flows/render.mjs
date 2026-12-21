@@ -7,6 +7,7 @@ const base = read('../architecture/system.svg')
 const marks = Object.fromEntries([...base.matchAll(/data-brand-mark="(\w+)"[^>]*>[\s\S]*?<path d="([^"]+)"/g)].map(m=>[m[1],m[2]]))
 const ink='#142941', muted='#475d74', blue='#225cc9', purple='#7442be', teal='#007c70', orange='#bb4c0a', slate='#49627d'
 const red='#ad384d'
+const MOCK='1.5 4.5' // dotted outline: the step exists in the UI only as a session-only mock
 const icons = {
  pen:'M3 21l2-7L17 2l5 5-12 12z M14 5l5 5M5 14l5 5',
  pointer:'M4 3l16 9-7 1 4 7-3 2-4-8-5 5z',
@@ -115,7 +116,8 @@ function render(name){
  const text=(x,y,str,size=18,weight=600,color=ink,anchor='middle')=>{
    put(`<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" font-weight="${weight}" fill="${color}">${esc(str)}</text>`)
  }
- const box=(x,y,w,h,r,fill,stroke='none',dash=false,sw=1.6)=>put(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${dash?' stroke-dasharray="7 5"':''}/>`)
+ // dash: false (solid), true (planned, long dashes) or a dasharray string (mocked uses dots).
+ const box=(x,y,w,h,r,fill,stroke='none',dash=false,sw=1.6)=>put(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${dash?` stroke-dasharray="${dash===true?'7 5':dash}"`:''}/>`)
  function icon(x,y,k,c,size=24){
    const d=icons[k]||marks[k]
    if(!d)throw Error('Missing icon '+k)
@@ -134,8 +136,13 @@ function render(name){
  function arrow(points,c,dash){
    put(`<polyline points="${points.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="${dash?2.5:3.3}" stroke-linejoin="round"${dash?' stroke-dasharray="7 5"':''} marker-end="url(#a${c.slice(1)})"/>`)
  }
- for(const [x,lab,dash] of [[837,'Main path',false],[994,'Alternate',true],[1154,'Implemented',false],[1364,'Planned',true]]){
-   if(x<1100)arrow([[x,69],[x+42,69]],dash?slate:main,dash)
+ // Sheets with UI steps that only run against the session-only mock get a fifth legend entry.
+ const mocked=nodes.some(n=>n.tag==='Mocked')
+ const legend=mocked
+   ?[[722,'Main path',false],[872,'Alternate',true],[1022,'Implemented',false],[1212,'Mocked in UI',MOCK],[1414,'Planned',true]]
+   :[[837,'Main path',false],[994,'Alternate',true],[1154,'Implemented',false],[1364,'Planned',true]]
+ for(const [x,lab,dash] of legend){
+   if(lab==='Main path'||lab==='Alternate')arrow([[x,69],[x+42,69]],dash?slate:main,dash)
    else box(x,57,36,24,5,'white',slate,dash,2)
    text(x+53,75,lab,17,600,ink,'start')
  }
@@ -191,10 +198,10 @@ function render(name){
  }
  for(const n of nodes){
    const {x,y,color:c,ask,label,sublabel}=n
-   const plan=n.tag==='Planned'
+   const plan=n.tag==='Planned'?true:n.tag==='Mocked'?MOCK:false
    put('<g id="'+n.id+'">')
    if(ask){
-     put(`<path d="M${x} ${y-61}l100 61-100 61-100-61Z" fill="${c}0b" stroke="${c}" stroke-width="2"${plan?' stroke-dasharray="7 5"':''}/>`)
+     put(`<path d="M${x} ${y-61}l100 61-100 61-100-61Z" fill="${c}0b" stroke="${c}" stroke-width="2"${plan?` stroke-dasharray="${plan===true?'7 5':plan}"`:''}/>`)
      let words=label.length>10?label.replace(/ (\S+)$/,'|$1').split('|'):[label]
      words.forEach((w,i)=>text(x,y+6+(i-(words.length-1)/2)*21,w,17,700))
    }else{

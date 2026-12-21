@@ -91,7 +91,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T01 — Audit the existing foundation and record the baseline
 
-- [ ] **Scope:** Run every existing check unchanged and record the command, the result and any failure output. Start the current stack once to record what works before any change (expected unknowns: MinIO healthcheck `curl`, API startup, bucket creation, nginx proxy). Do not fix anything in this task.
+- [x] **Scope:** Run every existing check unchanged and record the command, the result and any failure output. Start the current stack once to record what works before any change (expected unknowns: MinIO healthcheck `curl`, API startup, bucket creation, nginx proxy). Do not fix anything in this task.
 - **Files:** `specs/001-system-foundation/verification-log.md` (new)
 - **Prerequisites:** none
 - **Requirements:** baseline for all FRs
@@ -101,7 +101,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T02 — Verify build tools and add the backend dependencies
 
-- [ ] **Scope:** Confirm that `npm ci` installs from the lockfile, that `vue-tsc --noEmit` passes with `strict: true`, and that `mvn -B clean test` passes. Add `spring-boot-starter-actuator` (D1) and the Testcontainers test dependencies (D9), with artifact IDs from the Spring Boot 4.0.10 BOM. Declare `maven-failsafe-plugin` (version from the Boot parent) so that `*IT` classes run in `integration-test`/`verify`, while Surefire keeps running `*Test` classes in `test`. Confirm that the MinIO image can be pulled by Testcontainers.
+- [x] **Scope:** Confirm that `npm ci` installs from the lockfile, that `vue-tsc --noEmit` passes with `strict: true`, and that `mvn -B clean test` passes. Add `spring-boot-starter-actuator` (D1) and the Testcontainers test dependencies (D9), with artifact IDs from the Spring Boot 4.0.10 BOM. Declare `maven-failsafe-plugin` (version from the Boot parent) so that `*IT` classes run in `integration-test`/`verify`, while Surefire keeps running `*Test` classes in `test`. Confirm that the MinIO image can be pulled by Testcontainers.
 - **Files:** `backend/pom.xml`
 - **Prerequisites:** T01, G0
 - **Requirements:** FR-BE-01, FR-QA-03, FR-QA-05, NFR-02
@@ -111,7 +111,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T03 — Configure Prettier and apply the baseline format
 
-- [ ] **Scope:** Add `.prettierrc.json` (`semi: false`, `singleQuote: true`, per D7) and `.prettierignore` (`dist`, `public/wasm`, `test-results`, `playwright-report`, `tests/baselines`). Add the scripts `format` and `format:check` (`prettier --check src tests *.ts *.js`). Run `npm run format` and commit the result alone.
+- [x] **Scope:** Add `.prettierrc.json` (`semi: false`, `singleQuote: true`, per D7) and `.prettierignore` (`dist`, `public/wasm`, `test-results`, `playwright-report`, `tests/baselines`). Add the scripts `format` and `format:check` (`prettier --check src tests *.ts *.js`). Run `npm run format` and commit the result alone.
 - **Files:** `frontend/.prettierrc.json`, `frontend/.prettierignore`, `frontend/package.json`, reformatted files (7 expected)
 - **Prerequisites:** T01, G0 (D7)
 - **Requirements:** FR-QA-02
@@ -121,7 +121,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T04 — Extend ESLint to tests and configuration files
 
-- [ ] **Scope:** Change the lint script to `eslint src tests *.ts` and fix any findings without changing behaviour.
+- [x] **Scope:** Change the lint script to `eslint src tests *.ts` and fix any findings without changing behaviour.
 - **Files:** `frontend/package.json`, `frontend/eslint.config.js` (only if Playwright files need globals), `frontend/tests/*.ts`
 - **Prerequisites:** T03
 - **Requirements:** FR-QA-01
@@ -131,7 +131,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T05 — Typed and validated backend configuration
 
-- [ ] **Scope:** Add `AppProperties` (design §9.2) with `@Validated`, enable it with `@ConfigurationPropertiesScan`, and override `toString` to redact secrets. Rename `app.minio.*` to `app.storage.*` in `application.yml`, keeping the environment variable names. Replace the `@Value` uses in `SecurityConfig` and the storage configuration.
+- [x] **Scope:** Add `AppProperties` (design §9.2) with `@Validated`, enable it with `@ConfigurationPropertiesScan`, and override `toString` to redact secrets. Rename `app.minio.*` to `app.storage.*` in `application.yml`, keeping the environment variable names. Replace the `@Value` uses in `SecurityConfig` and the storage configuration.
 - **Files:** `config/AppProperties.java`, `config/SecurityConfig.java`, `storage/ObjectStorageService.java` (its embedded `StorageConfiguration` class, which T09 moves to `storage/minio/`), `application.yml`
 - **Prerequisites:** T02
 - **Requirements:** FR-BE-03, FR-BE-11
@@ -141,7 +141,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T06 — Request identifiers and safe logging
 
-- [ ] **Scope:** Add `RequestIdFilter` (design §6.5), the logging pattern with `requestId`, and `X-Request-Id` in the CORS allowed and exposed headers.
+- [x] **Scope:** Add `RequestIdFilter` (design §6.5), the logging pattern with `requestId`, and `X-Request-Id` in the CORS allowed and exposed headers.
 - **Files:** `common/api/RequestIdFilter.java`, `config/SecurityConfig.java`, `application.yml`
 - **Prerequisites:** T05
 - **Requirements:** FR-BE-07, FR-BE-10
@@ -151,7 +151,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T07 — Centralized exception handling and problem details
 
-- [ ] **Scope:** Enable `spring.mvc.problemdetails.enabled`. Add `GlobalExceptionHandler` extending `ResponseEntityExceptionHandler`, with mappings for validation (field `errors`), `ResponseStatusException`, upload size, storage exceptions, database connectivity exceptions and a generic 500, plus `ProblemCodes`. Add `ProblemResponseWriter` as the Spring Security `AuthenticationEntryPoint` and `AccessDeniedHandler`. Permit the `/error` dispatch. Set `server.error.include-*` to `never`.
+- [x] **Scope:** Enable `spring.mvc.problemdetails.enabled`. Add `GlobalExceptionHandler` extending `ResponseEntityExceptionHandler`, with mappings for validation (field `errors`), `ResponseStatusException`, upload size, storage exceptions, database connectivity exceptions and a generic 500, plus `ProblemCodes`. Add `ProblemResponseWriter` as the Spring Security `AuthenticationEntryPoint` and `AccessDeniedHandler`. Permit the `/error` dispatch. Set `server.error.include-*` to `never`.
 - **Files:** `common/api/{GlobalExceptionHandler,ProblemCodes,ProblemResponseWriter}.java`, `config/SecurityConfig.java`, `application.yml`
 - **Prerequisites:** T06
 - **Requirements:** FR-BE-04, FR-BE-05, FR-BE-06, FR-BE-11, FR-BE-12
@@ -162,7 +162,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T08 — Verify PostgreSQL and Flyway integration
 
-- [ ] **Scope:** Add explicit Flyway safety settings and the Hikari connection timeout (design §7.1). Add an integration test base class with a Testcontainers `postgres:17-alpine` and `@ServiceConnection`. Document the migration conventions (design §7.2) in `backend/src/main/resources/db/migration/README.md`.
+- [x] **Scope:** Add explicit Flyway safety settings and the Hikari connection timeout (design §7.1). Add an integration test base class with a Testcontainers `postgres:17-alpine` and `@ServiceConnection`. Document the migration conventions (design §7.2) in `backend/src/main/resources/db/migration/README.md`.
 - **Files:** `application.yml`, `backend/src/test/java/dev/inkspace/api/integration/{IntegrationTestBase,DatabaseMigrationIT}.java`, `db/migration/README.md`
 - **Prerequisites:** T02, T05
 - **Requirements:** FR-DB-01 to FR-DB-06, FR-BE-01
@@ -172,7 +172,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T09 — Object storage interface and MinIO implementation
 
-- [ ] **Scope:** Turn `ObjectStorageService` into a vendor-neutral interface with `checkAvailability()` (design §8.1). Create the `storage.minio` package: `MinioObjectStorageService` (operations with exception translation, plus the live probe), `MinioStorageConfiguration` (operations and probe clients with separate OkHttp timeouts) and `StorageInitializer` (bucket creation at startup, non-fatal, retried lazily, never used as an availability signal). Remove the startup retry loop (D3). Update the one `put` call in `ProjectController`.
+- [x] **Scope:** Turn `ObjectStorageService` into a vendor-neutral interface with `checkAvailability()` (design §8.1). Create the `storage.minio` package: `MinioObjectStorageService` (operations with exception translation, plus the live probe), `MinioStorageConfiguration` (operations and probe clients with separate OkHttp timeouts) and `StorageInitializer` (bucket creation at startup, non-fatal, retried lazily, never used as an availability signal). Remove the startup retry loop (D3). Update the one `put` call in `ProjectController`.
 - **Files:** `storage/*`, `storage/minio/*`, `project/ProjectController.java`
 - **Prerequisites:** T05, T07
 - **Requirements:** FR-OS-01, FR-OS-02, FR-OS-03, FR-OS-05
@@ -182,7 +182,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T10 — Object storage integration tests
 
-- [ ] **Scope:** Add a Testcontainers `GenericContainer` with the pinned MinIO image (D10) and `@DynamicPropertySource`. Test the storage operations, bucket idempotence and outage recovery.
+- [x] **Scope:** Add a Testcontainers `GenericContainer` with the pinned MinIO image (D10) and `@DynamicPropertySource`. Test the storage operations, bucket idempotence and outage recovery.
 - **Files:** `backend/src/test/java/dev/inkspace/api/integration/ObjectStorageIT.java`, `IntegrationTestBase.java`
 - **Prerequisites:** T08, T09
 - **Requirements:** FR-OS-02, FR-OS-04, FR-OS-05
@@ -192,7 +192,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T11 — Health and readiness endpoints
 
-- [ ] **Scope:** Configure the Actuator health endpoints (design §6.6). Add `StorageHealthIndicator`, which maps the live `checkAvailability()` result (no caching). Delete `HealthController`. Permit `GET /api/health/**`.
+- [x] **Scope:** Configure the Actuator health endpoints (design §6.6). Add `StorageHealthIndicator`, which maps the live `checkAvailability()` result (no caching). Delete `HealthController`. Permit `GET /api/health/**`.
 - **Files:** `application.yml`, `health/StorageHealthIndicator.java`, `config/HealthController.java` (deleted), `config/SecurityConfig.java`
 - **Prerequisites:** T09, G0 (D1, D13)
 - **Requirements:** FR-BE-08, FR-BE-09, FR-BE-11, FR-BE-12
@@ -202,7 +202,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T12 — Regression tests for existing endpoints and package boundaries
 
-- [ ] **Scope:** Add integration tests that pin the current behaviour of auth and project endpoints (status codes and routes), so that F001 changes cannot alter them silently. Add the import boundary check as a test or a CI step.
+- [x] **Scope:** Add integration tests that pin the current behaviour of auth and project endpoints (status codes and routes), so that F001 changes cannot alter them silently. Add the import boundary check as a test or a CI step.
 - **Files:** `backend/src/test/java/dev/inkspace/api/integration/ExistingApiRegressionIT.java`, optionally `.github/workflows/ci.yml` (grep step)
 - **Prerequisites:** T07, T10, T11
 - **Requirements:** FR-BE-02, FR-BE-12, NFR-01
@@ -212,7 +212,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T13 — Harden Docker Compose and the proxy
 
-- [ ] **Scope:** Apply the Compose changes in design §10: `${VAR:?}` for every credential; optional `CORS_ALLOWED_ORIGIN`; `api` depends only on `postgres: service_healthy` (remove the `minio` dependency); an `api` healthcheck on **liveness**; removal of the frontend's `depends_on`; and the nginx `resolver` with a variable upstream and timeouts. Check whether `curl` exists in the MinIO and Temurin images (`docker run --rm --entrypoint sh <image> -c 'command -v curl wget mc'`) and adjust the healthchecks or the backend Dockerfile accordingly. Complete `.env.example` with comments and add `frontend/.env.example`.
+- [x] **Scope:** Apply the Compose changes in design §10: `${VAR:?}` for every credential; optional `CORS_ALLOWED_ORIGIN`; `api` depends only on `postgres: service_healthy` (remove the `minio` dependency); an `api` healthcheck on **liveness**; removal of the frontend's `depends_on`; and the nginx `resolver` with a variable upstream and timeouts. Check whether `curl` exists in the MinIO and Temurin images (`docker run --rm --entrypoint sh <image> -c 'command -v curl wget mc'`) and adjust the healthchecks or the backend Dockerfile accordingly. Complete `.env.example` with comments and add `frontend/.env.example`.
 - **Files:** `compose.yaml`, `frontend/nginx.conf`, `.env.example`, `frontend/.env.example`, `backend/Dockerfile` (if needed)
 - **Prerequisites:** T11
 - **Requirements:** FR-DX-02, FR-DX-03, FR-DX-04, FR-DX-05, FR-DX-07
@@ -222,7 +222,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T14 — Verify the Compose stack
 
-- [ ] **Scope:** Run and record the infrastructure scenarios using a dedicated project name, so that the developer's own volumes are never touched (§9).
+- [x] **Scope:** Run and record the infrastructure scenarios using a dedicated project name, so that the developer's own volumes are never touched (§9).
 - **Files:** `specs/001-system-foundation/verification-log.md`
 - **Prerequisites:** T13
 - **Requirements:** FR-DX-01, FR-DX-06, FR-OS-06, FR-DB-05, NFR-05, NFR-06
@@ -241,7 +241,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T15 — Shared frontend API client
 
-- [ ] **Scope:** Implement `src/lib/api/client.ts` as described in design §5.4: base URL, JSON and blob handling, `ApiError`, timeout and abort with a fallback when `AbortSignal.any` is missing, and the optional token provider.
+- [x] **Scope:** Implement `src/lib/api/client.ts` as described in design §5.4: base URL, JSON and blob handling, `ApiError`, timeout and abort with a fallback when `AbortSignal.any` is missing, and the optional token provider.
 - **Files:** `frontend/src/lib/api/client.ts`, `frontend/src/lib/api/client.test.ts`
 - **Prerequisites:** T04
 - **Requirements:** FR-FE-01, FR-FE-05, FR-FE-06, FR-FE-07
@@ -251,7 +251,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T16 — Service contracts, mock adapters and selection
 
-- [ ] **Scope:** Split `services.ts` into `services/contracts.ts`, `services/mock/{auth,projects,sync}.ts`, `samples.ts` and `download.ts`, moving the code without logic changes. Add `services/index.ts` with the selection function (D5) and validate `VITE_CLOUD_ADAPTER` in `vite.config.ts`. Update the imports in `App.vue` and `Gallery.vue`. Delete `services.ts`.
+- [x] **Scope:** Split `services.ts` into `services/contracts.ts`, `services/mock/{auth,projects,sync}.ts`, `samples.ts` and `download.ts`, moving the code without logic changes. Add `services/index.ts` with the selection function (D5) and validate `VITE_CLOUD_ADAPTER` in `vite.config.ts`. Update the imports in `App.vue` and `Gallery.vue`. Delete `services.ts`.
 - **Files:** `frontend/src/lib/services/**`, `frontend/src/lib/samples.ts`, `frontend/src/lib/download.ts`, `frontend/src/App.vue`, `frontend/src/Gallery.vue`, `frontend/vite.config.ts`
 - **Prerequisites:** T15, G0 (D5)
 - **Requirements:** FR-FE-02, FR-FE-03, FR-FE-04, FR-FE-10
@@ -261,7 +261,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T17 — Health adapter and the cloud prototype on the shared client
 
-- [ ] **Scope:** Implement `services/http/health.ts` with the status mapping in design §5.6, and select it in `index.ts`. Move `lib/cloud.ts` to `services/http/cloud.ts` on top of `apiRequest`, keeping its request shapes and session handling and leaving it unselected (D6). Delete `lib/cloud.ts`.
+- [x] **Scope:** Implement `services/http/health.ts` with the status mapping in design §5.6, and select it in `index.ts`. Move `lib/cloud.ts` to `services/http/cloud.ts` on top of `apiRequest`, keeping its request shapes and session handling and leaving it unselected (D6). Delete `lib/cloud.ts`.
 - **Files:** `frontend/src/lib/services/http/{health,cloud}.ts` and tests, `frontend/src/lib/services/index.ts`, `frontend/src/lib/cloud.ts` (deleted)
 - **Prerequisites:** T16, G0 (D6)
 - **Requirements:** FR-FE-01, FR-FE-02, FR-FE-09 (adapter part)
@@ -271,7 +271,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T18 — Show readiness in the mock cloud dialog
 
-- [ ] **Scope:** Invoke the `impeccable` skill first (`CLAUDE.md`), scoped to wording and fit inside the existing dialog, not a redesign. Add one status line to the existing `Mock cloud` dialog in `App.vue`, rendered immediately in the *checking* state so its space is reserved. Check readiness when the dialog opens and abort when it closes (D4). The wording reports server reachability only and keeps cloud saving clearly simulated (design §5.6). Use existing styles only; no new component, icon or token; the footer, other dialogs, drawers and themes are unchanged.
+- [x] **Scope:** Invoke the `impeccable` skill first (`CLAUDE.md`), scoped to wording and fit inside the existing dialog, not a redesign. Add one status line to the existing `Mock cloud` dialog in `App.vue`, rendered immediately in the *checking* state so its space is reserved. Check readiness when the dialog opens and abort when it closes (D4). The wording reports server reachability only and keeps cloud saving clearly simulated (design §5.6). Use existing styles only; no new component, icon or token; the footer, other dialogs, drawers and themes are unchanged.
 - **Files:** `frontend/src/App.vue`
 - **Prerequisites:** T17, G0 (D4)
 - **Requirements:** FR-FE-08, FR-FE-09, FR-FE-10, FR-FE-11
@@ -281,7 +281,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T19 — Playwright foundation spec and opt-in stack smoke test
 
-- [ ] **Scope:** Add `tests/foundation.spec.ts`. Add `PLAYWRIGHT_BASE_URL` support in `playwright.config.ts`: when it is set, use it as `baseURL` and skip `webServer`; otherwise ignore `tests/stack/**`. Keep `workers: 2`. Add `tests/stack/smoke.spec.ts`.
+- [x] **Scope:** Add `tests/foundation.spec.ts`. Add `PLAYWRIGHT_BASE_URL` support in `playwright.config.ts`: when it is set, use it as `baseURL` and skip `webServer`; otherwise ignore `tests/stack/**`. Keep `workers: 2`. Add `tests/stack/smoke.spec.ts`.
 - **Files:** `frontend/playwright.config.ts`, `frontend/tests/foundation.spec.ts`, `frontend/tests/stack/smoke.spec.ts`
 - **Prerequisites:** T18
 - **Requirements:** FR-QA-06, FR-FE-08, FR-FE-10, FR-FE-11, NFR-04, NFR-08
@@ -294,7 +294,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T20 — Verify the Rust/WASM build and fallback
 
-- [ ] **Scope:** Verification only, with no change to `rust/`. Run `cargo test`. Run `wasm-pack build` locally if `wasm-pack` 0.15.0 is installed (it is not installed on the audit machine; otherwise rely on the CI and Docker evidence). Confirm the files in `frontend/public/wasm`, the footer label in the stack (T19 smoke) and the fallback in preview (T19 foundation). Confirm that `public/wasm` stays git-ignored.
+- [x] **Scope:** Verification only, with no change to `rust/`. Run `cargo test`. Run `wasm-pack build` locally if `wasm-pack` 0.15.0 is installed (it is not installed on the audit machine; otherwise rely on the CI and Docker evidence). Confirm the files in `frontend/public/wasm`, the footer label in the stack (T19 smoke) and the fallback in preview (T19 foundation). Confirm that `public/wasm` stays git-ignored.
 - **Files:** `specs/001-system-foundation/verification-log.md`
 - **Prerequisites:** T14, T19
 - **Requirements:** FR-QA-08
@@ -304,7 +304,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T21 — Versioned pre-commit check
 
-- [ ] **Scope:** Add `.githooks/pre-commit` (POSIX `sh`, works in Git Bash). If staged paths include `frontend/`, it runs `npm --prefix frontend run lint` and `npm --prefix frontend run format:check`, and exits non-zero on failure. It never runs E2E or Maven, to stay fast. Document `git config core.hooksPath .githooks`.
+- [x] **Scope:** Add `.githooks/pre-commit` (POSIX `sh`, works in Git Bash). If staged paths include `frontend/`, it runs `npm --prefix frontend run lint` and `npm --prefix frontend run format:check`, and exits non-zero on failure. It never runs E2E or Maven, to stay fast. Document `git config core.hooksPath .githooks`.
 - **Files:** `.githooks/pre-commit`, `README.md` (setup line)
 - **Prerequisites:** T03, T04, G0 (D8)
 - **Requirements:** FR-QA-04
@@ -324,7 +324,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T23 — Clean-environment verification
 
-- [ ] **Scope:** On a fresh clone in a temporary directory, follow only the README. Run the full stack, the degraded-storage start, frontend-only (`npm run dev`, and the `frontend` container alone) and hybrid modes, and the restart sequence. Run the complete check set and record the results. **Merge gate:** run the full-stack Docker and Playwright smoke test (AC-32) on the final branch commit, locally or through a manually dispatched CI `stack` run, and record it. F001 is not complete and is not merged until it passes.
+- [x] **Scope:** On a fresh clone in a temporary directory, follow only the README. Run the full stack, the degraded-storage start, frontend-only (`npm run dev`, and the `frontend` container alone) and hybrid modes, and the restart sequence. Run the complete check set and record the results. **Merge gate:** run the full-stack Docker and Playwright smoke test (AC-32) on the final branch commit, locally or through a manually dispatched CI `stack` run, and record it. F001 is not complete and is not merged until it passes.
 - **Files:** `specs/001-system-foundation/verification-log.md`
 - **Prerequisites:** T14, T20, T21, T22, T24 (the README must be final)
 - **Requirements:** FR-DX-01, FR-DX-07, FR-DX-08, FR-QA-09, NFR-06, NFR-10
@@ -334,7 +334,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T24 — Documentation updates
 
-- [ ] **Scope:** See §10.
+- [x] **Scope:** See §10.
 - **Files:** `README.md`, `docs/README.md`, `docs/architecture/README.md`, `docs/flows/README.md`, `CLAUDE.md`, `backend/src/main/resources/db/migration/README.md` (from T08)
 - **Prerequisites:** T13, T19, T21
 - **Requirements:** FR-DX-08, FR-DOC-01
@@ -344,7 +344,7 @@ Every task ends with the checks for the areas it touched, as defined in `CLAUDE.
 
 ### T25 — Diagram updates
 
-- [ ] **Scope:** Apply design §17.1 after T18 is merged: update `system.json`, adjust `render.mjs` only if a label no longer fits, and re-render. Update flows 05 and 06 (D15, approved) so that implemented, mocked and planned nodes are distinguishable, adding a minimal "mocked" style and legend entry to the renderers if needed. Do not draw any planned or mocked feature as implemented.
+- [x] **Scope:** Apply design §17.1 after T18 is merged: update `system.json`, adjust `render.mjs` only if a label no longer fits, and re-render. Update flows 05 and 06 (D15, approved) so that implemented, mocked and planned nodes are distinguishable, adding a minimal "mocked" style and legend entry to the renderers if needed. Do not draw any planned or mocked feature as implemented.
 - **Files:** `docs/architecture/system.json`, `docs/architecture/system.svg`, `docs/flows/05-cloud-sync.{json,svg}`, `docs/flows/06-authentication.{json,svg}`, possibly `docs/architecture/render.mjs` and `docs/flows/render.mjs`
 - **Prerequisites:** T18
 - **Requirements:** FR-DOC-01

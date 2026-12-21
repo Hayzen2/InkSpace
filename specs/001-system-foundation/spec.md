@@ -323,7 +323,7 @@ Assumptions (to confirm during implementation):
 - A2. The existing auth and project endpoints are prototypes owned by F019 and F020. F001 changes only their error body format and their storage dependency type, not their behaviour.
 - A3. No foundation-only database table is needed. Readiness uses a connection check, and Flyway's own history table proves migration state.
 - A4. The backlog file the request calls `task-list.md` is [`docs/tasks.md`](../../docs/tasks.md). That file names the per-feature plan `tasks.md`. This feature uses `implementation-plan.md`, as requested.
-- A5. Browsers in the Playwright matrix support `AbortSignal.timeout` and `AbortSignal.any`. If one does not, the client falls back to a manual `AbortController` (design §5.4).
+- A5. Request timeouts use a manual `AbortController` and `setTimeout`, which every browser in the Playwright matrix supports (design §5.4 and §16.1).
 
 ## 11. Edge cases and failure scenarios
 
