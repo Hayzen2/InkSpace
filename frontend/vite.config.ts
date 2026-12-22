@@ -4,9 +4,8 @@ import tailwindcss from '@tailwindcss/vite'
 import { resolveCloudAdapter } from './src/services/adapters.ts'
 
 export default defineConfig(({ mode }) => {
-  // VITE_* from the shell, .env and .env.local (frontend/.env.example lists them).
   const env = loadEnv(mode, process.cwd(), 'VITE_')
-  // Fail the build, dev server and preview on an unknown adapter instead of shipping a broken bundle.
+  // Stop on an unknown adapter instead of shipping a broken bundle.
   resolveCloudAdapter(env.VITE_CLOUD_ADAPTER)
   return {
     plugins: [vue(), tailwindcss()],

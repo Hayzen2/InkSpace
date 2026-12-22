@@ -1,7 +1,7 @@
 import type { SyncService } from '../contracts'
 import { remote } from './remote'
 
-/** Simulated upload: nothing leaves the browser. Results are labelled "Mock ·" in the UI. */
+// Nothing leaves the browser.
 export const mockSync: SyncService = {
   async upload(item, replace) {
     if (!navigator.onLine) return 'Pending'

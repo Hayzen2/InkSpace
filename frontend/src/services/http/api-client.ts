@@ -1,15 +1,7 @@
-/**
- * The one HTTP client for Inkspace API calls. Every real request goes through `apiRequest`: it adds the base
- * URL, a default timeout, cancellation and an optional bearer token, and turns every failure into `ApiError`.
- * No retries: a feature that needs a retry policy (for example background sync) owns it. Drawing and local saving never use this module.
- */
-
-/** Default timeout for JSON requests. Long enough for a 25 MiB upload on a slow local link. */
+// Long enough for a 25 MiB upload on a slow local link.
 export const API_TIMEOUT_MS = 15_000
-/**
- * Timeout for the readiness check. The server gives up on each hung dependency after about 2 s, so even
- * with the database and storage both hanging it answers in about 4 s.
- */
+// The server waits about 2 s for each dependency, so it answers in about 4 s even
+// when the database and the storage both hang.
 export const READINESS_TIMEOUT_MS = 5_000
 
 export type ApiErrorKind =
@@ -22,14 +14,13 @@ export interface FieldError {
 
 export class ApiError extends Error {
   readonly kind: ApiErrorKind
-  /** HTTP status for kinds `http` and `invalid-response`. */
+  // Set for the kinds `http` and `invalid-response`.
   readonly status?: number
-  /** The problem-details `code`, when the server sent one. */
+  // The stable error code, when the server sent one.
   readonly code?: string
-  /** From the problem body, or else the `X-Request-Id` response header. */
   readonly requestId?: string
   readonly fieldErrors?: FieldError[]
-  /** The parsed JSON body of an `http` error, if it had one (problem details or any other JSON). */
+  // The parsed JSON body of an `http` error, if it had one.
   readonly body?: unknown
 
   constructor(
@@ -57,17 +48,15 @@ export class ApiError extends Error {
 
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
-  /** Plain objects are sent as JSON; FormData, Blob and strings are sent as they are. */
+  // Plain objects are sent as JSON, anything else as it is.
   body?: BodyInit | object
   headers?: HeadersInit
   signal?: AbortSignal
-  /** Defaults to API_TIMEOUT_MS. */
   timeoutMs?: number
-  /** How to read a successful response. Defaults to `json` (an empty body gives `undefined`). */
+  // Defaults to `json`, where an empty body gives `undefined`.
   responseType?: 'json' | 'blob' | 'none'
 }
 
-/** The full URL for an API path. Base: `VITE_API_BASE_URL`, default `/api` (same origin, through the proxy). */
 export function apiUrl(path: string): string {
   const base = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')
   return base + (path.startsWith('/') ? path : '/' + path)
@@ -79,7 +68,7 @@ function isPlainObject(body: unknown): body is object {
   return proto === Object.prototype || proto === null || Array.isArray(body)
 }
 
-/** A signal that aborts on the caller's signal or after `timeoutMs`, and tells the two apart. */
+// Aborts on the caller's signal or after `timeoutMs`, and tells the two apart.
 function deadline(caller: AbortSignal | undefined, timeoutMs: number) {
   const controller = new AbortController()
   let timedOut = false
@@ -147,6 +136,8 @@ async function httpError(response: Response): Promise<ApiError> {
   )
 }
 
+// Every failure is an `ApiError`. Requests are never repeated: a feature that needs
+// retries must decide when they are safe.
 export async function apiRequest<T>(
   path: string,
   options: RequestOptions = {},
@@ -192,7 +183,8 @@ export async function apiRequest<T>(
       }
     } catch (cause) {
       if (cause instanceof ApiError) throw cause
-      throw timer.failure(cause) // the body read was cut off
+      // The connection failed while the body was read.
+      throw timer.failure(cause)
     }
   } finally {
     timer.dispose()

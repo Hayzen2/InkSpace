@@ -1,6 +1,5 @@
 import type { Item } from './contracts'
 
-/** Sample artworks shown on the welcome page and in the library. Product content, not a mock. */
 export const samples: Item[] = [
   ['1', 'Red Fuji', 'Katsushika Hokusai', 1001],
   ['6', 'Almond Blossom', 'Vincent van Gogh', 1185],
