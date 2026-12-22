@@ -339,6 +339,17 @@ test('looking at a size in another unit never changes it', async ({
 }) => {
   const width = field(p, 'Width'),
     height = field(p, 'Height')
+  // Counts canvases, which hold the pixels, from here on.
+  await p.evaluate(() => {
+    const real = document.createElement
+    Object.assign(window, { canvases: 0 })
+    document.createElement = function (this: Document, ...args: unknown[]) {
+      if (args[0] === 'canvas')
+        (window as unknown as { canvases: number }).canvases++
+      return Reflect.apply(real, this, args)
+    } as typeof real
+  })
+  const canvases = () => p.evaluate(() => Reflect.get(window, 'canvases'))
   await choose(p, 'Preset category', 'Print')
   await button(p, 'A4').click()
   await expect(p.getByText('210 × 297 mm at 300 DPI')).toBeVisible()
@@ -364,10 +375,12 @@ test('looking at a size in another unit never changes it', async ({
   await choose(p, 'Units', 'px')
   await choose(p, 'Resolution', '150 DPI')
   await expect(p.getByText('2480 × 3508 px')).toBeVisible()
-  // Nothing is created while settings change.
+  // Nothing is created while settings change, only by creating the canvas.
   await expect(p.locator('canvas')).not.toHaveAttribute('width')
-  await p.keyboard.press('Escape')
-  await expect(p.getByText('Red Fuji')).toBeVisible()
+  expect(await canvases()).toBe(0)
+  await create(p).click()
+  await expect(p.locator('canvas')).toHaveAttribute('width', '2480')
+  expect(await canvases()).toBeGreaterThan(0)
 })
 
 test('sizes can be typed digit by digit and stay exact', async ({
