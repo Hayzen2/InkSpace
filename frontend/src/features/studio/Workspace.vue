@@ -1,53 +1,46 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed, nextTick, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
-  Menu,
-  Undo2,
-  Redo2,
-  Maximize,
-  Minimize,
-  Download,
-  PenTool,
-  Pencil,
   Brush,
-  Wind,
+  Download,
+  Ellipsis,
   Eraser,
-  Pipette,
   Hand,
+  Layers,
+  Maximize,
+  Menu,
+  Minimize,
+  PanelRight,
+  Pencil,
+  PenTool,
+  Pipette,
+  Plus,
+  Redo2,
+  Scan,
+  Undo2,
+  Wind,
+  X,
   ZoomIn,
   ZoomOut,
-  PanelRight,
-  Layers as LayersIcon,
-  Palette,
-  History,
-  Ellipsis,
-  X,
-  Plus,
-  Scan,
 } from 'lucide-vue-next'
-import { DrawingEngine } from '../../editor/engine/drawing-engine'
-import { loadWasmBrush } from '../../editor/brush/wasm-brush'
-import { ENGINE_MISSING_MESSAGE } from '../../session/open-requests'
-import { useInput } from './canvas-input'
-import { useEditorStore } from './tool-settings-store'
-import { side, left } from '../../shared/preferences'
 import {
-  engine,
-  doc,
-  documentChanged,
-  sessionChanged,
-  session,
-  modal,
-  status,
-  cloudStatus,
-  revision,
-  tell,
+  activeDialog,
   busy,
-  memoryChanges,
+  cloudStatus,
+  documentMeta,
+  engine,
+  notify,
+  revision,
+  saveStatus,
+  sessionChanges,
 } from '../../session/studio-session'
-import BrushPanel from './panels/BrushPanel.vue'
-import Layers from './panels/LayerPanel.vue'
-import Colors from './panels/ColorPanel.vue'
+import { inspectorOnLeft } from '../../shared/preferences'
+import Inspector from './Inspector.vue'
+import { useCanvasInput } from './canvas-input'
+import { createShortcuts } from './keyboard-shortcuts'
+import { startEngine, stopEngine } from './start-engine'
+import { useToolSettings } from './tool-settings-store'
+
 const props = defineProps<{
   tabs: { id: string; title: string }[]
   visible: boolean
@@ -57,21 +50,7 @@ const emit = defineEmits<{
   export: []
   close: [id: string]
 }>()
-const s = useEditorStore(),
-  area = ref<HTMLElement>(),
-  canvas = ref<HTMLCanvasElement>(),
-  focus = ref(false),
-  mode = ref('Canvas 2D')
-const input = useInput(area)
-const tabStrip = ref<HTMLElement>()
-watch(
-  () => [doc.value?.id, props.visible, props.tabs.length],
-  () =>
-    tabStrip.value
-      ?.querySelector('.current')
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
-  { flush: 'post' },
-)
+
 const tools = {
   brush: Brush,
   eraser: Eraser,
@@ -82,136 +61,146 @@ const tools = {
   pencil: Pencil,
   airbrush: Wind,
 }
-const panels = { Brushes: Brush, Colors: Palette, Layers: LayersIcon, History }
-const panel = ref<keyof typeof panels>('Layers')
-const preview = computed(() => {
+
+const settings = useToolSettings()
+const viewport = ref<HTMLElement>()
+const canvas = ref<HTMLCanvasElement>()
+const canvasMode = ref(false)
+const brushEngine = ref('Canvas 2D')
+const input = useCanvasInput(viewport)
+const handleShortcut = createShortcuts(input, canvasMode, () => emit('export'))
+
+const cursors: Partial<Record<string, string>> = {
+  hand: 'grab',
+  zoom: 'zoom-in',
+}
+const canvasStyle = computed(() => ({
+  width: ((documentMeta.value?.width || 1) * settings.zoom) / 100 + 'px',
+  transform: `translate(${input.x.value}px,${input.y.value}px)`,
+  cursor: cursors[settings.tool] ?? 'crosshair',
+}))
+const history = computed(() => {
   void revision.value
-  void session.value
-  return engine.value?.preview()
-})
-const media = matchMedia('(max-width: 1050px)')
-const narrow = ref(media.matches),
-  show = ref(!narrow.value)
-function layout() {
-  narrow.value = media.matches
-  show.value = !narrow.value
-}
-function toggle(t: keyof typeof panels) {
-  show.value = !show.value || panel.value !== t
-  panel.value = t
-}
-function resize(value: number) {
-  side.value = Math.max(260, Math.min(value, 420))
-}
-function ifDrag(ev: PointerEvent) {
-  if ((ev.target as HTMLElement).hasPointerCapture(ev.pointerId))
-    resize(left.value ? ev.clientX : innerWidth - ev.clientX)
-}
-function key(ev: KeyboardEvent) {
-  if (props.visible) {
-    if (ev.key === 'Escape' && narrow.value) show.value = false
-    input.shortcuts(ev, focus, () => emit('export'))
+  void sessionChanges.value
+  return {
+    canUndo: engine.value?.canUndo(),
+    canRedo: engine.value?.canRedo(),
   }
+})
+
+const tabStrip = ref<HTMLElement>()
+watch(
+  () => [documentMeta.value?.id, props.visible, props.tabs.length],
+  () =>
+    tabStrip.value
+      ?.querySelector('.current')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+  { flush: 'post' },
+)
+
+type PanelName = InstanceType<typeof Inspector>['$props']['panel']
+const panel = ref<PanelName>('Layers')
+// On narrow screens the inspector covers the canvas, so it starts closed.
+const narrowScreen = matchMedia('(max-width: 1050px)')
+const narrow = ref(narrowScreen.matches)
+const inspectorOpen = ref(!narrow.value)
+function updateLayout() {
+  narrow.value = narrowScreen.matches
+  inspectorOpen.value = !narrow.value
+}
+function togglePanel(name: PanelName) {
+  inspectorOpen.value = !inspectorOpen.value || panel.value !== name
+  panel.value = name
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (!props.visible) return
+  if (event.key === 'Escape' && narrow.value) inspectorOpen.value = false
+  handleShortcut(event)
 }
 onMounted(() => {
-  window.addEventListener('keydown', key)
-  media.addEventListener('change', layout)
-  let e: DrawingEngine
-  try {
-    e = new DrawingEngine(canvas.value!)
-  } catch (error) {
-    // The library keeps working; opening a document repeats this message.
-    console.warn('Inkspace drawing engine unavailable.', error)
-    tell(ENGINE_MISSING_MESSAGE)
-    return
-  }
-  engine.value = e
-  e.onDocumentChange = documentChanged
-  e.onSessionChange = (change) => {
-    sessionChanged(change)
-    if (change === 'brush-mode')
-      mode.value = e.brushMode() === 'wasm' ? 'Rust / WASM' : 'Canvas 2D'
-  }
-  e.onNotice = tell
-  e.onMemoryChange = () => memoryChanges.value++
-  void loadWasmBrush().then((brush) => {
-    if (!e.disposed) e.setRasterBrush(brush)
+  window.addEventListener('keydown', onKeydown)
+  narrowScreen.addEventListener('change', updateLayout)
+  startEngine(canvas.value!, (mode) => {
+    brushEngine.value = mode === 'wasm' ? 'Rust / WASM' : 'Canvas 2D'
   })
 })
 onUnmounted(() => {
-  window.removeEventListener('keydown', key)
-  media.removeEventListener('change', layout)
-  engine.value?.dispose()
-  engine.value = undefined
+  window.removeEventListener('keydown', onKeydown)
+  narrowScreen.removeEventListener('change', updateLayout)
+  stopEngine()
 })
-watch(modal, () => input.finish())
-const info = computed(() => {
-  void revision.value
-  void session.value
-  return {
-    undo: engine.value?.canUndo(),
-    redo: engine.value?.canRedo(),
-    history: engine.value?.strokes(),
-  }
-})
+watch(activeDialog, () => input.finish())
+
 defineExpose({
   finish: input.finish,
   async fit() {
-    if (narrow.value) show.value = false
+    if (narrow.value) inspectorOpen.value = false
     await nextTick()
+    // The viewport reports its new size only after the next frame.
     requestAnimationFrame(() => requestAnimationFrame(input.fit))
   },
 })
 </script>
+
 <template>
-  <main class="studio" :class="{ focus, flipped: left }" :aria-busy="busy">
+  <main
+    class="studio"
+    :class="{ focus: canvasMode, flipped: inspectorOnLeft }"
+    :aria-busy="busy"
+  >
     <header class="appbar">
-      <button title="Studio menu" @click="modal = 'Studio menu'">
+      <button title="Studio menu" @click="activeDialog = 'Studio menu'">
         <img src="/ink.svg" alt="" /><Menu />
       </button>
       <nav ref="tabStrip" class="tabs" aria-label="Open documents">
         <div
-          v-for="t in tabs"
-          :key="t.id"
-          :class="{ current: t.id === doc?.id }"
+          v-for="tab in tabs"
+          :key="tab.id"
+          :class="{ current: tab.id === documentMeta?.id }"
         >
           <button
-            @click="emit('switch', t.id)"
-            :title="t.title"
-            :aria-pressed="t.id === doc?.id"
+            @click="emit('switch', tab.id)"
+            :title="tab.title"
+            :aria-pressed="tab.id === documentMeta?.id"
           >
-            <span>{{ t.title }}</span></button
+            <span>{{ tab.title }}</span></button
           ><button
-            :aria-label="'Close ' + t.title"
+            :aria-label="'Close ' + tab.title"
             class="tab-close"
-            :title="'Close ' + t.title"
-            @click="emit('close', t.id)"
+            :title="'Close ' + tab.title"
+            @click="emit('close', tab.id)"
           >
             <X />
           </button>
         </div>
       </nav>
-      <button class="desktop" title="New canvas" @click="modal = 'New canvas'">
+      <button
+        class="desktop"
+        title="New canvas"
+        @click="activeDialog = 'New canvas'"
+      >
         <Plus />
       </button>
       <button
         title="Undo"
-        :disabled="!info.undo"
-        @click="engine?.undo().catch(tell)"
+        :disabled="!history.canUndo"
+        @click="engine?.undo().catch(notify)"
       >
         <Undo2 /></button
       ><button
         title="Redo"
-        :disabled="!info.redo"
-        @click="engine?.redo().catch(tell)"
+        :disabled="!history.canRedo"
+        @click="engine?.redo().catch(notify)"
       >
         <Redo2 />
       </button>
-      <button title="Canvas mode" @click="focus = true"><Maximize /></button
+      <button title="Canvas mode" @click="canvasMode = true">
+        <Maximize /></button
       ><button
         title="Export artwork"
         class="primary"
-        @click="modal = 'Export artwork'"
+        @click="activeDialog = 'Export artwork'"
       >
         <Download /><span class="desktop">Export</span>
       </button>
@@ -219,14 +208,14 @@ defineExpose({
     <header class="context">
       <button
         title="Colors"
-        :aria-expanded="show && panel === 'Colors'"
-        @click="toggle('Colors')"
+        :aria-expanded="inspectorOpen && panel === 'Colors'"
+        @click="togglePanel('Colors')"
       >
-        <i :style="{ background: s.color }" /></button
+        <i :style="{ background: settings.color }" /></button
       ><button
         title="Brushes"
-        :aria-expanded="show && panel === 'Brushes'"
-        @click="toggle('Brushes')"
+        :aria-expanded="inspectorOpen && panel === 'Brushes'"
+        @click="togglePanel('Brushes')"
       >
         <Brush />
       </button>
@@ -235,154 +224,95 @@ defineExpose({
           type="range"
           min="1"
           max="300"
-          v-model.number="s.size"
-        /><output>{{ s.size }}px</output></label
+          v-model.number="settings.size"
+        /><output>{{ settings.size }}px</output></label
       >
       <label
-        >Opacity<input type="range" v-model.number="s.opacity" /><output
-          >{{ s.opacity }}%</output
+        >Opacity<input type="range" v-model.number="settings.opacity" /><output
+          >{{ settings.opacity }}%</output
         ></label
       >
       <label class="desktop"
-        >Smoothing<input type="range" v-model.number="s.stabilize" /><output>{{
-          s.stabilize
-        }}</output></label
+        >Smoothing<input
+          type="range"
+          v-model.number="settings.stabilize"
+        /><output>{{ settings.stabilize }}</output></label
       >
       <button
         class="desktop end"
         title="Toggle inspector"
-        :aria-pressed="show"
-        @click="show = !show"
+        :aria-pressed="inspectorOpen"
+        @click="inspectorOpen = !inspectorOpen"
       >
         <PanelRight />
       </button>
       <button
         class="mobile end"
         title="Layers"
-        :aria-expanded="show && panel === 'Layers'"
-        @click="toggle('Layers')"
+        :aria-expanded="inspectorOpen && panel === 'Layers'"
+        @click="togglePanel('Layers')"
       >
-        <LayersIcon />
+        <Layers />
       </button>
     </header>
     <div class="bench">
       <nav class="rail">
         <button
-          v-for="(icon, key) in tools"
-          :key="key"
-          :title="key"
-          :aria-pressed="s.tool === key"
-          @click="input.choose(key)"
+          v-for="(icon, tool) in tools"
+          :key="tool"
+          :title="tool"
+          :aria-pressed="settings.tool === tool"
+          @click="input.chooseTool(tool)"
         >
           <component :is="icon" /></button
-        ><button title="All tools" @click="modal = 'Tools'">
+        ><button title="All tools" @click="activeDialog = 'Tools'">
           <Ellipsis />
         </button>
       </nav>
       <div
         class="viewport"
-        ref="area"
+        ref="viewport"
         @pointerdown="input.down"
         @pointermove="input.move"
         @pointerup="input.up"
         @lostpointercapture.self="input.up"
         @pointercancel="input.up"
-        @wheel.prevent="input.zoom(s.zoom * ($event.deltaY > 0 ? 0.9 : 1.1))"
+        @wheel.prevent="
+          input.zoom(settings.zoom * ($event.deltaY > 0 ? 0.9 : 1.1))
+        "
       >
-        <canvas
-          ref="canvas"
-          aria-label="Artwork"
-          :style="{
-            width: ((doc?.width || 1) * s.zoom) / 100 + 'px',
-            transform:
-              'translate(' + input.x.value + 'px,' + input.y.value + 'px)',
-            cursor:
-              s.tool === 'hand'
-                ? 'grab'
-                : s.tool === 'zoom'
-                  ? 'zoom-in'
-                  : 'crosshair',
-          }"
-        />
+        <canvas ref="canvas" aria-label="Artwork" :style="canvasStyle" />
       </div>
       <button
         class="exit"
-        v-if="focus"
+        v-if="canvasMode"
         title="Exit canvas mode"
-        @click="focus = false"
+        @click="canvasMode = false"
       >
         <Minimize />
       </button>
       <Transition name="slide"
-        ><aside
-          v-if="show && !focus && doc"
-          :style="{ width: side + 'px' }"
-          aria-label="Inspector"
-        >
-          <div
-            class="handle"
-            v-if="!narrow"
-            role="separator"
-            aria-label="Inspector width"
-            aria-orientation="vertical"
-            :aria-valuenow="side"
-            aria-valuemin="260"
-            aria-valuemax="420"
-            tabindex="0"
-            @keydown.left="resize(side + 10)"
-            @keydown.right="resize(side - 10)"
-            @pointerdown="
-              ($event.target as HTMLElement).setPointerCapture($event.pointerId)
-            "
-            @pointermove="ifDrag($event)"
-          />
-          <nav>
-            <button
-              v-for="(icon, t) in panels"
-              :key="t"
-              :title="t + ' panel'"
-              :aria-pressed="panel === t"
-              @click="toggle(t)"
-            >
-              <component :is="icon" /></button
-            ><button class="end" title="Close inspector" @click="show = false">
-              <X />
-            </button>
-          </nav>
-          <div class="inspector-body">
-            <h3>{{ panel }}</h3>
-            <BrushPanel v-if="panel === 'Brushes'" /><Layers
-              v-else-if="panel === 'Layers'"
-            /><Colors v-else-if="panel === 'Colors'" />
-            <template v-else
-              ><p>Last 12 strokes</p>
-              <ol>
-                <li v-for="(name, i) in info.history" :key="i">
-                  {{ i + 1 }} · Stroke on {{ name }}
-                </li>
-              </ol></template
-            >
-            <details open class="navigator">
-              <summary>Navigator</summary>
-              <button title="Fit artwork" @click="input.fit">
-                <img alt="Canvas preview" :src="preview" />
-              </button>
-            </details>
-          </div></aside
-      ></Transition>
+        ><Inspector
+          v-if="inspectorOpen && !canvasMode && documentMeta"
+          :panel="panel"
+          :resizable="!narrow"
+          @select="togglePanel"
+          @close="inspectorOpen = false"
+          @fit="input.fit"
+      /></Transition>
     </div>
     <footer class="status">
       <span class="desktop"
-        >{{ doc?.width }} × {{ doc?.height }} px · {{ s.tool }} ·
-        {{ mode }}</span
-      ><button title="Zoom out" @click="input.zoom(s.zoom * 0.8)">
+        >{{ documentMeta?.width }} × {{ documentMeta?.height }} px ·
+        {{ settings.tool }} · {{ brushEngine }}</span
+      ><button title="Zoom out" @click="input.zoom(settings.zoom * 0.8)">
         <ZoomOut /></button
-      ><output>{{ s.zoom }}%</output
-      ><button title="Zoom in" @click="input.zoom(s.zoom * 1.25)">
+      ><output>{{ settings.zoom }}%</output
+      ><button title="Zoom in" @click="input.zoom(settings.zoom * 1.25)">
         <ZoomIn /></button
       ><button title="Fit canvas" @click="input.fit"><Scan /></button
-      ><span class="end" role="status">{{ status }}</span
-      ><button @click="modal = 'Mock cloud'">{{ cloudStatus }}</button>
+      ><span class="end" role="status">{{ saveStatus }}</span
+      ><button @click="activeDialog = 'Mock cloud'">{{ cloudStatus }}</button>
     </footer>
   </main>
 </template>

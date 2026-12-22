@@ -1,10 +1,9 @@
 import { blankDocument } from '../../editor/document/drawing-document'
-import { unpackDocument } from '../../persistence/project-storage'
+import { unpackDocument } from '../../persistence/project-archive'
 import { samples } from '../sample-artworks'
 import type { Item, ProjectService } from '../contracts'
 import { remote } from './remote'
 
-/** Mock cloud listing plus the local and sample `open` paths (the project library will own those later). */
 export const mockProjects: ProjectService = {
   async list(account) {
     if (!account) return []

@@ -10,15 +10,13 @@ import {
 import { flushPromises } from '../../editor/test-support/scheduling'
 import {
   ENGINE_MISSING_MESSAGE,
-  createOpenRequests,
   openInEditor,
   overBudgetQuestion,
-  type Current,
-} from '../open-requests'
+} from '../open-document'
+import { createOpenRequests, type Current } from '../open-requests'
 import type { DrawingDocument } from '../../editor/document/drawing-document'
 
-// The App.vue side of an open: a request runner plus the steps it gives to
-// `openInEditor`, recording what each step did.
+// Opens documents the way the app does and records what each step did.
 function editor(t: EngineSetup | undefined, confirmAnswer = true) {
   let busy = false
   const reported: unknown[] = []

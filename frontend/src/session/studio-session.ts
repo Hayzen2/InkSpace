@@ -4,55 +4,62 @@ import type {
   SessionChange,
 } from '../editor/engine/drawing-engine'
 import type { DocumentMeta } from '../editor/document/document-state'
-import { storage, packForStorage } from '../persistence/project-storage'
-import { auto } from '../shared/preferences'
-import { saveQueue } from './save-queue'
+import { packForStorage } from '../persistence/project-archive'
+import { storage } from '../persistence/project-storage'
+import { autosaveEnabled } from '../shared/preferences'
 import { AUTOSAVE_PAUSED, createAutosaver } from './autosave'
 import { createOpenRequests } from './open-requests'
+import { saveQueue } from './save-queue'
+
+const NOTICE_MS = 4500
+const AUTOSAVE_DELAY_MS = 1200
 
 export const engine = shallowRef<DrawingEngine>()
-// Metadata of the open document, published by the engine. Pixels and layer
-// images never live in Vue state.
-export const doc = shallowRef<DocumentMeta>()
-// `revision` counts document changes (they need saving); `session` counts
-// editing-session changes such as the active layer or undo availability.
-export const revision = ref(0),
-  session = ref(0),
-  dirty = ref(false),
-  status = ref('Unsaved'),
-  cloudStatus = ref('Local only')
+// Only metadata: pixels and layer images never live in Vue state.
+export const documentMeta = shallowRef<DocumentMeta>()
+// Counts document changes, which need saving.
+export const revision = ref(0)
+// Counts other editor changes, such as the active layer or undo availability.
+export const sessionChanges = ref(0)
 // Counts changes in canvas memory. Only the New canvas dialog may read it: a
 // panel that did would create previews, which change memory again.
 export const memoryChanges = ref(0)
-export const notice = ref(''),
-  modal = ref(''),
-  busy = ref(false)
-let timeout: number, timer: number
-export function tell(msg: unknown) {
-  notice.value = msg instanceof Error ? msg.message : String(msg)
-  clearTimeout(timeout)
-  timeout = window.setTimeout(() => (notice.value = ''), 4500)
+
+export const dirty = ref(false)
+export const saveStatus = ref('Unsaved')
+export const cloudStatus = ref('Local only')
+export const notice = ref('')
+// The title of the open dialog, or an empty string.
+export const activeDialog = ref('')
+export const busy = ref(false)
+
+let noticeTimer: number
+export function notify(message: unknown) {
+  notice.value = message instanceof Error ? message.message : String(message)
+  clearTimeout(noticeTimer)
+  noticeTimer = window.setTimeout(() => (notice.value = ''), NOTICE_MS)
 }
-export async function run(action: () => Promise<void>) {
+
+// Does nothing while another action is running.
+export async function runExclusive(action: () => Promise<void>) {
   if (busy.value) return
   busy.value = true
   try {
     await action()
-  } catch (e) {
-    tell(e)
+  } catch (error) {
+    notify(error)
   } finally {
     busy.value = false
   }
 }
+
 export const openRequests = createOpenRequests({
   engine: () => engine.value,
   busy: () => busy.value,
   setBusy: (on) => (busy.value = on),
-  report: tell,
+  report: notify,
 })
-export function snapshot() {
-  return engine.value!.serialize()
-}
+
 const autosaver = createAutosaver({
   engine: () => engine.value,
   queue: saveQueue,
@@ -62,47 +69,55 @@ const autosaver = createAutosaver({
     revision: () => revision.value,
     dirty: () => dirty.value,
     markSaved: () => (dirty.value = false),
-    setStatus: (text) => (status.value = text),
+    setStatus: (text) => (saveStatus.value = text),
   },
 })
+
+let autosaveTimer: number
 export function save() {
-  clearTimeout(timer)
+  cancelAutosave()
   return autosaver.save()
 }
-// Called when another document session starts, so a timer set for the
-// previous document cannot fire for the new one.
+// Called when another document opens, so the timer of the previous one cannot
+// fire for it.
 export function cancelAutosave() {
-  clearTimeout(timer)
+  clearTimeout(autosaveTimer)
 }
+
 export function documentChanged() {
   revision.value++
   dirty.value = true
-  status.value = 'Unsaved'
-  clearTimeout(timer)
-  if (!auto.value) return
-  const due = engine.value?.session()
-  timer = window.setTimeout(() => autosaver.save(due).catch(tell), 1200)
+  saveStatus.value = 'Unsaved'
+  cancelAutosave()
+  if (!autosaveEnabled.value) return
+  const session = engine.value?.session()
+  autosaveTimer = window.setTimeout(
+    () => autosaver.save(session).catch(notify),
+    AUTOSAVE_DELAY_MS,
+  )
 }
+
 export function sessionChanged(change?: SessionChange) {
-  session.value++
+  sessionChanges.value++
   if (change === 'integrity' && engine.value?.integrity() === 'suspect') {
-    // What is on screen differs from the saved copy, which must stay as it
-    // is, so nothing is saved and leaving the page still warns.
-    clearTimeout(timer)
+    // The screen may show a damaged layer. Keep the saved copy, and still warn
+    // when the user leaves the page.
+    cancelAutosave()
     dirty.value = true
-    status.value = AUTOSAVE_PAUSED
+    saveStatus.value = AUTOSAVE_PAUSED
   }
 }
-watch(auto, (on) => {
-  if (!on) clearTimeout(timer)
-  else if (dirty.value) save().catch(tell)
+
+watch(autosaveEnabled, (on) => {
+  if (!on) cancelAutosave()
+  else if (dirty.value) save().catch(notify)
 })
-window.addEventListener('beforeunload', (e) => {
-  if (dirty.value) {
-    e.preventDefault()
-    e.returnValue = true
-  }
+window.addEventListener('beforeunload', (event) => {
+  if (!dirty.value) return
+  event.preventDefault()
+  event.returnValue = true
 })
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && dirty.value && auto.value) save().catch(tell)
+  if (document.hidden && dirty.value && autosaveEnabled.value)
+    save().catch(notify)
 })

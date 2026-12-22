@@ -1,6 +1,3 @@
-// Decides when and what the editor writes to local storage for the open
-// document. Kept free of Vue and the DOM so the ordering rules can be
-// tested with a real engine and fake storage.
 import type { EngineState, Integrity } from '../editor/engine/drawing-engine'
 import type { DocumentMeta } from '../editor/document/document-state'
 import type { DrawingDocument } from '../editor/document/drawing-document'
@@ -47,16 +44,16 @@ export function createAutosaver(deps: {
     promise: Promise<SaveOutcome>
   } | null = null
 
-  // `forSession` is the document session the save was due for, such as
-  // the one current when an autosave timer was set.
+  // `forSession` is the document session a timer was set for, so a late autosave
+  // never writes another document.
   async function save(forSession?: number): Promise<SaveOutcome> {
     const engine = deps.engine()
     if (!engine || engine.disposed || engine.state() === 'empty') return 'clean'
     const session = engine.session()
     if (forSession !== undefined && forSession !== session) return 'superseded'
     const id = engine.meta()?.id
-    // A save that comes due mid-stroke or mid-undo waits instead of failing,
-    // but only writes if the same document is still open afterwards.
+    // A save during a stroke or undo waits, then checks that the same document is
+    // still open.
     while (engine.state() === 'drawing' || engine.state() === 'restoring') {
       await engine.whenIdle()
       if (engine.disposed || engine.session() !== session) return 'superseded'
@@ -74,8 +71,8 @@ export function createAutosaver(deps: {
       inFlight.revision === revision
     )
       return inFlight.promise
-    // Snapshot, identity and sequence number are taken together, with no
-    // await in between, so they always describe the same state.
+    // Do not await between the snapshot and its sequence number: both must
+    // describe the same state.
     const data = engine.serialize()
     if (data.id !== id) return 'superseded'
     const preview = engine.preview()

@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import Dropdown from '../../shared/Dropdown.vue'
 import { computed, ref } from 'vue'
 import {

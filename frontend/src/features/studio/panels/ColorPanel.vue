@@ -3,12 +3,20 @@ import Dropdown from '../../../shared/Dropdown.vue'
 import { ref, computed, watch } from 'vue'
 import { ArrowLeftRight, Check, Plus, Pipette } from 'lucide-vue-next'
 import { preference } from '../../../shared/preferences'
-import { useEditorStore } from '../tool-settings-store'
-const s = useEditorStore(),
-  saved = preference<string[]>('swatches', []),
-  recent = preference<string[]>('recent-colors', []),
-  palette = ref('Studio')
-const colors = [
+import { useToolSettings } from '../tool-settings-store'
+import {
+  hexToRgb,
+  hslToHex,
+  rgbToHex,
+  rgbToHsl,
+  type Hsl,
+} from '../color-conversion'
+
+const settings = useToolSettings()
+const saved = preference<string[]>('swatches', [])
+const recent = preference<string[]>('recent-colors', [])
+const palette = ref('Studio')
+const studioColors = [
   '#24343b',
   '#557476',
   '#8ba59b',
@@ -20,29 +28,15 @@ const colors = [
   '#905855',
   '#413e43',
 ]
-const rgb = computed(() =>
-  [1, 3, 5].map((i) => parseInt(s.color.slice(i, i + 2), 16)),
-)
+const rgb = computed(() => hexToRgb(settings.color))
+// Remembered while the color is grey, which has no hue of its own.
 const hue = ref(0)
-const hsl = computed(() => {
-  const [r, g, b] = rgb.value.map((x) => x / 255),
-    m = Math.max(r, g, b),
-    d = m - Math.min(r, g, b),
-    l = m - d / 2
-  const h = d
-    ? (60 *
-        ((m === r ? (g - b) / d : m === g ? 2 + (b - r) / d : 4 + (r - g) / d) +
-          6)) %
-      360
-    : hue.value
-  return [h, d ? (100 * d) / (1 - Math.abs(2 * l - 1)) : 0, l * 100].map(
-    Math.round,
-  )
-})
-watch(hsl, (v) => (hue.value = v[0]), { immediate: true })
+const hsl = computed(() => rgbToHsl(rgb.value, hue.value))
+watch(hsl, ([value]) => (hue.value = value), { immediate: true })
+
 let timer: number
 watch(
-  () => s.color,
+  () => settings.color,
   (c) => {
     clearTimeout(timer)
     timer = window.setTimeout(
@@ -55,93 +49,118 @@ watch(
     )
   },
 )
-function set(channel: number, value: number, isHsl: boolean) {
-  const values = [...(isHsl ? hsl : rgb).value]
-  values[channel] = value
-  if (!isHsl) {
-    s.color = '#' + values.map((x) => x.toString(16).padStart(2, '0')).join('')
+const channels = computed(() => [
+  { model: 'HSL' as const, values: hsl.value, max: [360, 100, 100] },
+  { model: 'RGB' as const, values: rgb.value, max: [255, 255, 255] },
+])
+function setChannel(index: number, value: number, model: 'HSL' | 'RGB') {
+  if (model === 'RGB') {
+    const next = [...rgb.value]
+    next[index] = value
+    settings.color = rgbToHex(next)
     return
   }
-  const [h, sat, l] = values
-  hue.value = h
-  const ctx = document.createElement('canvas').getContext('2d')!
-  ctx.fillStyle = 'hsl(' + h + ',' + sat + '%,' + l + '%)'
-  s.color = ctx.fillStyle
+  const next: Hsl = [...hsl.value]
+  next[index] = value
+  hue.value = next[0]
+  settings.color = hslToHex(next)
 }
-const position = computed(() => {
+
+// The square shows saturation from left to right and brightness from bottom to
+// top, for the current hue.
+const markerPosition = computed(() => {
   const max = Math.max(...rgb.value)
-  return {
-    left: (max ? 100 * (1 - Math.min(...rgb.value) / max) : 0) + '%',
-    top: 100 - max / 2.55 + '%',
-  }
+  const saturation = max ? 1 - Math.min(...rgb.value) / max : 0
+  return { left: 100 * saturation + '%', top: 100 - max / 2.55 + '%' }
 })
-function choose(e: PointerEvent) {
-  const el = e.currentTarget as HTMLElement
-  if (e.type === 'pointerdown') el.setPointerCapture(e.pointerId)
-  if (!el.hasPointerCapture(e.pointerId)) return
-  const r = el.getBoundingClientRect()
-  const sat = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))
-  const value = Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height))
-  const light = value * (1 - sat / 2)
-  const saturation =
-    light === 0 || light === 1
+const share = (value: number) => Math.max(0, Math.min(1, value))
+function pickFromSquare(event: PointerEvent) {
+  const square = event.currentTarget as HTMLElement
+  if (event.type === 'pointerdown') square.setPointerCapture(event.pointerId)
+  if (!square.hasPointerCapture(event.pointerId)) return
+  const box = square.getBoundingClientRect()
+  const saturation = share((event.clientX - box.left) / box.width)
+  const brightness = share(1 - (event.clientY - box.top) / box.height)
+  const lightness = brightness * (1 - saturation / 2)
+  const hslSaturation =
+    lightness === 0 || lightness === 1
       ? 0
-      : (value - light) / Math.min(light, 1 - light)
-  const ctx = document.createElement('canvas').getContext('2d')!
-  ctx.fillStyle =
-    'hsl(' + hue.value + ',' + saturation * 100 + '%,' + light * 100 + '%)'
-  s.color = ctx.fillStyle
+      : (brightness - lightness) / Math.min(lightness, 1 - lightness)
+  settings.color = hslToHex([hue.value, hslSaturation * 100, lightness * 100])
 }
+
+function editHex(event: Event) {
+  const input = event.target as HTMLInputElement
+  if (/^#[0-9a-f]{6}$/i.test(input.value)) settings.color = input.value
+  input.value = settings.color
+}
+function saveSwatch() {
+  const { color } = settings
+  saved.value = [color, ...saved.value.filter((other) => other !== color)]
+  palette.value = 'Saved'
+}
+const swatches = computed(() => {
+  if (palette.value === 'Studio') return studioColors
+  return palette.value === 'Saved' ? saved.value : recent.value
+})
+const isCurrent = (color: string) =>
+  settings.color.toLowerCase() === color.toLowerCase()
 </script>
 <template>
   <div
     class="sv"
     aria-hidden="true"
     :style="{ backgroundColor: 'hsl(' + hue + ' 100% 50%)' }"
-    @pointerdown="choose"
-    @pointermove="choose"
+    @pointerdown="pickFromSquare"
+    @pointermove="pickFromSquare"
   >
-    <i :style="position" />
+    <i :style="markerPosition" />
   </div>
   <header>
-    <input type="color" aria-label="Foreground" v-model="s.color" /><button
+    <input
+      type="color"
+      aria-label="Foreground"
+      v-model="settings.color"
+    /><button
       title="Swap colors"
-      @click="[s.color, s.background] = [s.background, s.color]"
+      @click="
+        [settings.color, settings.background] = [
+          settings.background,
+          settings.color,
+        ]
+      "
     >
       <ArrowLeftRight /></button
     ><input
       type="color"
       aria-label="Background"
-      v-model="s.background"
+      v-model="settings.background"
     /><button
       title="Pick from canvas"
-      :aria-pressed="s.tool === 'picker'"
-      @click="s.tool = 'picker'"
+      :aria-pressed="settings.tool === 'picker'"
+      @click="settings.tool = 'picker'"
     >
       <Pipette />
     </button>
   </header>
   <label
-    >HEX<input
-      :value="s.color"
-      maxlength="7"
-      @change="
-        (e) => {
-          const el = e.target as HTMLInputElement
-          if (/^#[0-9a-f]{6}$/i.test(el.value)) s.color = el.value
-          el.value = s.color
-        }
-      "
+    >HEX<input :value="settings.color" maxlength="7" @change="editHex"
   /></label>
-  <div v-for="(group, i) in ['HSL', 'RGB']" :key="group">
-    <label v-for="(letter, j) in group" :key="letter" class="channel"
+  <div v-for="{ model, values, max } in channels" :key="model">
+    <label v-for="(letter, i) in model" :key="letter" class="channel"
       >{{ letter
       }}<input
         type="range"
-        :value="(i ? rgb : hsl)[j]"
-        :max="i ? 255 : j ? 100 : 360"
-        @input="set(j, Number(($event.target as HTMLInputElement).value), !i)"
-      />{{ (i ? rgb : hsl)[j] }}</label
+        :value="values[i]"
+        :max="max[i]"
+        @input="
+          setChannel(
+            i,
+            Number(($event.target as HTMLInputElement).value),
+            model,
+          )
+        "
+      />{{ values[i] }}</label
     >
   </div>
   <header>
@@ -149,32 +168,20 @@ function choose(e: PointerEvent) {
       label="Palette"
       v-model="palette"
       :options="['Studio', 'Saved', 'Recent']"
-    /><button
-      title="Save swatch"
-      @click="
-        () => {
-          saved = [s.color, ...saved.filter((x) => x !== s.color)]
-          palette = 'Saved'
-        }
-      "
-    >
+    /><button title="Save swatch" @click="saveSwatch">
       <Plus />
     </button>
   </header>
   <div class="swatches">
     <button
-      v-for="color in palette === 'Studio'
-        ? colors
-        : palette === 'Saved'
-          ? saved
-          : recent"
+      v-for="color in swatches"
       :key="color"
       :aria-label="color"
-      :aria-pressed="s.color.toLowerCase() === color.toLowerCase()"
+      :aria-pressed="isCurrent(color)"
       :style="{ backgroundColor: color }"
-      @click="s.color = color"
+      @click="settings.color = color"
     >
-      <Check v-if="s.color.toLowerCase() === color.toLowerCase()" />
+      <Check v-if="isCurrent(color)" />
     </button>
   </div>
 </template>
