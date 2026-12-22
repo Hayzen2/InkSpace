@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="792" viewBox="0 0 1600 792" font-family="Segoe UI, Arial, sans-serif" role="img" aria-labelledby="title desc">
-<title id="title">Inkspace · Layer editing and history</title><desc id="desc">Visibility gates painting. The current history holds up to 12 strokes and clears when a layer is removed. Undo restores the previous pixels. Redo reapplies them. Opacity and visibility edits currently bypass stroke history.</desc><defs>
+<title id="title">Inkspace · Layer editing and history</title><desc id="desc">Visibility and lock gate painting. Adding, removing, reordering and merging wait while a stroke or undo runs. The history holds up to 12 strokes. Undo and redo prepare the pixels in a temporary layer and swap it in only when complete. Opacity and visibility edits bypass stroke history.</desc><defs>
 <marker id="a225cc9" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#225cc9"/></marker>
 <marker id="a007c70" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#007c70"/></marker>
 <marker id="abb4c0a" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#bb4c0a"/></marker>
@@ -9,7 +9,7 @@
 <rect x="0" y="0" width="1600" height="792" rx="0" fill="#fbfcfe" stroke="none" stroke-width="1.6"/>
 <text x="36" y="36" text-anchor="start" font-size="17" font-weight="700" fill="#225cc9">INKSPACE   /   FLOW 03</text>
 <text x="34" y="84" text-anchor="start" font-size="38" font-weight="700" fill="#142941">Layer editing and history</text>
-<text x="36" y="120" text-anchor="start" font-size="19" font-weight="500" fill="#475d74">Visibility gates painting. The current history holds up to 12 strokes and clears when a layer is removed.</text>
+<text x="36" y="120" text-anchor="start" font-size="19" font-weight="500" fill="#475d74">Visibility and lock gate painting. Adding, removing, reordering and merging wait while a stroke or undo runs. The history holds up to 12 strokes.</text>
 <polyline points="837,69 879,69" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
 <text x="890" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Main path</text>
 <polyline points="994,69 1036,69" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
@@ -33,9 +33,6 @@
 <g id="route-tool-visible">
 <polyline points="610,235 647,235" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
 </g>
-<g id="route-visible-paint">
-<polyline points="849,235 886,235" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
-</g>
 <g id="route-paint-pixels">
 <polyline points="1082,235 1122,235" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
 </g>
@@ -52,7 +49,7 @@
 <polyline points="748,297 748,380" fill="none" stroke="#ad384d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#aad384d)"/>
 </g>
 <g id="route-lock-paint">
-<polyline points="1019.4,388.948 1019.4,284" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+<polyline points="1019.4,388.948 1019.4,284" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
 </g>
 <g id="route-lock-reject">
 <polyline points="1085,429 1122,429" fill="none" stroke="#ad384d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#aad384d)"/>
@@ -86,12 +83,13 @@
 <polyline points="984,672 984,700.5999999999999 1571.64,700.5999999999999 1571.64,429 1554,429" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
 </g>
 <g id="route-visible-lock">
-<polyline points="795.2,267.736 795.2,332 943.88,332 943.88,391.8744" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>
+<polyline points="795.2,267.736 795.2,332 943.88,332 943.88,391.8744" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
 </g>
 <g id="select">
 <rect x="179" y="187" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
-<g transform="translate(264 208) scale(1)"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="276" y="257" text-anchor="middle" font-size="16" font-weight="700" fill="#142941">Select active layer</text>
+<g transform="translate(264 197) scale(1)"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="276" y="242" text-anchor="middle" font-size="16" font-weight="700" fill="#142941">Select active layer</text>
+<text x="276" y="266" text-anchor="middle" font-size="14.5" font-weight="500" fill="#475d74">Session only, not saved</text>
 </g>
 <g id="tool">
 <rect x="415" y="187" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
@@ -131,7 +129,7 @@
 <rect x="415" y="381" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
 <g transform="translate(500 391) scale(1)"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="512" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Update layer</text>
-<text x="512" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Apply properties</text>
+<text x="512" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Also during a stroke</text>
 </g>
 <g id="blocked">
 <rect x="651" y="381" width="194" height="96" rx="13" fill="white" stroke="#ad384d" stroke-width="1.8"/>
@@ -140,14 +138,14 @@
 <text x="748" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Hidden layer</text>
 </g>
 <g id="lock">
-<path d="M984 368l100 61-100 61-100-61Z" fill="#225cc90b" stroke="#225cc9" stroke-width="2" stroke-dasharray="7 5"/>
+<path d="M984 368l100 61-100 61-100-61Z" fill="#225cc90b" stroke="#225cc9" stroke-width="2"/>
 <text x="984" y="435" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Unlocked?</text>
 </g>
 <g id="reject">
-<rect x="1123" y="381" width="194" height="96" rx="13" fill="white" stroke="#ad384d" stroke-width="1.8" stroke-dasharray="7 5"/>
-<g transform="translate(1208 391) scale(1)"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#ad384d" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="1123" y="381" width="194" height="96" rx="13" fill="white" stroke="#ad384d" stroke-width="1.8"/>
+<g transform="translate(1208 391) scale(1)"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3" fill="none" stroke="#ad384d" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="1220" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Block edit</text>
-<text x="1220" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Locked layer</text>
+<text x="1220" y="460" text-anchor="middle" font-size="14.5" font-weight="500" fill="#475d74">No paint, delete, merge</text>
 </g>
 <g id="mix">
 <rect x="1359" y="381" width="194" height="96" rx="13" fill="white" stroke="#7442be" stroke-width="1.8"/>
@@ -164,7 +162,7 @@
 <rect x="415" y="575" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
 <g transform="translate(500 585) scale(1)"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v6l4 2" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="512" y="630" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Restore before</text>
-<text x="512" y="654" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Move to redo</text>
+<text x="512" y="654" text-anchor="middle" font-size="14.5" font-weight="500" fill="#475d74">Temp raster, then swap</text>
 </g>
 <g id="redo">
 <rect x="651" y="575" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
@@ -175,7 +173,7 @@
 <rect x="887" y="575" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
 <g transform="translate(972 585) scale(1)"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v6l4 2" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="984" y="630" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Restore after</text>
-<text x="984" y="654" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Move to undo</text>
+<text x="984" y="654" text-anchor="middle" font-size="14.5" font-weight="500" fill="#475d74">Temp raster, then swap</text>
 </g>
 <g id="commands">
 <rect x="1123" y="575" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8" stroke-dasharray="7 5"/>
@@ -189,9 +187,9 @@
 <text x="1456" y="630" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Refresh canvas</text>
 <text x="1456" y="654" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Canvas 2D</text>
 </g>
-<text x="867.5" y="225" text-anchor="middle" font-size="15" font-weight="700" fill="#225cc9">Yes</text>
 <text x="758" y="343.5" text-anchor="start" font-size="15" font-weight="700" fill="#ad384d">No</text>
-<text x="1029.4" y="341.474" text-anchor="start" font-size="15" font-weight="700" fill="#49627d">Yes</text>
+<text x="1029.4" y="341.474" text-anchor="start" font-size="15" font-weight="700" fill="#225cc9">Yes</text>
 <text x="1103.5" y="419" text-anchor="middle" font-size="15" font-weight="700" fill="#ad384d">No</text>
-<text x="36" y="768" text-anchor="start" font-size="17" font-weight="500" fill="#475d74">Undo restores the previous pixels. Redo reapplies them. Opacity and visibility edits currently bypass stroke history.</text>
+<text x="805.2" y="304.868" text-anchor="start" font-size="15" font-weight="700" fill="#225cc9">Yes</text>
+<text x="36" y="768" text-anchor="start" font-size="17" font-weight="500" fill="#475d74">Undo and redo prepare the pixels in a temporary layer and swap it in only when complete. Opacity and visibility edits bypass stroke history.</text>
 </svg>

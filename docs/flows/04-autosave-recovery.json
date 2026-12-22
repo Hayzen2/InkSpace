@@ -3,7 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "Local autosave and recovery",
-    "subtitle": "The browser saves the latest project to IndexedDB. Retaining older checkpoints is planned.",
+    "subtitle": "The browser saves the latest project to IndexedDB through one write queue per project. Retaining older checkpoints is planned.",
     "locale": "en",
     "quality_profile": "showcase",
     "output": "04-autosave-recovery.html"
@@ -41,7 +41,7 @@
       "col": 1,
       "type": "frontend",
       "label": "Schedule save",
-      "sublabel": "1.4 s after last edit"
+      "sublabel": "1.2 s after last edit"
     },
     {
       "id": "capture",
@@ -49,7 +49,7 @@
       "col": 2,
       "type": "frontend",
       "label": "Capture snapshot",
-      "sublabel": "No active stroke"
+      "sublabel": "Session + revision"
     },
     {
       "id": "pack",
@@ -66,7 +66,7 @@
       "col": 4,
       "type": "database",
       "label": "Write IndexedDB",
-      "sublabel": "Project by ID"
+      "sublabel": "Per-project queue"
     },
     {
       "id": "ok",
@@ -90,12 +90,12 @@
       "col": 1,
       "type": "frontend",
       "label": "Keep unsaved edits",
-      "sublabel": "Show save error"
+      "sublabel": "This project only"
     },
     {
       "id": "quota",
-      "lane": "step2",
-      "col": 2,
+      "lane": "step4",
+      "col": 4,
       "type": "database",
       "label": "Report quota limit",
       "sublabel": "Storage full",
@@ -125,7 +125,7 @@
       "col": 5,
       "type": "database",
       "label": "Confirm local save",
-      "sublabel": "Revision saved"
+      "sublabel": "Same session + revision"
     },
     {
       "id": "open",
@@ -156,7 +156,7 @@
       "col": 3,
       "type": "frontend",
       "label": "Restore document",
-      "sublabel": "Layers + artwork"
+      "sublabel": "Asks if over budget"
     },
     {
       "id": "resume",
@@ -190,6 +190,14 @@
       "label": "Last valid checkpoint",
       "sublabel": "After failed write",
       "tag": "Planned"
+    },
+    {
+      "id": "pause",
+      "lane": "step2",
+      "col": 2,
+      "type": "frontend",
+      "label": "Pause writes",
+      "sublabel": "Integrity suspect"
     }
   ],
   "edges": [
@@ -312,6 +320,13 @@
       "from": "opfs",
       "to": "confirm",
       "variant": "dashed"
+    },
+    {
+      "id": "capture-pause",
+      "from": "capture",
+      "to": "pause",
+      "variant": "dashed",
+      "label": "Pixels unsure"
     }
   ]
 }

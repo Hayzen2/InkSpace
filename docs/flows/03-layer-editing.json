@@ -3,7 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "Layer editing and history",
-    "subtitle": "Visibility gates painting. The current history holds up to 12 strokes and clears when a layer is removed.",
+    "subtitle": "Visibility and lock gate painting. Adding, removing, reordering and merging wait while a stroke or undo runs. The history holds up to 12 strokes.",
     "locale": "en",
     "quality_profile": "showcase",
     "output": "03-layer-editing.html"
@@ -28,7 +28,8 @@
       "lane": "step1",
       "col": 0,
       "type": "external",
-      "label": "Select active layer"
+      "label": "Select active layer",
+      "sublabel": "Session only, not saved"
     },
     {
       "id": "tool",
@@ -86,7 +87,7 @@
       "col": 1,
       "type": "frontend",
       "label": "Update layer",
-      "sublabel": "Apply properties"
+      "sublabel": "Also during a stroke"
     },
     {
       "id": "blocked",
@@ -102,7 +103,6 @@
       "col": 3,
       "type": "frontend",
       "label": "Unlocked?",
-      "tag": "Planned",
       "icon": "decision"
     },
     {
@@ -111,8 +111,7 @@
       "col": 4,
       "type": "frontend",
       "label": "Block edit",
-      "sublabel": "Locked layer",
-      "tag": "Planned"
+      "sublabel": "No paint, delete, merge"
     },
     {
       "id": "mix",
@@ -136,7 +135,7 @@
       "col": 1,
       "type": "frontend",
       "label": "Restore before",
-      "sublabel": "Move to redo"
+      "sublabel": "Temp raster, then swap"
     },
     {
       "id": "redo",
@@ -151,7 +150,7 @@
       "col": 3,
       "type": "frontend",
       "label": "Restore after",
-      "sublabel": "Move to undo"
+      "sublabel": "Temp raster, then swap"
     },
     {
       "id": "commands",
@@ -183,13 +182,6 @@
       "from": "tool",
       "to": "visible",
       "variant": "emphasis"
-    },
-    {
-      "id": "visible-paint",
-      "from": "visible",
-      "to": "paint",
-      "variant": "emphasis",
-      "label": "Yes"
     },
     {
       "id": "paint-pixels",
@@ -226,7 +218,7 @@
       "id": "lock-paint",
       "from": "lock",
       "to": "paint",
-      "variant": "dashed",
+      "variant": "emphasis",
       "label": "Yes"
     },
     {
@@ -294,7 +286,8 @@
       "id": "visible-lock",
       "from": "visible",
       "to": "lock",
-      "variant": "dashed"
+      "variant": "emphasis",
+      "label": "Yes"
     }
   ]
 }
