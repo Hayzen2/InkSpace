@@ -495,6 +495,33 @@ test.describe('storage failures', () => {
     await creates(p)
   })
 
+  test('a list upgraded by a later version is left alone', async ({
+    page: p,
+    context,
+  }) => {
+    await visit(p)
+    await openDialog(p)
+    await savePreset(p, 'Before')
+    await expect(button(p, 'Before')).toBeVisible()
+    const later = await another(context)
+    await later.evaluate(
+      (name) =>
+        new Promise<void>((resolve) => {
+          const open = indexedDB.open(name, 20)
+          open.onsuccess = () => {
+            open.result.close()
+            resolve()
+          }
+        }),
+      DB,
+    )
+    await savePreset(p, 'After')
+    await expect(editorAlert(p)).toContainText('Reload this page')
+    expect(await storedNames(p)).toEqual(['Before'])
+    await button(p, 'Cancel').last().click()
+    await creates(p)
+  })
+
   test('a failing recent list undoes nothing', async ({ page: p }) => {
     await p.addInitScript(() => {
       const real = Storage.prototype.setItem

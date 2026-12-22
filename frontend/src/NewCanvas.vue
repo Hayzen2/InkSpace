@@ -108,7 +108,6 @@ const invalid = computed(
   () =>
     metrics.value.error || (!name.value.trim() ? 'Enter a project name.' : ''),
 )
-// Links the field at fault to the message in the footer.
 // Whether this device has room for the canvas next to the open project. Only
 // a forecast: the engine checks again before it creates anything.
 const memoryLimit = computed(() => {
@@ -124,6 +123,7 @@ const memoryLimit = computed(() => {
 const alert = computed(
   () => invalid.value || memoryLimit.value || failure.value || problem.value,
 )
+// Links the field at fault to the message in the footer.
 const fault = (field: 'name' | 'width' | 'height' | 'dpi') =>
   (metrics.value.error ? metrics.value.field : 'name') === field &&
   invalid.value

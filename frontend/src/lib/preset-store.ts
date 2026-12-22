@@ -20,6 +20,7 @@ import {
 } from './canvas-presets'
 
 const NAME = 'inkspace-presets'
+const VERSION = 1
 const MOVED = 'moved'
 // The exact text of the earlier list, kept so damaged data can be recovered.
 type Moved = { key: typeof MOVED; text: string | null; damaged: boolean }
@@ -60,7 +61,7 @@ class PresetDatabase extends Dexie {
   meta!: Table<Moved, string>
   constructor() {
     super(NAME)
-    this.version(1).stores({ presets: '++key, position', meta: 'key' })
+    this.version(VERSION).stores({ presets: '++key, position', meta: 'key' })
   }
 }
 
@@ -69,9 +70,7 @@ function caused(error: unknown, name: string): boolean {
   const e = error as { name?: string; inner?: unknown } | undefined
   return !!e && (e.name === name || caused(e.inner, name))
 }
-// A later version of the app has upgraded the database, so this one can no
-// longer open it.
-const outdated = (error: unknown) => caused(error, 'VersionError')
+class OutdatedError extends Error {}
 
 export function createPresetStore(hooks: {
   // Another tab committed a change; the list should be read again.
@@ -115,6 +114,13 @@ export function createPresetStore(hooks: {
     const task = (async () => {
       // After a failed open or a disconnect, this tries once more.
       if (!db.isOpen()) await db.open()
+      // Dexie also opens a database that a later version of the app has
+      // upgraded. This version must not write to a format it does not know.
+      // The browser counts ten versions for each of Dexie's.
+      if (db.backendDB().version > VERSION * 10) {
+        db.close()
+        throw new OutdatedError()
+      }
       return db.transaction('rw', db.presets, db.meta, work)
     })()
     running.add(task)
@@ -149,7 +155,7 @@ export function createPresetStore(hooks: {
         ? FULL
         : db.isOpen()
           ? NOT_STORED
-          : outdated(error)
+          : error instanceof OutdatedError
             ? RELOAD
             : UNAVAILABLE
       return { ok: false, reason: 'storage', message, saved: null }
@@ -166,7 +172,10 @@ export function createPresetStore(hooks: {
         return { saved: savedPresets(list), problem: damaged ? DAMAGED : '' }
       } catch (error) {
         console.warn('Inkspace could not read canvas presets.', error)
-        return { saved: null, problem: outdated(error) ? RELOAD : UNAVAILABLE }
+        return {
+          saved: null,
+          problem: error instanceof OutdatedError ? RELOAD : UNAVAILABLE,
+        }
       }
     },
     add: (name, settings, category) =>
