@@ -1,8 +1,5 @@
-/**
- * Prototype HTTP adapters for the existing auth and project API, on the shared client.
- * NOT SELECTED: services/index.ts uses the mock adapters until real sign-in and cloud saving are built on
- * redefined contracts. Kept, with tests, so that work starts from calls known to match the API.
- */
+// Not used by the app yet: services/index.ts selects the mock adapters. Kept with
+// tests, so real cloud saving can start from calls that match the API.
 import { apiRequest } from './api-client'
 
 export type CloudProject = {
@@ -15,8 +12,8 @@ export type AuthResponse = { accessToken: string; email: string }
 
 let accessToken: string | null = sessionStorage.getItem('inkspace-token')
 
-// Only project calls carry the token. Readiness and sign-in must never send it: Spring rejects an expired
-// token even on public paths, which would make a reachable server look unavailable.
+// Only project calls carry the token. The server rejects an expired token even on
+// public paths, which would make it look unavailable.
 function authorized(): HeadersInit {
   return accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
 }

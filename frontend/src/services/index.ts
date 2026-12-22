@@ -1,10 +1,4 @@
-/**
- * The only service module components import. Adapter selection happens here and nowhere else.
- *
- * VITE_CLOUD_ADAPTER selects accounts, cloud projects and upload. Until real adapters exist the only
- * valid value is `mock` (also the default); vite.config.ts fails the build for anything else, so a typo cannot
- * ship. To add a real adapter later, accept its value here and in vite.config.ts and map it in cloudServices.
- */
+// Components import services only from here, so adapters are chosen in one place.
 import { resolveCloudAdapter, type CloudAdapter } from './adapters'
 import type { CloudServices } from './contracts'
 import { mockAuth } from './mock/auth'
@@ -26,6 +20,6 @@ export function cloudServices(adapter: CloudAdapter): CloudServices {
 
 export const services = {
   ...cloudServices(resolveCloudAdapter(import.meta.env.VITE_CLOUD_ADAPTER)),
-  /** Always the real API. Without a backend it simply reports `unavailable`. */
+  // Always the real API. Without a backend it reports `unavailable`.
   health: httpHealth,
 }

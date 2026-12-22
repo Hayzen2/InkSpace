@@ -1,7 +1,5 @@
-/**
- * Accepted VITE_CLOUD_ADAPTER values. No imports, so vite.config.ts can validate the setting at build time.
- * `http` is rejected until real account and cloud-project adapters exist, so a build can never select them early.
- */
+// Accepted VITE_CLOUD_ADAPTER values. This file has no imports, because
+// vite.config.ts also uses it to refuse an unknown value at build time.
 export const CLOUD_ADAPTERS = ['mock'] as const
 export type CloudAdapter = (typeof CLOUD_ADAPTERS)[number]
 

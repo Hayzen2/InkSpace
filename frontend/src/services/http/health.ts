@@ -1,10 +1,10 @@
 import { ApiError, READINESS_TIMEOUT_MS, apiRequest } from './api-client'
 import type { BackendStatus, HealthService } from '../contracts'
 
-type ActuatorBody = { status?: unknown; components?: unknown }
+type HealthReport = { status?: unknown; components?: unknown }
 
-/** Actuator's readiness JSON: a string `status` and no problem-details markers. */
-function isActuator(body: unknown): body is ActuatorBody {
+// Tells a health report from an API error, which can also have a `status`.
+function isHealthReport(body: unknown): body is HealthReport {
   if (!body || typeof body !== 'object') return false
   const value = body as Record<string, unknown>
   return (
@@ -14,12 +14,8 @@ function isActuator(body: unknown): body is ActuatorBody {
   )
 }
 
-/**
- * Real readiness adapter: GET /api/health/readiness with a 5 s timeout.
- * 200 + UP → available; 503 + Actuator body → degraded (server up, a dependency down); anything else
- * (network error, timeout, proxy 502/504, 500, non-Actuator body) → unavailable. Health and proxy responses
- * are never read as problem details.
- */
+// Status 503 with a health report means the server runs but a dependency is down.
+// Without a report the answer may come from a proxy, so the server is unavailable.
 export const httpHealth: HealthService = {
   async readiness(signal) {
     try {
@@ -27,14 +23,14 @@ export const httpHealth: HealthService = {
         signal,
         timeoutMs: READINESS_TIMEOUT_MS,
       })
-      return isActuator(body) && body.status === 'UP'
+      return isHealthReport(body) && body.status === 'UP'
         ? 'available'
         : 'unavailable'
     } catch (e) {
       if (e instanceof ApiError) {
         if (e.kind === 'aborted')
           throw new DOMException('Readiness check cancelled', 'AbortError')
-        if (e.kind === 'http' && e.status === 503 && isActuator(e.body))
+        if (e.kind === 'http' && e.status === 503 && isHealthReport(e.body))
           return 'degraded'
       }
       return 'unavailable' satisfies BackendStatus
