@@ -161,6 +161,12 @@ Each top-level checkbox represents one specification. The nested scope items pre
   - WASM Processing Optimization: Batched samples, reduced memory transfers. (Original F072)
   - GPU-Accelerated Rendering: WebGL2/PixiJS, context recovery, renderer fallback. (Original F073)
   - Large Canvas Optimization: Memory budgeting, large documents, multilayer performance. (Original F074)
+  - Deferred from F002: measurements the F002 machine could not make safely (see `specs/002-document-raster-engine/verification-log.md`).
+    - Calibrate the raster budget ceiling. It is 1 GiB as an approved provisional choice, not a measured safe limit. Run the bounded capacity workload (W5) in each browser and apply the rule in the F002 design (§6.4).
+    - Measure device capacity on low-memory and mobile devices, including Safari's total canvas limit.
+    - Run the large-document stroke workload (W3) with partial and forced full frames.
+    - Compare stroke timing (frame pacing, long tasks, stroke-end latency) with the pre-F002 baseline over five runs, for W1–W3.
+    - Run the open-and-dispose workload (W4) and check that the JS heap returns to its starting level.
 
 - [ ] **F030 — Production Security, Deployment and Recovery**
   - Application Security: Production authentication, validation, rate limits, secure configuration. (Original F075)

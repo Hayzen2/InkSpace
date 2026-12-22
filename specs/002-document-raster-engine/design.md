@@ -5,7 +5,7 @@
 | Specification | [spec.md](spec.md) |
 | Plan | [implementation-plan.md](implementation-plan.md) |
 | Baseline | `main` at `c86eec7` |
-| Status | Revision 3. D1–D9 approved on 2026-12-21 with targeted corrections, applied here. `B_max` awaits gate G1. |
+| Status | Revision 4: matches the implementation. D1–D9 approved on 2026-12-21. Under the scope adjustment of 2026-12-22 (spec §16), `B_max` is the approved provisional 1 GiB ceiling and the §6.4 calibration moves to F029. |
 
 Diagram convention: **solid** nodes exist in `c86eec7`; **dashed** nodes are proposed by F002.
 
@@ -345,7 +345,7 @@ export function budgetFor(maxBytes: number, deviceMemoryGiB?: number): number
 export type CanvasSource = (width: number, height: number) => { canvas: CanvasLike; ctx: ContextLike } | null
 export function createRasterFactory(options: { budget: number; createCanvas: CanvasSource }): RasterFactory
 export function createCanvasRasterFactory(budget: number): RasterFactory   // document.createElement('canvas')
-export const RASTER_BUDGET_DEV: number   // 1 GiB: development configuration until gate G1, not a verified limit
+export const RASTER_BUDGET_CEILING: number   // 1 GiB: approved provisional ceiling, not a measured safe limit
 ```
 
 Allocation probe: create the canvas, check the context and size, write and read back the far-corner pixel, clear it; on failure set the canvas to 0 × 0 and throw. One 1-pixel readback per allocation.
@@ -357,6 +357,8 @@ Allocation probe: create the canvas, check the context and size, write and read 
 `estimate()` returns *estimated raster bytes* for the spec FR-MEM-01 table. They count pixel buffers only and are not memory measurements: browsers may keep both a GPU texture and a CPU copy of a canvas (especially after `getImageData`), allocate decode buffers, keep history PNG strings (reported separately in `stats().historyBytes`) and add their own overhead. A browser can also end the tab before any JavaScript check runs; the probe only catches failures the browser reports. The budget reduces risk; it cannot guarantee safety.
 
 ### 6.4 Choosing `B_max`
+
+**Current value.** `B_max` is 1 GiB, an approved provisional engineering decision (spec §16). The calibration below is the method for F029, where it is deferred; F002 ships without it. The harness keeps W5 so F029 can run it unchanged.
 
 Plan T02 runs W5, a bounded capacity workload, in each browser on the reference machine. It never tries to exhaust the browser or the host.
 
@@ -375,9 +377,9 @@ A step is *safe* in a browser if every allocation and probe succeeded, the page 
 
 `B_max = roundDown256MiB(min(S_chromium, S_firefox, S_webkit, 1 GiB))`
 
-- **No minimum clamp.** If the result is lower than a default canvas needs, G1 reports it rather than raising it.
+- **No minimum clamp.** If the result is lower than a default canvas needs, F029 reports it to the user rather than raising it.
 - **No headroom beyond the ceiling.** Raising `B_max` above 1 GiB needs new measurements and the user's approval.
-- **What G1 receives.** The ratios `r_browser` go to G1 with the value, so the user can see how much real memory a budget of `B_max` implies (about `r × B_max`).
+- **What the user receives.** The ratios `r_browser` go to the user with the value, so the user can see how much real memory a budget of `B_max` implies (about `r × B_max`).
 - **Device memory.** Where `navigator.deviceMemory` exists (Chromium), `budgetFor` lowers *B* to a quarter of that rough, capped device indicator. It is not a reading of free memory.
 - **Not measurable.** Mobile Safari's total canvas limit cannot be measured in Playwright; that remains a documented limitation.
 
@@ -500,7 +502,7 @@ Clearing, background fill, per-layer drawing and the checkerboard exist today at
 
 ### 8.2 Preview cache
 
-Keys are `layerId|width` or `doc|width`. A layer entry stores the layer `version`; the document entry stores `visualVersion`. `preview()` returns the stored URL when the version matches; otherwise it encodes on a temporary factory raster (released immediately) and replaces the entry. `evict(layerId)` runs on layer removal; `attach()` and `dispose()` clear all entries. Widths in use are 48 (thumbnails) and 360 (navigator and autosave), so the cache holds at most layers × 2 + 2 entries.
+Keys are `layerId|width` or `doc|width`. A layer entry stores the layer `version`; the document entry stores `visualVersion`. `preview()` returns the stored URL when the version matches; otherwise it encodes on a temporary factory raster (released immediately) and replaces the entry. `evict(layerId)` runs on layer removal; `attach()` and `dispose()` clear all entries. Widths in use are 48 (thumbnails) and 360 (navigator and autosave), so the cache holds at most layers × 2 + 2 entries. While a stroke or a restore runs, `engine.preview()` passes `keepCached`, so panels that re-render mid-stroke get the last cached image instead of an encode; the fresh encode happens once, after the document change at the end. This keeps a stroke at one thumbnail and one document preview encode.
 
 ## 9. Dirty-region strategy
 
@@ -760,7 +762,7 @@ sequenceDiagram
 |---|---|---|
 | D1 | One Canvas 2D buffer per layer behind `RasterSurface` | Approved |
 | D2 | Display backing store at document resolution; no DPR scaling | Approved |
-| D3 (rev. 3, budget injected) | Estimated raster bytes: steady state and per-operation peaks over live bytes, so temporary and in-flight rasters count (spec FR-MEM-01); budget `B = min(B_max, deviceMemory ÷ 4)`, with `deviceMemory` a rough device indicator that only lowers *B*; `B_max` from bounded capacity steps by the §6.4 rule, no minimum clamp, 1 GiB evaluation ceiling, fixed at gate G1; growth refused before preparation; existing oversized projects open only after an explicit confirmation on every open, with all other protections; export always allowed | Approved with corrections (2026-12-21); `B_max` at G1 |
+| D3 (rev. 3, budget injected) | Estimated raster bytes: steady state and per-operation peaks over live bytes, so temporary and in-flight rasters count (spec FR-MEM-01); budget `B = min(B_max, deviceMemory ÷ 4)`, with `deviceMemory` a rough device indicator that only lowers *B*; `B_max` from bounded capacity steps by the §6.4 rule, no minimum clamp, 1 GiB ceiling; growth refused before preparation; existing oversized projects open only after an explicit confirmation on every open, with all other protections; export always allowed | Approved with corrections (2026-12-21); 1 GiB approved as provisional `B_max` and calibration deferred to F029 (2026-12-22) |
 | D4 | No Rust source change; WASM brush-only | Approved |
 | D5 | No workers, OffscreenCanvas rendering or WebGL | Approved |
 | D6 | Active layer is session state; removal selects the neighbour | Approved |
@@ -777,13 +779,13 @@ sequenceDiagram
   - Execution time: per-frame composite duration (`inkspace:composite`) and long-task durations (`PerformanceObserver` for `longtask`, Chromium), recorded separately. Main-thread busy time is the length of the union of both sets of intervals, so a composite inside a long task is counted once. Stroke-end latency.
   - Frame pacing: rAF intervals (median, p95, count over 33 ms).
   - Memory: `stats()` (live rasters, steady and peak estimates, history bytes); Chromium JS heap through CDP `Performance.getMetrics` after `HeapProfiler.collectGarbage`.
-- **Full vs incremental**: W3 runs twice per repetition, with the flag `'1'` and `'full'`, on the same build.
+- **Full vs incremental**: every stroke workload runs with the flag `'1'` and `'full'` on the same build. F002 uses W1 and W2; W3 is deferred to F029.
 - **Baseline**: T02 runs the harness on the branch before any source change (identical to `c86eec7`). Work counters and composite measures do not exist there, so baseline comparisons use only frame pacing, total long-task duration and stroke-end latency, which both builds produce.
 - **Repetitions**: five; medians and coefficient of variation; *N* per spec §8. The composite threshold *N_c* comes from the five forced-full runs of the F002 build.
 - **Claims**: only the comparisons in spec NFR-PERF-08 support an improvement claim; everything else is reported as an observation.
 - **Record**: raw JSON per run under `specs/002-document-raster-engine/perf/`; environment table in the verification log.
 - **Host guard**: a stroke workload or W4 is skipped, and recorded as skipped, when twice its estimated raster bytes exceed half the memory available at its start; W5 uses the stricter floor of §6.4. A skipped workload has no result, and it never counts as a pass.
-- **Escalation**: if NFR-PERF-01 or -02 fails, or W5 shows that the budget would block representative projects, record the data and return to the user before continuing (possible F029 tiles).
+- **Escalation**: if NFR-PERF-01 fails, record the data and return to the user before continuing. W5 and NFR-PERF-02 belong to F029, which also decides on tiles if the calibrated budget would block representative projects.
 
 ## 18. Persistence compatibility
 
@@ -853,7 +855,8 @@ Firefox: spec NFR-REL-04.
 | `studio.ts`, `App.vue`, `Workspace.vue`, `Layers.vue` | §12 |
 | `lib/save-queue.ts` | New, §12 |
 | `lib/projects.ts` | None: storage calls stay; ordering wraps them |
-| `input.ts`, Pinia, CSS, other components | None |
+| `input.ts` | Shows "Choose a visible, unlocked layer" only when the active layer is hidden or locked, not when a stroke is refused because an edit is finishing or was cut short by a failed brush write |
+| Pinia, CSS, other components | None |
 | `playwright.config.ts` | Ignore `tests/perf/**` unless `PERF=1` and `tests/compat.spec.ts` unless `COMPAT_BASE_URL` is set |
 | `CLAUDE.md` | Spec table rows and commands for `engine`, `compat`, `perf` |
 | Rust | Tests only |

@@ -114,7 +114,9 @@ The deterministic counters confirm that the baseline redraws every layer over th
 
 ### Gate G1 status
 
-No capacity step could be measured, so the design §6.4 rule yields no value: `S_browser` = 0 for every browser because no step ran, not because a step failed. No `B_max` can be recommended from evidence yet. See the G1 report.
+No capacity step could be measured, so the design §6.4 rule yields no value: `S_browser` = 0 for every browser because no step ran, not because a step failed.
+
+**Update 2026-12-22:** the user removed G1 as a mandatory gate (spec §16). The 1 GiB `RASTER_BUDGET_CEILING` is an approved provisional engineering decision, not a measured safe limit. W3, W4 and W5 and the calibration are **deferred to F029**; they have no result and are not counted as passed.
 
 ## T09 — Engine lifecycle
 
@@ -224,7 +226,7 @@ Runs (2026-12-22):
 - The inverse test, WASM build: fails at the footer check, as intended.
 - The inverse test, preview build: Chromium, Firefox and WebKit, 3 of 3.
 
-**Pending:** the acceptance run against `docker compose up --build`, when memory allows.
+**Stack run (remote, 2026-12-22):** the user authorized running the stack in CI instead of locally. Dispatched run **50952001457** on `7caef47`: every job succeeded. The `stack` job built the frontend image from branch source, which compiles the brush with `wasm-pack build --release` inside Docker, started the compose stack, and ran `tests/stack` on Chromium: **4 passed** (the smoke test and the three WASM tests). This is the same evidence as the local plan: the grain test checks the Rust brush's pixel signature, not only the footer label. The Canvas 2D fallback was verified separately by the inverse test in `engine.spec.ts` on three browsers and by the fault cases above. The stack run on the final commit is under "Final verification".
 
 ## T14 — Compatibility in both directions
 
@@ -296,8 +298,146 @@ The visual spec passed in every run on Chromium. No baseline image changed: `git
 |---|---|---|
 | Firefox `engine` "renaming the open project while a save is in flight" (T12): stuck on "Opening library…" after `goto('/')` | Same signature (same wait, same stuck state on the first IndexedDB read) in baseline matched run B3. Rate in alternated matched runs: baseline 1 in 3 runs, F002 0 in 3 (0 in 5 counting runs 2 and 3). F002 does not change that code path. 5 of 5 alone. | **pre-existing** |
 | Chromium `engine` "choosing the open project…" (T16 run 1) | A race in the new test; fixed in `7aa09d6`; 0 failures in the 5 F002 runs since | test defect, fixed |
-| Firefox `controls` "interaction states light 1440" (T11): "Saved locally" not visible 5 s after opening the Red Fuji sample; status "Saving…" | Did not recur. 0 in 3 alternated F002 runs and 0 in runs 2 and 3; 0 in the alternated baseline runs. `--repeat-each=5` alone: F002 40 of 40, baseline 40 of 40. Matched timing (T11) shows no slowdown. The baseline has not yet shown this exact signature, which the rule requires for *pre-existing*. | **unresolved** |
+| Firefox `controls` "interaction states light 1440" (T11): "Saved locally" not visible 5 s after opening the Red Fuji sample; status "Saving…" | Did not recur. 0 in 3 alternated F002 runs and 0 in runs 2 and 3; 0 in the alternated baseline runs. `--repeat-each=5` alone: F002 40 of 40, baseline 40 of 40. Matched timing (T11) shows no slowdown. The baseline has not shown this exact signature, which the rule requires for *pre-existing*. | **known unresolved intermittent test issue** |
 
-The unresolved failure keeps T16 open. Next step: more alternated runs, or a repeat of `controls` alongside the full suite on both builds, when the machine is quiet enough to give comparable load.
+**Save lifecycle review for the Firefox failure.** The trace showed the IndexedDB `put` for the sample still pending when the 5 s wait ended. On F002, opening a sample saves through the per-project queue; the queue only orders writes to the same project, so with one project open nothing waits ahead of the write. The 1.2 s autosave timer that fires during an open joins the save already in flight instead of starting another. The status changes to "Saved locally" only when that write resolves, and the result applies because the session and revision still match. The baseline build runs the same `put` without a queue. No path was found where F002 holds the write or drops its result. The failure was not reproduced in 6 matched full-suite runs and 80 targeted repetitions. Following the user's instruction, no assertion was weakened and no delay or retry was added; it stays recorded here as a known unresolved intermittent test issue, not as pre-existing.
 
 Other checks: `npm run build`, `npm test` (230), lint and format pass. Rust is unchanged since T10, where `cargo test` passed 5 in Docker; it was not re-run.
+
+## Scope adjustment (2026-12-22)
+
+The user changed the gates (spec §16):
+
+- **G1 removed.** The 1 GiB `RASTER_BUDGET_CEILING` is an approved provisional engineering decision. All memory protections stay and are tested: the device-dependent reduction (`budgetFor`), the injected budget, steady and peak accounting, allocation probes, the over-budget confirmation and disposal.
+- **G2 narrowed** to what this machine can verify safely (T15 below).
+- **Deferred to F029:** W3, W4, W5, the `B_max` calibration, device capacity measurements, the W2 timing comparisons, and the timing parts of NFR-PERF-02…04.
+
+Statuses used from here on: **verified**, **failed**, **skipped** (could not run, no result) and **deferred** (moved to F029 by the user). Skipped and deferred work is never counted as passed.
+
+## Code review findings (final review)
+
+The branch was reviewed for ownership, cancellation, stale opens, atomic replacement, renderer rollback, autosave, WASM compute and commit, recovery after failed writes, budget enforcement, listeners and disposal, and duplicated state.
+
+| Finding | Fix | Evidence |
+|---|---|---|
+| Panels re-encoded previews mid-stroke: the session state change at the start of a stroke re-rendered the layers panel and navigator, so W1/W2 did 5 encodes per stroke instead of 3 | `0197c9b`: `engine.preview()` keeps the cached image while a stroke or undo runs; the change at the end encodes once | New unit test "are not encoded again until the stroke ends" failed before the fix; counting passes now show 3 encodes per stroke for W1 and W2 |
+| "Choose a visible, unlocked layer" appeared when a stroke was refused for other reasons: an edit still finishing, or a first dab whose write failed | `b85e56f`: the message shows only when the active layer is hidden or locked | `engine.spec.ts` asserts the message for hidden and locked layers; `tests/stack/wasm.spec.ts` asserts it is absent after a brush fault |
+| The budget constant's name (`RASTER_BUDGET_DEV`) implied a temporary value | `c093020`: renamed `RASTER_BUDGET_CEILING`, with a comment that it is provisional and not a measured limit | build, unit tests |
+| The spec requires every cell of the state table (open, stroke, structural and property edits, metadata, active layer, undo, serialize, export, preview, pick, dispose × six states) to be tested; only some cells were | `6781e75`: one generated test per cell (67 tests). It found that `pick` returned a colour with no document and did not throw after dispose; `pick` now returns nothing with no document and throws once closed, and the picker keeps the current colour | the new `DrawingEngine lifecycle table` tests; the two `pick` cells failed before the fix |
+| The perf harness compared forced full frames only for W3, which is deferred | `e770846`: every stroke workload runs with flags `'1'` and `'full'` | the counting results below |
+
+Reviewed with no change needed: open generations and `releaseInflight` (a superseded open releases before the next allocates); renderer rollback re-attaching the previous document; merge and restore through a temporary raster; history entries moving only on commit; the two-phase brush (compute failure falls back to Canvas 2D, commit failure restores the layer, a failed restore marks integrity suspect and pauses writes); the per-project save queue and session or revision checks; budget checks before preparation; listener removal and raster release in `dispose()`. No spec or task ids appear in source comments (`grep -rnE "(FR|NFR|AC|INV)-[0-9]|\bT[0-9]{2}\b|F002" frontend/src` finds only an SVG path command in `BrushPanel.vue`).
+
+## T15 — Performance and memory verification (narrowed G2)
+
+Chromium, F002 build at `e770846` (bundle `index-OYEDWyN-.js`) on port 4174, one worker. Raw JSON in [perf/f002/](perf/f002/).
+
+### Work counters (supported comparison)
+
+| Workload | Composited px, flag `'1'` | Composited px, flag `'full'` | Partial ÷ full | Baseline composited px | Encodes per stroke F002 / baseline |
+|---|---|---|---|---|---|
+| W1 (1280 × 800, 1 layer) | 282,569 | 614,400,000 | 0.046 % | 614,400,000 | 3 / 3 |
+| W2 (2560 × 1440, 4 layers) | 1,381,472 | 8,847,360,000 | 0.016 % | 8,847,360,000 | 3 / 6 |
+
+The forced full frames match the baseline exactly, which confirms that the counting pass measures the same work on both builds. Pixel equality of partial and full frames is verified by the renderer property tests on a pixel-accurate fake and by the whole-canvas comparisons in `engine.spec.ts` on three browsers.
+
+**Honest note:** one earlier counting attempt (W1, flag `'full'`) failed, and its error was not captured: only the summary line was printed, and `test-results` was overwritten by the next run. The immediate rerun passed 4 of 4, and this pass was run again on the final build with the same result. The cause of that one failure is unknown.
+
+### Memory accounting (W2 `stats()` after the stroke)
+
+`live` 4, `liveBytes` 58,982,400 (4 × 2560 × 1440 × 4), `steadyBytes` 73,728,000 (with the display), `peakBytes` 96,665,600, `budget` 1,073,741,824, `historyBytes` 310,806. Values match the spec FR-MEM-01 table.
+
+### Timing (observation only; comparisons deferred to F029)
+
+One timing run per flag on the F002 build, set against the baseline run 1. Free memory was 1.5–2.7 GiB and differed between runs, so these numbers support no claim.
+
+| Workload, flag | Frame p50 / p95 (ms) | Frames over 33 ms | Long tasks (ms) | Composite total (ms) | Stroke end (ms) |
+|---|---|---|---|---|---|
+| W1 baseline | 16.7 / 16.8 | 0 | 0 | — | 33.6 |
+| W1 F002 `'1'` | 16.7 / 16.7 | 0 | 0 | 26.6 | 32.8 |
+| W1 F002 `'full'` | 16.7 / 16.8 | 0 | 0 | 32.9 | 33.3 |
+| W2 baseline | 16.7 / 16.8 | 21 | 61 | — | 67.1 |
+| W2 F002 `'1'` | 16.7 / 16.7 | 0 | 0 | 71.4 | 36.3 |
+| W2 F002 `'full'` | 16.7 / 16.8 | 0 | 0 | 4,381 | 41.6 |
+
+### Narrowed G2 checklist
+
+| Check | Status | Evidence |
+|---|---|---|
+| Partial rendering equals full rendering | verified | renderer property tests (all blend modes, transparency, erasing, overlaps); `engine.spec.ts` whole-canvas comparisons on three browsers |
+| Dirty regions reduce compositing work | verified | table above: 0.046 % and 0.016 % of full-frame pixels |
+| Preview caching is efficient | verified | renderer cache tests; 3 encodes per stroke (baseline W2: 6) |
+| Memory accounting is correct | verified | `raster.test.ts` peak table per operation; W2 `stats()` |
+| Allocation failures are handled | verified | `releases decoded rasters when an allocation fails part way`, `merges atomically and keeps both layers when the result cannot be allocated`, `keeps the layer when the temporary raster cannot be allocated`, `refuses to grow past the memory budget before allocating`, `fails the n-th allocation with the memory message and changes nothing` |
+| Cleanup after successful, failed and cancelled operations | verified | `releases a superseded open synchronously and never commits it`, `keeps the previous document when an open fails`, `cancelPendingOpen keeps the current document…`, `a failed renderer rollback still releases the candidate…`, `dispose is final, idempotent and silent afterwards`, `an open that is decoding when the engine is disposed resolves as disposed`; `engine.spec.ts` `25 new canvases in a row…` |
+| No leaks detected by the tests | verified | `adding, duplicating and removing keep the raster count exact`; the failure-path tests assert the live raster count after each path |
+| NFR-PERF-02 (W3), NFR-PERF-03/04 timing, W4 heap, W5 capacity | deferred to F029 | — |
+
+## Acceptance criteria evidence
+
+Statuses: **verified**, **deferred** (moved to F029 by the user), **known issue** (recorded, not passed). Unit tests are Vitest in `frontend/src`; E2E names are in `frontend/tests`.
+
+| AC | Status | Evidence |
+|---|---|---|
+| AC-01 | verified | Final verification below: build, Vitest, lint, format, Rust in CI, full Playwright suite on three browsers with no assertion changes to existing specs. The Firefox "Saving…" item is a known unresolved intermittent test issue (AC-45) |
+| AC-02 | verified | `rejects non-finite opacity, wrong types, unknown blends and ids without change`, `clamps opacity`, `rejects invalid documents` |
+| AC-03 | verified | `refuses editing with no document and ignores harmless calls`; the empty column of the lifecycle table |
+| AC-04 | verified | `trims titles, rejects empty titles, sets and removes cloudId`; E2E `renaming the open project in the library updates the tab and the next save` |
+| AC-05 | verified | every engine test runs with `checkInvariants: true`; `reports every breach` |
+| AC-06 | verified | `DrawingEngine lifecycle table`: 66 cells plus `open from each state` |
+| AC-07 | verified | `releases a superseded open synchronously and never commits it`, `ignores a superseded open whose decode rejects late`, `a superseded open request never commits its engine open`; E2E `rapid switching between three projects…`, `rapid tab switching opens only the last project` |
+| AC-08 | verified | `keeps the previous document when an open fails`, `releases decoded rasters when an allocation fails part way`, `a failed renderer attach with a working rollback shows the old document again`, `a failed renderer rollback still releases the candidate and keeps the document` |
+| AC-09 | verified | `merges atomically and keeps both layers when the result cannot be allocated`, `keeps the layer and the history entry when decoding the snapshot fails`, `keeps the layer when the temporary raster cannot be allocated` |
+| AC-10 | verified | `dispose is final, idempotent and silent afterwards`, `an open that is decoding when the engine is disposed resolves as disposed`, `a restore overtaken by dispose changes nothing`, renderer `cancels the frame and ignores later invalidations`; disposed column of the table |
+| AC-11 | verified | `refuses structural edits during a stroke but allows property edits`, `property edits during a stroke keep the stroke on its layer`, `refuses structural edits while opening…` |
+| AC-12 | verified | `reports document and session changes on separate channels`, `a stroke with pixels records one history entry and one document change`, `a stroke wholly outside records no history and no document change`; E2E `selecting a layer updates the panel immediately and keeps the document saved` |
+| AC-13 | verified | `counts live rasters and bytes…`, `release is idempotent…`, `fails the n-th allocation…`, `treats a failed probe as an allocation failure…`, `adding, duplicating and removing keep the raster count exact` |
+| AC-14 | verified | `matches the peak table for every operation`, `includes live temporary and in-flight rasters` |
+| AC-15 | verified | `refuses to grow past the memory budget before allocating`; E2E `resize beyond the budget is refused before any change` |
+| AC-16 | verified | `refuses an over-budget open unless the user accepted it`, `asks every time an existing project is over budget, and opens it when accepted`; E2E `over-budget import asks every time and cancel changes nothing` |
+| AC-17 | verified | E2E `a failed open writes only the pre-switch save of the current document`, `over-budget import asks every time…` (IndexedDB compared) |
+| AC-18 | verified | `stats()` fields in the W2 counting result (T15) and engine tests |
+| AC-19 | verified | `composites visible layers bottom to top with opacity and blend`, `skips hidden and zero-opacity layers`, `fills opaque backgrounds and only clears for transparent` |
+| AC-20 | verified | E2E `normal compositing matches the reference within 2 levels` on three browsers |
+| AC-21 | verified | `equal a full composite for random edits, blends, opacity and erasing`; E2E `partial frames equal a full redraw on a … background` on three browsers |
+| AC-22 | verified | `clips fractional rectangles outward…`, `schedules nothing for empty or outside rectangles…`, `schedules only one frame at a time`, `merges invalidations before a frame into one rectangle` |
+| AC-23 | verified | `leaves the context state as it found it`, `stamping leaves context state unchanged` |
+| AC-24 | verified | `cancels the frame and drops the previous pending rectangle`, `resizes the display only when the size changes and renders at once` |
+| AC-25 | verified | `are reused until the layer version changes`, `reuse the document preview…`, `are removed by evict, attach and dispose`, `never hold more than two widths…`, `are not encoded again until the stroke ends`; 3 encodes per stroke (T15) |
+| AC-26 | verified | geometry tests (`maps zoomed and panned boxes`, `returns null for zero, negative or non-finite boxes`); E2E `device scale factor 2 maps the pointer…`, `zooming during a stroke…` |
+| AC-27 | verified | `clips a footprint from outside that overlaps the edge…`, `footprint overlapping the edge from outside paints inside`; Cargo edge tests (CI); E2E `a footprint overlapping the edge paints only inside` |
+| AC-28 | verified | `returns null when the module is missing…`, `compute failure paints the segment once with Canvas 2D`, `commit failure aborts the stroke…`, `commit failure with a failed restore marks integrity suspect…`, `drawing continues on Canvas 2D after a fallback`; stack fault tests |
+| AC-29 | verified | stack `a wide default-brush dab shows the brush grain inside it` in dispatched CI runs (T13 and final verification) |
+| AC-30 | verified | E2E `a stroke changes only the layer active at its start`; `property edits during a stroke keep the stroke on its layer` |
+| AC-31 | verified | E2E `artwork survives theme, inspector, drawer, focus mode, dialogs and window resizing` |
+| AC-32 | verified | `info returns plain objects without rasters`; `vue-tsc` |
+| AC-33 | verified | save-queue, autosave and open-request tests; E2E `an older save finishing after a newer one…`, `a stale save never marks the document saved`, `renaming the open project while a save is in flight…`, `autosave due during a stroke waits…` |
+| AC-34 | verified | E2E `engine start failure shows a message and keeps the library usable`; `shows the missing-engine message instead of failing with a type error` |
+| AC-35 | verified | `opens the baseline fixture with its ids…`, `saves the fixture unchanged…`; E2E `the baseline fixture project looks the same…`; `compat.spec.ts` against the baseline build (T14) |
+| AC-36 | verified (narrowed) / deferred | NFR-PERF-01 on W1 and W2 and NFR-PERF-05 verified (T15); instrumentation tests `write no performance entries when instrumentation is off`, `measure each frame when on and clear their entries after 2000`. NFR-PERF-02…04 and W3 deferred to F029 |
+| AC-37 | verified / deferred | cleanup and raster counts verified (T15 checklist); budget injected; `keeps the provisional ceiling at 1 GiB`, `lowers the budget to a quarter of device memory…`, `low device memory still allows default canvases`. Calibration and W4 heap check deferred to F029 |
+| AC-38 | verified | E2E `drawing and export work offline without a backend`; `foundation` |
+| AC-39 | verified | `visual` spec on Chromium in every run with no baseline change; `studio` and `recovery` accessibility and layout-shift checks |
+| AC-40 | verified | T17 below: diagram sources updated and SVGs re-rendered |
+| AC-41 | verified | final verification below: clean export of the tree, branch CI and the dispatched stack job on the final commit |
+| AC-42 | verified | `ignores a superseded open whose decode rejects late`, `an open whose decode rejects after dispose resolves as disposed`, `a restore overtaken by an open changes nothing`, `a brush abort overtaken by an open reports nothing` |
+| AC-43 | verified | open-request tests; E2E `choosing the open project while another one loads keeps it…`, `rapid switching between three projects…` |
+| AC-44 | verified | `commit failure with a failed restore marks integrity suspect and never says the stroke was undone`, `pauses writes while the document integrity is suspect`; stack `writes stay paused while integrity is suspect`, `a failed brush write is undone when the restore succeeds` |
+| AC-45 | verified, with one known issue | T16 classification: one pre-existing failure, one test defect fixed, one known unresolved intermittent test issue; no F002 regression |
+
+
+## Final verification
+
+### Local (2026-12-22, code at `068c2a0`)
+
+| Check | Result |
+|---|---|
+| `npm run build` (vue-tsc and Vite) | pass, bundle `index-Bb12Ssiv.js` |
+| `npm test` (Vitest) | 17 files, 298 tests passed |
+| `npm run lint`, `npm run format:check` | pass |
+| Full Playwright suite, Chromium, Firefox and WebKit, 2 workers, against the served final build on port 4174 (served and built bundles checked to match) | **206 passed**, 0 failed, 3.8 min; free memory 2.5 GiB at the start |
+| Visual spec (Chromium) | passed in that run; no baseline file changed |
+| Clean environment: `git archive HEAD` into an empty folder, then `npm ci`, build, test, lint and format there | all pass (298 tests) |
+| Rust `cargo test` and the WASM build | not run locally (the native MSVC linker fails on this machine); covered by CI below |
+
+The Firefox "Saving…" issue did not occur in this run.

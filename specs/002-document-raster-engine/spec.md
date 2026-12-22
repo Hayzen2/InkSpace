@@ -6,7 +6,7 @@
 | Backlog source | [`docs/tasks.md`](../../docs/tasks.md) |
 | Companion documents | [design.md](design.md) · [implementation-plan.md](implementation-plan.md) |
 | Suggested branch | `feat/002-document-raster-engine` |
-| Status | Revision 3. Architecture and D1–D9 approved on 2026-12-21 with targeted corrections, which this revision applies. Gate G1 (`B_max`) stays pending until the bounded capacity measurement can run; implementation continues with an injected budget, and F002 is not complete until the performance and memory verification passes. Nothing here is implemented unless marked **Existing**. |
+| Status | Revision 4: implemented. Architecture and D1–D9 approved on 2026-12-21; the scope adjustments of 2026-12-22 (§16) replace gate G1 with an approved provisional 1 GiB ceiling and limit the mandatory performance verification to workloads this machine supports. Hardware-intensive measurements move to F029. Requirement status is in §14 and in the evidence table of [verification-log.md](verification-log.md). |
 | Audit date | 2026-12-21, against `main` at `c86eec7` (F001 merge, CI run 50732664082 green) |
 
 Status markers: **Existing (verified)** — present and exercised by a passing check; **Existing (unverified)** — present, no check exercises it; **Partial** — present but incomplete or fragile; **Mocked** — simulated in the UI only; **Missing**; **Proposed** — added or changed by F002.
@@ -264,11 +264,10 @@ No backend, database, migration, MinIO or API change.
 
 - **FR-MEM-02.** The budget *B* is `min(B_max, navigator.deviceMemory × 1 GiB ÷ 4)` where `deviceMemory` exists, else `B_max`.
   - `navigator.deviceMemory` is a rough indicator of installed memory: Chromium rounds it and caps it at 8. It says nothing about the memory free at run time. It can only lower *B*, never raise it.
-  - `B_max` is fixed at gate G1 from the bounded capacity measurements of plan T02, using the rule in design §6.4.
-  - Until then, 1 GiB is an evaluation ceiling and a development configuration only, not a verified production limit. No measurement goes above it, and `B_max` cannot exceed it without new evidence the user approves.
+  - `B_max` is 1 GiB (`RASTER_BUDGET_CEILING`). This is an **approved provisional engineering decision** (2026-12-22), not a measured limit that is safe in every browser. Calibrating it from capacity measurements on real devices is deferred to F029 (§16).
   - The budget is injected into the raster factory, never read from a global. Tests use small budgets and small allocations to exercise accounting, allocation failures, disposal and enforcement, so no test depends on the production value.
   - No limit is inferred from a capacity step that did not run. A skipped step is recorded as skipped, separately from a failed one.
-  - No minimum clamp applies: if the measured safe level is below a value that default canvases need, that is reported at G1 instead of being raised.
+  - No minimum clamp applies.
 - **FR-MEM-03.** Growth operations (new canvas, resize canvas, add, duplicate, merge) are checked against *B* before any preparation — for resize, before the current layers are serialized; for new canvas, before the blank document is built. If the peak exceeds *B*, the operation is refused with "This needs about X MiB of canvas memory, more than the Y MiB this browser allows Inkspace. Use fewer or smaller layers." and nothing changes.
 - **FR-MEM-04.** Opening an existing project (library, import, tab switch, recovery) whose peak exceeds *B* asks for confirmation: "This project needs about X MiB of canvas memory, more than the Y MiB limit. Opening it may make this tab slow or close it. Your saved copy is not changed. Open anyway?" Cancel leaves everything unchanged. Confirm opens it with every other protection active (atomic open, allocation probe, generation checks). The question is asked on every such open; there is no stored bypass.
 - **FR-MEM-05.** While an over-budget document is open, growth operations stay subject to FR-MEM-03 (they will be refused). Export is always allowed so the artwork can be rescued; it fails with the allocation message if the browser cannot provide the export canvas.
@@ -348,13 +347,13 @@ No backend, database, migration, MinIO or API change.
 
 ### Performance (NFR-PERF)
 
-Workloads W1–W5 (§12.4); method in design §17. *N* is the noise threshold of a metric: the larger of 10 % and twice the coefficient of variation of that metric across five runs of the reference side of the comparison. For baseline comparisons the reference is the baseline build. For composite timing, which the baseline cannot measure, it is the forced-full runs of the F002 build (*N_c*).
+Workloads W1–W5 (§12.4); method in design §17. After the scope adjustment of 2026-12-22 (§16), the mandatory F002 verification uses W1 and W2 and the unit tests; requirements that need W3–W5, or timing comparisons that this machine cannot make reliably, are **deferred to F029** and marked so below. A deferred requirement is not reported as passed. *N* is the noise threshold of a metric: the larger of 10 % and twice the coefficient of variation of that metric across five runs of the reference side of the comparison. For baseline comparisons the reference is the baseline build. For composite timing, which the baseline cannot measure, it is the forced-full runs of the F002 build (*N_c*).
 
-- **NFR-PERF-01.** Rendering work: for W3, composited pixels per stroke (sum over frames of region area × drawn layers) with incremental rendering shall be lower than with forced full frames in the same build, and lower than the baseline build. This counter is deterministic and is counted the same way on both builds (design §17).
-- **NFR-PERF-02.** Execution time: for W3, the median per-frame composite time with incremental rendering shall be lower than with forced full frames in the same build by more than *N_c*.
-- **NFR-PERF-03.** No regression, using only metrics both builds produce: for W1–W3, the p95 frame interval, frames over 33 ms, total long-task duration during the stroke and stroke-end latency shall not exceed the baseline by more than *N*. Improvement in frame interval is reported but not required, because frames cannot beat the display refresh rate.
+- **NFR-PERF-01.** *(Mandatory on W1 and W2; the W3 run is deferred to F029.)* Rendering work: for W1, W2 and (in F029) W3, composited pixels per stroke (sum over frames of region area × drawn layers) with incremental rendering shall be lower than with forced full frames in the same build, and lower than the baseline build. This counter is deterministic and is counted the same way on both builds (design §17).
+- **NFR-PERF-02.** *(Deferred to F029.)* Execution time: for W3, the median per-frame composite time with incremental rendering shall be lower than with forced full frames in the same build by more than *N_c*.
+- **NFR-PERF-03.** *(Deferred to F029: the W2 timings on this machine are too noisy for a meaningful threshold, and W3 cannot run.)* No regression, using only metrics both builds produce: for W1–W3, the p95 frame interval, frames over 33 ms, total long-task duration during the stroke and stroke-end latency shall not exceed the baseline by more than *N*. Improvement in frame interval is reported but not required, because frames cannot beat the display refresh rate.
 - **NFR-PERF-03a.** Long-task and composite durations are recorded separately. Because a composite usually runs inside a long task, main-thread busy time is reported as the length of the union of their intervals, never as their sum. It is informational: the baseline has no composite measure.
-- **NFR-PERF-04.** Stroke-end latency (pointer up → next painted frame) shall not exceed the baseline by more than *N* (its PNG history encode is F014's).
+- **NFR-PERF-04.** *(Deferred to F029, for the same reason.)* Stroke-end latency (pointer up → next painted frame) shall not exceed the baseline by more than *N* (its PNG history encode is F014's).
 - **NFR-PERF-05.** One stroke on W2 performs at most one layer thumbnail encode and one document preview encode; the following autosave reuses the cached document preview.
 - **NFR-PERF-06.** Instrumentation is off unless `localStorage['inkspace:perf']` is `'1'` (incremental) or `'full'` (forced full frames). The flag is read once per engine. When off, the engine records nothing and the cost is one boolean check per frame. When on, it emits at most one measure per frame and one stats mark per open, structural change, stroke end and preview encode, and clears its own entries after 2,000.
 - **NFR-PERF-07.** Baseline measurements are reproducible: the verification log records the baseline commit, build command, harness version, browser version, machine, OS, power settings and device scale factor, and the raw JSON results are kept beside the log.
@@ -362,10 +361,10 @@ Workloads W1–W5 (§12.4); method in design §17. *N* is the noise threshold of
 
 ### Memory (NFR-MEM)
 
-- **NFR-MEM-01.** `stats()` values are recorded for W1–W5.
-- **NFR-MEM-02.** Cleanup: after 25 successful opens, 10 failed opens (corrupt archive, allocation failure, superseded, cancelled confirmation) and `dispose()`, live rasters equal the open document's layers (zero after dispose) and no frame is scheduled; in Chromium the JavaScript heap after garbage collection grows by no more than one document's serialized size between cycle 5 and cycle 35.
+- **NFR-MEM-01.** `stats()` values are recorded for W1 and W2; W3–W5 are deferred to F029.
+- **NFR-MEM-02.** Cleanup: after successful, failed (corrupt image, allocation failure, renderer failure), superseded and cancelled opens, restores and `dispose()`, live rasters equal the open document's layers (zero after dispose) and no frame is scheduled. This is mandatory and verified with exact raster counts in the unit tests and with 25 consecutive new canvases in the browser. The browser-heap check of W4 (in Chromium the JavaScript heap after garbage collection grows by no more than one document's serialized size between cycle 5 and cycle 35) is deferred to F029.
 - **NFR-MEM-03.** No layer PNG of the open document is retained in Vue state.
-- **NFR-MEM-04.** The capacity measurement (plan T02) uses bounded, representative workloads. It never tries to exhaust the browser or the host. It stops at the 1 GiB evaluation ceiling, or earlier if the host's available memory would fall below a safety floor. Per browser and step it records the estimated raster bytes, allocation and probe results, and the measured memory growth of the browser processes. From these it derives the ratio of measured to estimated bytes and the largest step that stayed within the safety margin (design §6.4).
+- **NFR-MEM-04.** *(Deferred to F029, together with the calibration of `B_max`.)* The capacity measurement (plan T02) uses bounded, representative workloads. It never tries to exhaust the browser or the host. It stops at the 1 GiB evaluation ceiling, or earlier if the host's available memory would fall below a safety floor. Per browser and step it records the estimated raster bytes, allocation and probe results, and the measured memory growth of the browser processes. From these it derives the ratio of measured to estimated bytes and the largest step that stayed within the safety margin (design §6.4).
 
 ### Compatibility (NFR-COMP)
 
@@ -382,7 +381,7 @@ Workloads W1–W5 (§12.4); method in design §17. *N* is the noise threshold of
   1. Every failure is recorded with its error-context snapshot, trace and the run's command.
   2. Matched runs: the same full-suite command runs the same number of times on the baseline build and on the F002 build, on the same machine, in alternation. The verification log keeps failure counts and signatures for both.
   3. Targeted reproduction under load: the failing spec runs with `--repeat-each` on both builds, alongside the rest of the suite where possible, and alone.
-  4. Classification: *pre-existing* only if the baseline shows the same signature (same assertion, same stuck state) at a comparable rate in the matched runs. *F002 regression* if F002 fails more often or with a new signature, whether or not it reproduces alone. *Unresolved* otherwise, which blocks completion until it is investigated.
+  4. Classification: *pre-existing* only if the baseline shows the same signature (same assertion, same stuck state) at a comparable rate in the matched runs. *F002 regression* if F002 fails more often or with a new signature, whether or not it reproduces alone. *Unresolved* otherwise, which must be investigated. If, after a reasonable investigation (code review of the path, matched runs, targeted repeats on both builds), it neither reproduces nor shows a cause, and every required check passes, it is recorded as a *known unresolved intermittent test issue* with its evidence. That does not block completion, and it is never called pre-existing or fixed.
 
   A failure is never classed as pre-existing only because it does not reproduce in isolation. No timeout, retry or assertion is changed.
 
@@ -479,9 +478,11 @@ Existing specs unchanged. New `engine` spec (all browsers): compositing fixtures
 |---|---|---|---|
 | W1 | 1280 × 800 | 1 | scripted 600-sample stroke, round brush 14 px |
 | W2 | 2560 × 1440 | 4 | same stroke on the top layer; three full layers below |
-| W3 | 4096 × 4096 | 8 | same stroke; 30 opacity changes; run with `inkspace:perf` `'1'` and `'full'` |
-| W4 | 1280 × 800 → 4096 × 4096 | 1–4 | 25 new-canvas/open cycles, 10 failed opens, dispose by reload |
-| W5 | representative documents | — | bounded capacity steps (design §6.4): 1280 × 800 × 4, 2560 × 1440 × 8, 4096² × 4, 4096² × 8, 4096² × 12, then 2048² rasters in 128 MiB steps up to the 1 GiB ceiling; stops early at the host safety floor |
+| W3 | 4096 × 4096 | 8 | same stroke; 30 opacity changes *(deferred to F029)* |
+| W4 | 1280 × 800 → 4096 × 4096 | 1–4 | 25 new-canvas/open cycles, 10 failed opens, dispose by reload *(deferred to F029)* |
+| W5 | representative documents | — | bounded capacity steps (design §6.4): 1280 × 800 × 4, 2560 × 1440 × 8, 4096² × 4, 4096² × 8, 4096² × 12, then 2048² rasters in 128 MiB steps up to the 1 GiB ceiling; stops early at the host safety floor *(deferred to F029)* |
+
+Every stroke workload runs with `inkspace:perf` `'1'` (incremental) and `'full'` (forced full frames), in a timing pass and a counting pass.
 
 ## 13. Dependencies
 
@@ -526,8 +527,8 @@ F001 (CI, Playwright configuration, baselines, stack job). Existing modules list
 | AC-33 | Autosave isolation and ordering: stale save results never change the current status; an older save never overwrites a newer one; loads wait for pending writes; rename while saving keeps the new title; deferred saves run when idle; timers cleared on a new session | FR-INT-07, INV-13 |
 | AC-34 | Engine start failure shows the message; library usable | FR-INT-05 |
 | AC-35 | Compatibility both directions: baseline project → F002 and F002 project → baseline, with ids, metadata, properties and pixels preserved; unchanged layers byte-identical | FR-CMP-01..06 |
-| AC-36 | Performance: NFR-PERF-01…05 met with recorded evidence from supported comparisons only; long-task and composite time recorded separately; instrumentation bounded and off by default | NFR-PERF |
-| AC-37 | Memory cleanup per NFR-MEM-02; bounded capacity measured below the ceiling and *B* fixed at G1 | NFR-MEM-02/04, FR-MEM-02 |
+| AC-36 | Performance: NFR-PERF-01 on W1 and W2 and NFR-PERF-05, from supported comparisons only; long-task and composite time recorded separately; instrumentation bounded and off by default. NFR-PERF-02…04 and the W3 part of NFR-PERF-01 are deferred to F029 | NFR-PERF |
+| AC-37 | Memory cleanup per NFR-MEM-02 (raster counts); budget configurable and injected, with the approved provisional 1 GiB ceiling lowered on low-memory devices. Capacity calibration and the W4 heap check are deferred to F029 | NFR-MEM-02, FR-MEM-02 |
 | AC-38 | Offline drawing, layers, save and export work | NFR-REL-03 |
 | AC-39 | No visual baseline change; layout-shift and accessibility checks pass | NFR-UI |
 | AC-40 | Diagrams updated per design §21 | documentation |
@@ -535,7 +536,7 @@ F001 (CI, Playwright configuration, baselines, stack job). Existing modules list
 | AC-42 | Every await in engine operations is followed by a generation and disposal check; delayed resolutions and rejections after dispose or a newer open change nothing (unit) | FR-LIFE-03, INV-14 |
 | AC-43 | `App.vue` open requests are latest-request-wins across save, load, confirmation and open (Playwright) | FR-INT-06 |
 | AC-44 | A failed restore after a failed brush write suspends writes and shows the accurate message; no "undone" message without a committed restore | FR-BRU-05, FR-INT-07 |
-| AC-45 | Load-dependent failures classified per NFR-REL-04 from matched runs, with evidence | NFR-REL-04 |
+| AC-45 | Load-dependent failures classified per NFR-REL-04 from matched runs, with evidence; none is an F002 regression | NFR-REL-04 |
 
 ## 15. Success criteria
 
@@ -543,3 +544,13 @@ F001 (CI, Playwright configuration, baselines, stack job). Existing modules list
 - One owner for document state, enforced by a tested lifecycle and invariants.
 - Later features build on the document, raster and renderer modules without reworking the Vue integration.
 - Every requirement traces to a task and a test (plan §4).
+
+## 16. Approved scope adjustments (2026-12-22)
+
+The user approved these changes after the implementation was complete. The machine available for verification has 15.6 GiB of RAM but usually only 1–2 GiB free, which is not enough for safe large-canvas capacity measurements.
+
+1. **Gate G1 removed.** The raster budget ceiling is 1 GiB, as an approved provisional engineering decision, not a measured universally safe limit. Everything else in the memory policy stays mandatory: the device-dependent reduction, the injected configurable budget, steady and peak accounting, allocation probes and failure handling, the confirmation before over-budget opens, and raster release on every path.
+2. **G2 narrowed.** F002 must verify that partial rendering equals full rendering, that redrawing only dirty regions reduces compositing work (W1 and W2 counters against forced full frames), preview caching and encode counts, memory accounting, allocation failure handling, and cleanup after successful, failed and cancelled operations, with no leak the tests can detect.
+3. **Deferred to F029** (not passed, not failed): W3 runs, the W4 browser-heap check, the W5 capacity measurement and the calibration of `B_max` from it, the composite-time comparison (NFR-PERF-02), and the timing no-regression comparisons against the baseline (NFR-PERF-03, -04). They are run earlier if resources allow, but they are not required for F002.
+4. **NFR-REL-04** gains the *known unresolved intermittent test issue* outcome for a failure that cannot be reproduced or explained after a reasonable investigation.
+

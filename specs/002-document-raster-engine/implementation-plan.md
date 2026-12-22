@@ -8,7 +8,9 @@
 
 **Tech Stack:** Vue 3, TypeScript, Vite, Pinia, Vitest (Node environment), Playwright (chromium, firefox, webkit; at most 2 workers), Rust + wasm-bindgen, Docker Compose for the stack test.
 
-**Spec:** [spec.md](spec.md) · **Design:** [design.md](design.md) (revision 3)
+**Spec:** [spec.md](spec.md) (revision 4) · **Design:** [design.md](design.md) (revision 4)
+
+**Scope adjustment (2026-12-22, spec §16):** gate G1 is removed. The 1 GiB `RASTER_BUDGET_CEILING` is an approved provisional engineering decision. G2 is narrowed to checks this machine can make safely. W3, W4, W5, the `B_max` calibration and the timing comparisons move to F029. Deferred work is marked *deferred*, never passed.
 
 ## Global constraints
 
@@ -20,7 +22,7 @@
 - `DrawingDocument` v1 stays semantically compatible in both directions (spec FR-CMP).
 - Drawing works without the backend and without the WASM module.
 - Load-dependent failures follow spec NFR-REL-04 (matched baseline and F002 runs; never classed pre-existing only because they don't reproduce alone); tests are never weakened.
-- The capacity workload never exceeds the 1 GiB evaluation ceiling or the host safety floor (design §6.4).
+- The capacity workload (deferred to F029) never exceeds the 1 GiB ceiling or the host safety floor (design §6.4).
 - Before each commit: `npm run build`, `npm test`, `npm run lint`, `npm run format:check` in `frontend/`; the `CLAUDE.md` E2E tier when UI code changes; `cargo test` when `rust/` changes. No commit on a failing check.
 - Push only when the user asks. After a push: `gh run list --limit 1`; on failure read `gh run view <id> --log-failed` before any new commit.
 
@@ -29,8 +31,8 @@
 | Gate | When | Decision |
 |---|---|---|
 | G0 | — | Passed 2026-12-21: D1–D9 approved with corrections, applied in revision 3 |
-| G1 | after T02 capacity runs | User approves `B_max` computed by the design §6.4 rule from recorded capacity data. Pending: on 2026-12-21 the host had too little free memory for the bounded steps (verification log). The user decided that work not depending on the production value continues; W3, W4 and W5 re-run, sequentially and with no overlapping builds, when memory allows. `RASTER_BUDGET_DEV` (1 GiB) is a development configuration only. G1 must pass before T15 and T18. |
-| G2 | in T15 | If NFR-PERF-01/02 fail or the budget blocks representative projects, stop and return to the user |
+| G1 | — | Removed on 2026-12-22. `B_max` = `RASTER_BUDGET_CEILING` (1 GiB), approved as a provisional engineering decision, not a measured safe limit; calibration and device capacity measurements deferred to F029. All memory protections stay (device reduction, injected budget, steady and peak accounting, allocation probes, over-budget confirmation, disposal). |
+| G2 (narrowed 2026-12-22) | in T15 | Verify on this machine: partial frames equal full frames; dirty regions reduce composited pixels; preview caching; memory accounting; allocation-failure handling; cleanup after successful, failed and cancelled operations; no leaks in the tests. On a failure, stop and return to the user. W2 timing, W3, W4 and W5 are deferred to F029 |
 | G3 | after T18 | Merge only with user approval, after branch CI, the dispatched stack job and the clean-environment run are green |
 
 ## Review focus
@@ -63,12 +65,10 @@ Inputs the spec implies but no requirement names directly; each has a test in it
 flowchart TD
   T01["T01 Baseline audit"] --> T02["T02 Perf + capacity harness, baseline numbers"]
   T01 --> T03["T03 Baseline compatibility fixtures"]
-  T02 --> G1{{"G1 approve B_max (pending)"}}
   T01 --> T04["T04 Geometry"]
   T01 --> T05["T05 Model normalization + compatibility"]
   T03 --> T05
   T04 --> T06["T06 Raster storage, estimates, injected budget"]
-  G1 --> T15
   T05 --> T07["T07 DocumentState"]
   T06 --> T07
   T07 --> T08["T08 Renderer"]
@@ -79,7 +79,7 @@ flowchart TD
   T11 --> T12
   T10 --> T13["T13 Stack WASM drawing test"]
   T11 --> T14["T14 Compatibility both directions"]
-  T02 --> T15["T15 Performance + memory verification (G2)"]
+  T02 --> T15["T15 Performance + memory verification (narrowed G2)"]
   T12 --> T15
   T12 --> T16["T16 Full regression"]
   T13 --> T16
@@ -107,17 +107,17 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 
 ### T02 — Performance and capacity harness; baseline numbers
 
-- [ ] **Scope:** Add `tests/perf/engine.spec.ts` with W1–W5 (spec §12.4) and the method in design §17. Long tasks and composite measures are collected separately, and busy time is their interval union. Read `inkspace:stats`/`inkspace:composite` entries when present, and record them as absent otherwise. Ignore `tests/perf/**` in `playwright.config.ts` unless `PERF=1`. W5 is the bounded capacity workload of design §6.4: representative documents, then 128 MiB steps, never above the 1 GiB ceiling, stopping at the host safety floor. It runs per browser, with the allocation and probe written inside the test page (the factory does not exist yet; the code mirrors design §6.2). It measures browser process memory with the operating system's process list from the Node side. Stroke workloads and W4 are skipped and recorded when twice their estimated raster bytes exceed half the available memory (design §17). Run W1–W4 five times on the branch build (source still identical to `c86eec7`) and W5 three times per browser. Store raw JSON under `specs/002-document-raster-engine/perf/baseline/`, and record the environment, medians, coefficients of variation, *N* per metric, and `S_browser` and `r_browser` per browser. Compute the proposed `B_max` and present it at G1 with the evidence.
+- [x] **Scope:** Add `tests/perf/engine.spec.ts` with W1–W5 (spec §12.4) and the method in design §17. Long tasks and composite measures are collected separately, and busy time is their interval union. Read `inkspace:stats`/`inkspace:composite` entries when present, and record them as absent otherwise. Ignore `tests/perf/**` in `playwright.config.ts` unless `PERF=1`. W5 is the bounded capacity workload of design §6.4: representative documents, then 128 MiB steps, never above the 1 GiB ceiling, stopping at the host safety floor. It runs per browser, with the allocation and probe written inside the test page (the factory does not exist yet; the code mirrors design §6.2). It measures browser process memory with the operating system's process list from the Node side. Stroke workloads and W4 are skipped and recorded when twice their estimated raster bytes exceed half the available memory (design §17). Run W1–W4 five times on the branch build (source still identical to `c86eec7`) and W5 three times per browser. Store raw JSON under `specs/002-document-raster-engine/perf/baseline/`, and record the environment, medians, coefficients of variation, *N* per metric, and `S_browser` and `r_browser` per browser. Compute the proposed `B_max` and present it at G1 with the evidence.
 - **Files:** `frontend/tests/perf/engine.spec.ts`, `frontend/tests/perf/summarize.mjs` (new), `frontend/playwright.config.ts`, `verification-log.md`, `perf/baseline/*.json`
 - **Counting pass:** each stroke workload also runs once in a counting mode. An init script wraps `drawImage` into the on-screen canvas and `toDataURL`, so composited pixels and encodes are counted in the baseline build too and can be compared across builds. Timings always come from the unwrapped timing pass.
 - **Interfaces:** Produces metric names used in T15: `frameMedian`, `frameP95`, `framesOver33`, `longTaskMs`, `compositeMs`, `busyUnionMs`, `strokeEndMs`, `compositeMedian`, `compositedPixels`, `encodes`, `liveRasters`, `steadyBytes`, `peakBytes`, `heapAfterGcMb`, and per W5 step `estimatedBytes`, `measuredBytes`, `ratio`, `allocOk`, `probeOk`, `crashed`, `safe`.
 - **Prerequisites:** T01
-- **Requirements:** NFR-PERF-03, -04, -07; NFR-MEM-04; FR-MEM-02 (input to G1)
+- **Requirements:** NFR-PERF-03, -04, -07; NFR-MEM-04; FR-MEM-02 (capacity input, deferred to F029)
 - **Acceptance criteria:** `npx playwright test --list` lists no perf test without `PERF`; with `PERF=1` W1–W5 produce numbers in all relevant browsers; W5 never requests more than 1 GiB estimated and logs each safety-floor decision; an unexpected page crash is recorded as the step's result, not as a harness error.
 - **Tests:** the perf spec
 - **Verification:** `cd frontend && npm run build && PERF=1 npx playwright test tests/perf --project=chromium --workers=1 -g "W[1-4]"` (×5); `PERF=1 npx playwright test tests/perf -g W5 --workers=1` with each `--project` (×3); `npx playwright test --list | grep -c perf` → 0
 - **Commit:** `test(frontend): add opt-in engine performance and capacity workloads`
-- **Status:** harness and W1/W2 baseline done; W3, W4 and W5 skipped for lack of memory, so G1 has no evidence and stays pending.
+- **Status:** done for F002. Harness and W1/W2 baseline recorded. W3, W4 and W5 were skipped for lack of host memory and are **deferred to F029** with the `B_max` calibration (no result, not passed).
 
 ### T03 — Capture baseline compatibility fixtures
 
@@ -153,10 +153,10 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 
 ### T06 — Raster storage, estimates and budget
 
-- [x] **Scope:** `raster.ts` per design §6.2–§6.5. The budget and the canvas source are injected; `RASTER_BUDGET_DEV` (1 GiB) is the development value until G1. Tests use budgets of a few kilobytes and allocations of a few pixels. `test-support.ts` with `fakeRasterFactory`, `recordingContext`, `pixelContext`, `manualScheduler`, `deferredDecode`, `normalOver`. The real and fake factories share one counting and estimating implementation.
+- [x] **Scope:** `raster.ts` per design §6.2–§6.5. The budget and the canvas source are injected; `RASTER_BUDGET_CEILING` (1 GiB) is the approved provisional ceiling. Tests use budgets of a few kilobytes and allocations of a few pixels. `test-support.ts` with `fakeRasterFactory`, `recordingContext`, `pixelContext`, `manualScheduler`, `deferredDecode`, `normalOver`. The real and fake factories share one counting and estimating implementation.
 - **Files:** `frontend/src/editor/raster.ts`, `raster.test.ts`, `test-support.ts`
-- **Interfaces:** Produces `RasterSurface`, `RasterFactory` (with `setDisplayBytes(bytes)`), `CapacityRequest`, `CapacityEstimate` (`live`, `steady`, `peak`, `budget`, `over`), `RasterAllocationError`, `RasterBudgetError`, `budgetFor(maxBytes, deviceMemoryGiB?)`, `createCanvasRasterFactory(budget)`, `RASTER_BUDGET_MAX` (the G1 value).
-- **Prerequisites:** T04 (G1 only sets the production value of the budget constant; the factory takes the budget as a parameter)
+- **Interfaces:** Produces `RasterSurface`, `RasterFactory` (with `setDisplayBytes(bytes)`), `CapacityRequest`, `CapacityEstimate` (`live`, `steady`, `peak`, `budget`, `over`), `RasterAllocationError`, `RasterBudgetError`, `budgetFor(maxBytes, deviceMemoryGiB?)`, `createCanvasRasterFactory(budget)`, `RASTER_BUDGET_CEILING` (approved provisional 1 GiB).
+- **Prerequisites:** T04 (the factory takes the budget as a parameter)
 - **Requirements:** FR-RAS-01..06; FR-MEM-01, -02, -07; NFR-MAINT-01
 - **Tests:** `counts live rasters and bytes for layer and temporary rasters`; `release is idempotent and updates accounting`; `released raster throws on use`; `fake factory fails the n-th allocation`; `estimates match the peak table for every operation` (one case per row of spec FR-MEM-01 with exact byte values, e.g. open 2 layers 1000² over current 1 layer 500² plus display: live 2,000,000 + 2×4,000,000 + 4,000,000 + 4,000,000 = 18,000,000); `estimates include live temporary and in-flight rasters` (the same open with an unreleased 1000² temporary raster adds 4,000,000); `restore peak counts a temporary raster and a decoded image`; `estimate marks over when peak exceeds the budget`; `budgetFor lowers the budget to a quarter of device memory`; `low device memory still allows default canvases` (Review focus 3: `budgetFor(B_max, 2)` = 512 MiB; open 1280×800×1 and 2480×3508×1 not over); `pixelContext composites each operation per the W3C formulas` (hand-computed pixels for source-over, multiply, screen, overlay, destination-out); `normalOver matches hand-computed fixtures`.
 - **Verification:** `cd frontend && npx vitest run src/editor/raster.test.ts`
@@ -193,7 +193,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 - **Prerequisites:** T08
 - **Requirements:** FR-DOC-01, -05, -07; FR-LAY-03, -06; FR-LIFE-01..10, -03a; FR-NTF-01..03, -05; FR-RAS-03..05; FR-MEM-01, -03..05, -07; FR-REN-08..11; FR-CRD-02; INV-07..12, -14; NFR-MEM-02 (unit part)
 - **Acceptance criteria:** existing `studio`, `controls`, `canvas`, `recovery` specs pass on chromium only after T11 wires Vue; T09 itself is verified by Vitest.
-- **Tests:** `every state and operation follows the lifecycle table` (generated from one table mirroring spec FR-LIFE-02, asserting result, error and unchanged state for each cell); `engine without a document returns empty results and rejects mutations`; `only the newest of three overlapping opens resolves opened`; `superseded opens release their rasters and never touch state`; `failed decode keeps the previous document and releases partial rasters`; `allocation failure during open keeps the previous document`; `first open failing returns the engine to empty`; `renderer attach failure re-attaches the previous document`; `open during a stroke commits the stroke first`; `open during undo cancels the restore and keeps its history entry`; `dispose during open resolves disposed and releases everything`; `dispose during undo applies nothing`; `a superseded open's rasters are released before the newer open allocates`; `a decode that resolves after a newer open changes nothing`; `a decode that rejects after a newer open resolves superseded without throwing`; `a decode that resolves or rejects after dispose resolves disposed`; `a restore that settles after dispose or an open neither sets idle nor touches history`; `every await in open and restore is followed by a stale check` (a `deferredDecode` script settles each await in turn after a supersede, and asserts state, document, history and notification counts are unchanged); `undo prepares pixels in a temporary raster and keeps the original if decoding fails`; `undo keeps the original raster if allocating or drawing the temporary raster fails`; `history entries move only when a restore commits`; `dispose in each state leaves no live rasters or frames and later calls throw`; `merge is atomic under allocation and composite failure`; `structural edits are busy while opening, drawing or restoring`; `property edits during a stroke or undo apply without moving pixels`; `growth open and checkCapacity refuse beyond the budget before allocating`; `open over budget requires allowOverBudget`; `growth stays refused while an over-budget document is open and export is allowed`; `property, structure, meta and restore emit one document change each`; `setActive emits a session change and no document change`; `fifty opacity edits before a frame schedule one frame` (Review focus 1); `meta publishes metadata without layer data`; `serialize writes the baseline fields`; `25 opens and 10 failed opens leave live rasters equal to the layer count`; `stats reports rasters, steady and peak bytes, budget and history bytes`; `a successful open increments the document session and emits a session change`; `a renderer rollback that fails still releases the candidate rasters and keeps the authoritative document` (attaching the new document throws, re-attaching the previous one throws too: the candidate rasters are released, `document`, history and live raster count are unchanged, and the original error is reported); `cancelPendingOpen makes an in-flight open resolve superseded and releases its rasters`.
+- **Tests:** `DrawingEngine lifecycle table` (one test per state and operation) (generated from one table mirroring spec FR-LIFE-02, asserting result, error and unchanged state for each cell); `engine without a document returns empty results and rejects mutations`; `only the newest of three overlapping opens resolves opened`; `superseded opens release their rasters and never touch state`; `failed decode keeps the previous document and releases partial rasters`; `allocation failure during open keeps the previous document`; `first open failing returns the engine to empty`; `renderer attach failure re-attaches the previous document`; `open during a stroke commits the stroke first`; `open during undo cancels the restore and keeps its history entry`; `dispose during open resolves disposed and releases everything`; `dispose during undo applies nothing`; `a superseded open's rasters are released before the newer open allocates`; `a decode that resolves after a newer open changes nothing`; `a decode that rejects after a newer open resolves superseded without throwing`; `a decode that resolves or rejects after dispose resolves disposed`; `a restore that settles after dispose or an open neither sets idle nor touches history`; `every await in open and restore is followed by a stale check` (a `deferredDecode` script settles each await in turn after a supersede, and asserts state, document, history and notification counts are unchanged); `undo prepares pixels in a temporary raster and keeps the original if decoding fails`; `undo keeps the original raster if allocating or drawing the temporary raster fails`; `history entries move only when a restore commits`; `dispose in each state leaves no live rasters or frames and later calls throw`; `merge is atomic under allocation and composite failure`; `structural edits are busy while opening, drawing or restoring`; `property edits during a stroke or undo apply without moving pixels`; `growth open and checkCapacity refuse beyond the budget before allocating`; `open over budget requires allowOverBudget`; `growth stays refused while an over-budget document is open and export is allowed`; `property, structure, meta and restore emit one document change each`; `setActive emits a session change and no document change`; `fifty opacity edits before a frame schedule one frame` (Review focus 1); `meta publishes metadata without layer data`; `serialize writes the baseline fields`; `25 opens and 10 failed opens leave live rasters equal to the layer count`; `stats reports rasters, steady and peak bytes, budget and history bytes`; `a successful open increments the document session and emits a session change`; `a renderer rollback that fails still releases the candidate rasters and keeps the authoritative document` (attaching the new document throws, re-attaching the previous one throws too: the candidate rasters are released, `document`, history and live raster count are unchanged, and the original error is reported); `cancelPendingOpen makes an in-flight open resolve superseded and releases its rasters`.
 - **Verification:** `cd frontend && npx vitest run src/editor && npm run build`
 - **Commit:** `refactor(frontend): run the drawing engine on an explicit lifecycle`
 
@@ -254,14 +254,14 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 
 ### T13 — Stack test: actual WASM drawing
 
-- [ ] **Scope:** `tests/stack/wasm.spec.ts` per design §13: footer `Rust / WASM`, wide default-brush stroke, alpha variation across interior pixels. Also `writes stay paused while integrity is suspect`, which needs real WASM: an init script makes the next `putImageData` throw and image decoding reject. The test then expects the "could not be undone" message, "Autosave paused", the IndexedDB row unchanged after 3 s and a working PNG export. A second case lets decoding succeed and expects "the stroke was undone" with the pixels restored. No test hook is added to production code. Add the inverse assertion (uniform alpha) to `engine.spec.ts` for the preview build, where WASM is absent.
+- [x] **Scope:** `tests/stack/wasm.spec.ts` per design §13: footer `Rust / WASM`, wide default-brush stroke, alpha variation across interior pixels. Also `writes stay paused while integrity is suspect`, which needs real WASM: an init script makes the next `putImageData` throw and image decoding reject. The test then expects the "could not be undone" message, "Autosave paused", the IndexedDB row unchanged after 3 s and a working PNG export. A second case lets decoding succeed and expects "the stroke was undone" with the pixels restored. No test hook is added to production code. Add the inverse assertion (uniform alpha) to `engine.spec.ts` for the preview build, where WASM is absent.
 - **Files:** `frontend/tests/stack/wasm.spec.ts` (new), `frontend/tests/engine.spec.ts`
 - **Prerequisites:** T10
 - **Requirements:** NFR-COMP-03; FR-BRU-02, -05, -06; FR-INT-07 (suspension); AC-44
 - **Acceptance criteria:** passes against `docker compose up --build`; preview inverse passes on three browsers.
 - **Verification:** `docker compose up --build --wait` (repo root, free `FRONTEND_PORT`), then `cd frontend && PLAYWRIGHT_BASE_URL=http://127.0.0.1:<port> npx playwright test tests/stack --project=chromium --workers=2`; `docker compose down`
 - **Commit:** `test(frontend): verify drawing through the wasm brush in the stack`
-- **Status:** spec written and passing against a preview build with the WASM brush; the `docker compose up --build` run is pending until memory allows.
+- **Status:** done. The stack job of dispatched CI run 50952001457 (`7caef47`) built the WASM brush from branch source in Docker and passed `tests/stack` (4 tests); the Canvas 2D inverse passes on three browsers in the preview build. Re-verified on the final commit (verification log).
 
 ### T14 — Compatibility in both directions
 
@@ -274,7 +274,8 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 
 ### T15 — Performance and memory verification (gate G2)
 
-- [ ] **Scope:** Run the T02 harness five times on the F002 build. W3 runs with flags `'1'` and `'full'`.
+- [x] **Scope (narrowed G2):** Run the W1 and W2 counting passes on the F002 build with flags `'1'` and `'full'`, and compare composited pixels and encodes with the baseline. Memory accounting, allocation failures, cleanup and leaks are verified by the Vitest suites (`raster`, `engine.*`) and `engine.spec.ts`. W2 timing is recorded as an observation only. W3, W4, W5, the five-run timing comparisons and the heap growth check are deferred to F029.
+- **Original scope (deferred parts marked in the log):** Run the T02 harness five times on the F002 build. W3 runs with flags `'1'` and `'full'`.
   - Baseline comparisons use only the metrics both builds produce, with *N*.
   - The composite comparison uses *N_c* from the forced-full runs.
   - Record work counters, composite and long-task times separately, the busy-time union, pacing, stroke-end latency, encode counts, `stats()`, and heap growth over 25 successful and 10 failed opens and after dispose (page navigation).
@@ -282,7 +283,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
   - Store raw JSON under `perf/f002/`.
   - If NFR-PERF-01/02 fail or the budget blocks representative workloads, stop at G2.
 - **Files:** `verification-log.md`, `perf/f002/*.json`
-- **Prerequisites:** T02, T12, G1
+- **Prerequisites:** T02, T12
 - **Requirements:** NFR-PERF-01..08, -03a; NFR-MEM-01, -02; FR-MEM-07
 - **Acceptance criteria:** table with pass/fail per requirement, environment, and reproduction commands.
 - **Verification:** `cd frontend && npm run build && PERF=1 npx playwright test tests/perf --project=chromium --workers=1` (×5)
@@ -290,24 +291,25 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 
 ### T16 — Full functional and visual regression
 
-- [ ] **Scope:** Full suite on three browsers, three times, with the same command as T01: these are the matched F002 runs. Visual spec on chromium with no baseline change. Classify every failure per spec NFR-REL-04: matched counts and signatures, a targeted `--repeat-each` reproduction on both builds (the baseline from the T14 worktree), then pre-existing, regression or unresolved. Only pre-existing failures may remain.
+- [x] **Scope:** Full suite on three browsers, three times, with the same command as T01: these are the matched F002 runs. Visual spec on chromium with no baseline change. Classify every failure per spec NFR-REL-04: matched counts and signatures, a targeted `--repeat-each` reproduction on both builds (the baseline from the T14 worktree), then pre-existing, regression or unresolved. Only pre-existing failures may remain.
 - **Files:** `verification-log.md`
 - **Prerequisites:** T12, T13, T14
 - **Requirements:** FR-INT-03; NFR-COMP-01..03; NFR-REL-03, -04; NFR-MAINT-04; NFR-UI-01..03; AC-45
 - **Acceptance criteria:** all pass, or each failure classified pre-existing with matched-run evidence (none regression or unresolved); `git status` shows no baseline file changes.
 - **Verification:** `cd frontend && npm run build && npm test && npm run lint && npm run format:check`; `npx playwright test --workers=2` ×3; for any failing spec: `npx playwright test <spec> --project=<browser> --repeat-each=5 --workers=2` on both builds; `cargo test --manifest-path rust/ink-brush/Cargo.toml`
 - **Commit:** `docs(docs): record f002 regression results`
-- **Status:** matched runs done; one Firefox failure (T11, "Saving…" after opening a sample) is unresolved, so T16 stays open.
+- **Status:** done. Matched runs pass. The Firefox "Saving…" failure seen once in T11 did not recur in matched runs or 40 repetitions on each build; it is recorded as a known unresolved intermittent test issue (spec NFR-REL-04 rule 4), not as pre-existing.
 
 ### T17 — Documentation and diagrams
 
-- [ ] **Scope:** Design §21.1 diagram updates and re-render; README source notes; `CLAUDE.md` spec table rows and commands for `engine`, `compat`, `perf`; `frontend/STUDIO.md` if it describes engine internals.
+- [x] **Scope:** Design §21.1 diagram updates and re-render; README source notes; `CLAUDE.md` spec table rows and commands for `engine`, `compat`, `perf`; `frontend/STUDIO.md` if it describes engine internals.
 - **Files:** `docs/architecture/system.json`/`.svg` (and `render.mjs` if needed), `docs/flows/02-…`, `03-…`, `04-…` (`.json`/`.svg`), `docs/flows/README.md`, `docs/architecture/README.md`, `CLAUDE.md`, `frontend/STUDIO.md`
 - **Prerequisites:** T15, T16
 - **Requirements:** AC-40; D9 documentation
 - **Acceptance criteria:** only implemented behaviour drawn solid; SVGs regenerated from JSON; labels fit.
 - **Verification:** `node docs/architecture/render.mjs && node docs/flows/render.mjs` (repo root); inspect the SVGs.
 - **Commit:** `docs(docs): update engine architecture and drawing flows`
+- **Status:** done. System architecture and flows 02–04 updated and re-rendered; READMEs, `frontend/STUDIO.md` and the `CLAUDE.md` spec table and commands updated; the deferred measurements added to F029 in `docs/tasks.md`.
 
 ### T18 — Clean environment, CI and completion (gate G3)
 
@@ -340,7 +342,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 | FR-LAY-07 | T07 | `rename trims…` |
 | FR-LAY-08 | T07 | `updateLayer returns null…`, `markPixels with an empty rect…` |
 | FR-LAY-09 | T07 | `insertLayer refuses a 41st layer` |
-| FR-LIFE-01, -02 | T09 | `every state and operation follows the lifecycle table` |
+| FR-LIFE-01, -02 | T09 | `DrawingEngine lifecycle table` (one test per state and operation) |
 | FR-LIFE-03 | T09, T12 | `only the newest of three overlapping opens…`, `every await in open and restore is followed by a stale check`, late decode tests, `rapid tab switching…` |
 | FR-LIFE-03a | T09 | `a superseded open's rasters are released before the newer open allocates` |
 | FR-LIFE-04 | T09 | `failed decode…`, `allocation failure during open…`, `first open failing…` |
@@ -357,7 +359,7 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 | FR-RAS-05 | T06, T09 | `release is idempotent…`, `merge is atomic…`, `superseded opens release…` |
 | FR-RAS-06 | T06, T12 | `normalOver…`, compositing E2E |
 | FR-MEM-01 | T06 | `estimates match the peak table for every operation` |
-| FR-MEM-02 | T02, T06 | capacity data, `budgetFor lowers…`, `low device memory still allows default canvases` |
+| FR-MEM-02 | T06 | `budgetFor lowers…`, `low device memory still allows default canvases`; 1 GiB ceiling approved provisionally, capacity data deferred to F029 |
 | FR-MEM-03 | T09, T11, T12 | `growth open and checkCapacity refuse…`, `resize beyond the budget is refused before any change` |
 | FR-MEM-04 | T09, T11, T12 | `open over budget requires allowOverBudget`, `over-budget import asks every time…` |
 | FR-MEM-05 | T09 | `growth stays refused while an over-budget document is open and export is allowed` |
@@ -397,15 +399,16 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 | FR-CMP-01..03 | T05 | `accepts every document the baseline validator accepts`, `rejects exactly what…` |
 | FR-CMP-04, -05 | T05, T14 | fixture tests, byte-identical untouched layers, pixel comparisons |
 | FR-CMP-06 | T14 | baseline → F002 E2E, `compat.spec.ts` F002 → baseline |
-| NFR-PERF-01, -02 | T08, T15 | counters; W3 `'1'` vs `'full'` |
-| NFR-PERF-03, -04 | T02, T15 | W1–W3 vs baseline |
+| NFR-PERF-01 | T08, T15 | counters; W1/W2 `'1'` vs `'full'` composited pixels |
+| NFR-PERF-02 | — | deferred to F029 (W3) |
+| NFR-PERF-03, -04 | — | deferred to F029 (timing vs baseline); W1/W2 timing recorded as observations |
 | NFR-PERF-05 | T08, T15 | preview reuse tests; encode counts |
 | NFR-PERF-06 | T08, T09 | `no performance entries are written when instrumentation is off`, `…clears its entries after 2000` |
 | NFR-PERF-07 | T02, T15 | raw JSON and environment in the log |
-| NFR-PERF-03a, -08 | T02, T15 | separate long-task and composite records; results labelled supported comparison or observation |
-| NFR-MEM-01, -02 | T09, T15 | `25 opens and 10 failed opens…`, `dispose in each state…`, W4 heap |
+| NFR-PERF-03a, -08 | T02, T15 | separate long-task and composite records; results labelled supported comparison or observation (the full comparison set runs in F029) |
+| NFR-MEM-01, -02 | T09, T12 | `25 opens and 10 failed opens…`, `dispose in each state…`, `25 canvases…` E2E; W4 heap check deferred to F029 |
 | NFR-MEM-03 | T11 | `meta publishes metadata without layer data`, `vue-tsc` |
-| NFR-MEM-04 | T02 | W5 bounded steps, ceiling and floor log |
+| NFR-MEM-04 | — | deferred to F029 (W5) |
 | NFR-COMP-01 | T12, T16 | three-browser runs |
 | NFR-COMP-02 | T05, T14 | compatibility tests |
 | NFR-COMP-03 | T10, T13, T16 | `foundation` (no WASM), stack WASM test |
@@ -429,8 +432,8 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 | AC-05 | T07, T09 | | AC-19 | T08 | | AC-33 | T11, T12 |
 | AC-06 | T09 | | AC-20 | T12 | | AC-34 | T11, T12 |
 | AC-07 | T09, T12 | | AC-21 | T08, T12 | | AC-35 | T03, T05, T14 |
-| AC-08 | T09 | | AC-22 | T04, T08 | | AC-36 | T08, T15 |
-| AC-09 | T09 | | AC-23 | T08, T10 | | AC-37 | T02, T06, T15 |
+| AC-08 | T09 | | AC-22 | T04, T08 | | AC-36 | T08, T15 (narrowed) |
+| AC-09 | T09 | | AC-23 | T08, T10 | | AC-37 | T06 (calibration in F029) |
 | AC-10 | T09 | | AC-24 | T08, T09 | | AC-38 | T12 |
 | AC-11 | T09, T10 | | AC-25 | T08, T15 | | AC-39 | T16 |
 | AC-12 | T09, T10, T11 | | AC-26 | T04, T10, T12 | | AC-40 | T17 |
