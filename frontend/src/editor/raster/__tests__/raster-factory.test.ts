@@ -9,11 +9,13 @@ import {
 } from '../raster-factory'
 import {
   compositePixel,
-  fakeCanvasSource,
-  fakeRasterFactory,
   normalOver,
   pixelCanvas,
 } from '../../test-support/pixel-canvas'
+import {
+  fakeCanvasSource,
+  fakeRasterFactory,
+} from '../../test-support/fake-rasters'
 
 const MiB = 1024 * 1024
 const GiB = 1024 * MiB

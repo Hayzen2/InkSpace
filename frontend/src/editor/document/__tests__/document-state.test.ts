@@ -5,7 +5,7 @@ import {
   type DocumentMeta,
 } from '../document-state'
 import type { LayerProps } from '../drawing-document'
-import { fakeRasterFactory } from '../../test-support/pixel-canvas'
+import { fakeRasterFactory } from '../../test-support/fake-rasters'
 
 const meta: DocumentMeta = {
   id: 'doc',

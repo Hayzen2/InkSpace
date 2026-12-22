@@ -7,7 +7,7 @@ import {
   H,
   type EngineSetup,
 } from '../../editor/test-support/engine-test-kit'
-import { flushPromises } from '../../editor/test-support/pixel-canvas'
+import { flushPromises } from '../../editor/test-support/scheduling'
 import {
   ENGINE_MISSING_MESSAGE,
   createOpenRequests,

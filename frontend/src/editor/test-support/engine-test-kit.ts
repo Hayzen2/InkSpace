@@ -3,16 +3,10 @@
 import { expect } from 'vitest'
 import { DrawingEngine, type SessionChange } from '../engine/drawing-engine'
 import type { DrawingDocument } from '../document/drawing-document'
-import {
-  asCanvas,
-  asContext,
-  deferredDecode,
-  fakePng,
-  fakeRasterFactory,
-  manualScheduler,
-  pixelCanvas,
-  type FakeCanvasOptions,
-} from './pixel-canvas'
+import { asCanvas, asContext, pixelCanvas } from './pixel-canvas'
+import { deferredDecode, fakePng } from './fake-decoder'
+import { fakeRasterFactory, type FakeCanvasOptions } from './fake-rasters'
+import { manualScheduler } from './scheduling'
 
 export const W = 8
 export const H = 6

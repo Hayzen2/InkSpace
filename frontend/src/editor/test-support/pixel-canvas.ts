@@ -1,16 +1,6 @@
-// Test doubles for the editor modules. Imported only by tests.
-//
-// `pixelCanvas` is a small, pixel-accurate stand-in for a canvas and its 2D
-// context. It stores straight RGBA bytes and applies the W3C compositing
-// formulas in floating point, rounding to 8 bits after every operation, so
-// tests can compare exact pixels in Node without a browser. It supports only
-// what the engine uses: clearRect, solid fillRect, unscaled drawImage,
-// getImageData/putImageData, globalAlpha and the operations source-over,
-// multiply, screen, overlay and destination-out. Unsupported use throws, so
-// a test never passes because the fake silently ignored something.
-import type { RasterFactory } from '../raster/raster-factory'
-import { createRasterFactory } from '../raster/raster-factory'
-
+// A pixel-accurate stand-in for a canvas, so tests can compare exact pixels in
+// Node. It supports only what the engine uses and throws on anything else, so
+// a test never passes because the fake ignored a call.
 export type Op =
   'source-over' | 'multiply' | 'screen' | 'overlay' | 'destination-out'
 
@@ -360,23 +350,12 @@ export class PixelContext {
   }
 }
 
-// Pixels behind every URL a fake canvas produced, so `deferredDecode` can
-// turn the engine's own snapshots back into images.
-const encoded = new Map<
+// Pixels behind every URL a fake canvas produced, so a fake decoder can turn
+// them back into images.
+export const encodedImages = new Map<
   string,
   { width: number; height: number; data: Uint8ClampedArray }
 >()
-
-// Lets `deferredDecode` decode a real PNG URL, such as one from a fixture
-// project, to pixels the test already knows.
-export function registerImage(
-  url: string,
-  width: number,
-  height: number,
-  rgba: Uint8ClampedArray,
-) {
-  encoded.set(url, { width, height, data: rgba.slice() })
-}
 
 export function pixelCanvas(width: number, height: number): PixelCanvas {
   const canvas = {
@@ -412,7 +391,7 @@ export function pixelCanvas(width: number, height: number): PixelCanvas {
     let hash = 0
     for (const v of canvas.data) hash = (hash * 31 + v) >>> 0
     const url = `data:${type};fake,${w}x${h}:${hash}`
-    encoded.set(url, { width: w, height: h, data: canvas.data.slice() })
+    encodedImages.set(url, { width: w, height: h, data: canvas.data.slice() })
     return url
   }
   // Not a real image: the 33 bytes a PNG signature and header take, then an
@@ -439,155 +418,10 @@ export const asCanvas = (c: PixelCanvas) => c as unknown as HTMLCanvasElement
 export const asContext = (c: PixelContext) =>
   c as unknown as CanvasRenderingContext2D
 
-export interface FakeCanvasOptions {
-  // 1-based index of the allocation that fails to get a context.
-  failOn?: number
-  // 1-based index of the allocation whose probe read comes back empty.
-  probeFailOn?: number
-}
-
-// A canvas source for `createRasterFactory` that builds pixel canvases and
-// can fail chosen allocations. `created` lists every canvas handed out.
-export function fakeCanvasSource(options: FakeCanvasOptions = {}) {
-  let count = 0
-  const created: PixelCanvas[] = []
-  const source = (width: number, height: number) => {
-    count++
-    if (options.failOn === count) return null
-    const c = pixelCanvas(width, height)
-    if (options.probeFailOn === count) c.ctx.failReads = true
-    created.push(c)
-    return { canvas: asCanvas(c), ctx: asContext(c.ctx) }
-  }
-  return { source, created, count: () => count }
-}
-
-export function fakeRasterFactory(
-  options: FakeCanvasOptions & { budget?: number } = {},
-): RasterFactory & { fake: ReturnType<typeof fakeCanvasSource> } {
-  const fake = fakeCanvasSource(options)
-  const factory = createRasterFactory({
-    budget: options.budget ?? 64 * 1024 * 1024,
-    createCanvas: fake.source,
-  })
-  return Object.assign(factory, { fake })
-}
-
 // Straight-alpha Porter-Duff source-over, the reference for browser tests.
 export function normalOver(
   dst: [number, number, number, number],
   src: [number, number, number, number],
 ): [number, number, number, number] {
   return compositePixel('source-over', dst, src, 1)
-}
-
-// Runs animation frames only when the test asks, so tests control exactly
-// when the renderer draws.
-export function manualScheduler() {
-  let next = 1
-  const pending = new Map<number, () => void>()
-  return {
-    request(cb: () => void) {
-      const id = next++
-      pending.set(id, cb)
-      return id
-    },
-    cancel(id: number) {
-      pending.delete(id)
-    },
-    get pending() {
-      return pending.size
-    },
-    run() {
-      const due = [...pending.values()]
-      pending.clear()
-      for (const cb of due) cb()
-      return due.length
-    },
-  }
-}
-
-// Deterministic random numbers for property tests.
-export function seeded(seed: number) {
-  let s = seed >>> 0
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0
-    let t = s
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-// A layer image URL that `deferredDecode` understands: a solid colour of
-// the given size. It passes the project validator's PNG check.
-export function fakePng(width: number, height: number, color = '#ff0000') {
-  return `data:image/png;base64,FAKE-${width}x${height}-${color.slice(1)}`
-}
-
-// An image decoder whose results the test delivers by hand, in any order
-// and at any time, to interleave opens, restores and dispose.
-export function deferredDecode() {
-  type Job = {
-    url: string
-    resolve: (image: PixelCanvas) => void
-    reject: (e: Error) => void
-    settled: boolean
-  }
-  const jobs: Job[] = []
-  const image = (url: string) => {
-    const known = encoded.get(url)
-    if (known) {
-      const c = pixelCanvas(known.width, known.height)
-      c.data.set(known.data)
-      return c
-    }
-    const m = /FAKE-(\d+)x(\d+)-([0-9a-f]{6})$/i.exec(url)
-    if (!m) throw new Error(`deferredDecode: not a fake image ${url}`)
-    const c = pixelCanvas(+m[1], +m[2])
-    c.ctx.fillStyle = `#${m[3]}`
-    c.ctx.fillRect(0, 0, c.width, c.height)
-    return c
-  }
-  const decode = (url: string) =>
-    new Promise<HTMLImageElement>((resolve, reject) => {
-      jobs.push({
-        url,
-        resolve: (img) => resolve(img as unknown as HTMLImageElement),
-        reject,
-        settled: false,
-      })
-    })
-  const take = (i: number) => {
-    const job = jobs.filter((j) => !j.settled)[i]
-    if (!job) throw new Error('deferredDecode: no pending decode')
-    job.settled = true
-    return job
-  }
-  return {
-    decode,
-    get pending() {
-      return jobs.filter((j) => !j.settled).length
-    },
-    // Settles the i-th pending decode (oldest first).
-    resolve(i = 0) {
-      const job = take(i)
-      job.resolve(image(job.url))
-    },
-    reject(i = 0, message = 'Could not decode a raster layer') {
-      take(i).reject(new Error(message))
-    },
-    // Resolves everything pending, including decodes started meanwhile.
-    async drain() {
-      while (jobs.some((j) => !j.settled)) {
-        this.resolve(0)
-        await flushPromises()
-      }
-    },
-  }
-}
-
-// Lets pending promise callbacks run.
-export async function flushPromises() {
-  for (let i = 0; i < 10; i++) await Promise.resolve()
 }
