@@ -3,7 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "Local autosave and recovery",
-    "subtitle": "The browser saves the latest project to IndexedDB through one write queue per project. Retaining older checkpoints is planned.",
+    "subtitle": "Every save compares the stored revision first, so two tabs cannot overwrite each other. Retaining older checkpoints is planned.",
     "locale": "en",
     "quality_profile": "showcase",
     "output": "04-autosave-recovery.html"
@@ -65,8 +65,8 @@
       "lane": "step1",
       "col": 4,
       "type": "database",
-      "label": "Write IndexedDB",
-      "sublabel": "Per-project queue"
+      "label": "Compare and write",
+      "sublabel": "One transaction"
     },
     {
       "id": "ok",
@@ -97,26 +97,24 @@
       "lane": "step4",
       "col": 4,
       "type": "database",
-      "label": "Report quota limit",
-      "sublabel": "Storage full",
-      "tag": "Planned"
+      "label": "Name the reason",
+      "sublabel": "Full or unavailable"
     },
     {
       "id": "prior",
       "lane": "step2",
       "col": 3,
       "type": "database",
-      "label": "Keep prior snapshot",
-      "sublabel": "Failed checkpoint",
-      "tag": "Planned"
+      "label": "Keep last revision",
+      "sublabel": "Nothing half written"
     },
     {
       "id": "opfs",
       "lane": "step2",
       "col": 4,
       "type": "database",
-      "label": "Stage and validate",
-      "sublabel": "OPFS or IndexedDB",
+      "label": "Retain checkpoints",
+      "sublabel": "Older revisions",
       "tag": "Planned"
     },
     {
@@ -139,15 +137,15 @@
       "lane": "step3",
       "col": 1,
       "type": "database",
-      "label": "Find latest save",
-      "sublabel": "By update time"
+      "label": "Read one project",
+      "sublabel": "Entry and file"
     },
     {
       "id": "check",
       "lane": "step3",
       "col": 2,
       "type": "frontend",
-      "label": "Valid archive?",
+      "label": "Valid project?",
       "icon": "decision"
     },
     {
@@ -170,17 +168,16 @@
       "lane": "step4",
       "col": 1,
       "type": "database",
-      "label": "Browse local saves",
-      "sublabel": "Project library",
-      "tag": "Planned"
+      "label": "Browse the library",
+      "sublabel": "Entries only"
     },
     {
       "id": "blank",
       "lane": "step4",
       "col": 2,
       "type": "frontend",
-      "label": "Start blank",
-      "sublabel": "Missing or invalid"
+      "label": "Explain and export",
+      "sublabel": "Stored bytes unchanged"
     },
     {
       "id": "recover",
@@ -198,6 +195,22 @@
       "type": "frontend",
       "label": "Pause writes",
       "sublabel": "Integrity suspect"
+    },
+    {
+      "id": "conflict",
+      "lane": "step4",
+      "col": 5,
+      "type": "frontend",
+      "label": "Changed elsewhere",
+      "sublabel": "Copy or other version"
+    },
+    {
+      "id": "silent",
+      "lane": "step4",
+      "col": 0,
+      "type": "frontend",
+      "label": "No answer in 10 s",
+      "sublabel": "Wait, export or leave"
     }
   ],
   "edges": [
@@ -256,13 +269,6 @@
       "from": "pack",
       "to": "opfs",
       "variant": "dashed"
-    },
-    {
-      "id": "opfs-prior",
-      "from": "opfs",
-      "to": "prior",
-      "variant": "dashed",
-      "label": "Fail"
     },
     {
       "id": "prior-quota",
@@ -327,6 +333,19 @@
       "to": "pause",
       "variant": "dashed",
       "label": "Pixels unsure"
+    },
+    {
+      "id": "ok-conflict",
+      "from": "ok",
+      "to": "conflict",
+      "variant": "dashed",
+      "label": "Refused"
+    },
+    {
+      "id": "failed-prior",
+      "from": "failed",
+      "to": "prior",
+      "variant": "dashed"
     }
   ]
 }

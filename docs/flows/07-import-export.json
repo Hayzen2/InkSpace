@@ -49,14 +49,14 @@
       "col": 1,
       "type": "frontend",
       "label": "Check size and ZIP",
-      "sublabel": "25 MiB maximum"
+      "sublabel": "64 MiB maximum"
     },
     {
       "id": "valid",
       "lane": "step1",
       "col": 2,
       "type": "frontend",
-      "label": "Valid project?",
+      "label": "Complete project?",
       "icon": "decision"
     },
     {
@@ -110,7 +110,7 @@
       "col": 2,
       "type": "frontend",
       "label": "Show import error",
-      "sublabel": "Invalid or oversized"
+      "sublabel": "Reason stays in dialog"
     },
     {
       "id": "import",
@@ -193,7 +193,7 @@
       "col": 3,
       "type": "frontend",
       "label": "Encode .inkproj",
-      "sublabel": "ZIP + project.json",
+      "sublabel": "Checked against limits",
       "icon": "active"
     },
     {

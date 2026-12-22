@@ -29,7 +29,7 @@ Each top-level checkbox represents one specification. The nested scope items pre
 
 - [ ] **F004 — Native Project Format and Local Persistence**
   - Native Project File Format: Editable document serialization and version compatibility. (Original F006)
-  - Local Project Storage: IndexedDB/OPFS persistence and retrieval. (Original F007)
+  - Local Project Storage: IndexedDB persistence and retrieval. (Original F007) OPFS belongs to F029.
   - Follow-up from F001: under heavy test load, Firefox occasionally stalls on the first IndexedDB read, leaving the library on "Opening library…" for over 5 s. It also happens on the code from before F001 (see `specs/001-system-foundation/verification-log.md`). Find the cause when reworking local storage.
 
 - [ ] **F005 — Project Library and Management**
@@ -44,7 +44,7 @@ Each top-level checkbox represents one specification. The nested scope items pre
 
 - [ ] **F008 — Local Autosave and Recovery**
   - Local Autosave and Recovery: Automatic saving, checkpoints, crash recovery. (Original F012)
-  - Native Project Import and Export: Opening and downloading editable .inkproj files. (Original F013)
+  - Native Project Import and Export: Opening and downloading editable .inkproj files. (Original F013) Reading, checking and writing these files, safe saving in several tabs, and copies after a conflict belong to F004. F008 keeps checkpoints, older revisions and recovery after a crash.
 
 ### Drawing Engine Features
 

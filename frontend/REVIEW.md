@@ -27,7 +27,7 @@ The control tests cover both themes at 1440, 768 and 390 pixels wide. They check
 
 [New canvas on desktop](tests/baselines/1440-new.png) and [the mobile creation sheet](tests/baselines/390-new.png) cover both themes. The dialog checks include physical sizes, DPI, presets, memory warnings, keyboard focus, resizing, reduced motion and PNG and project round trips. Chromium detected zero layout shift during controlled preset and background changes after the preview was anchored at its center. The frame probes detected no disappearing preview or moving footer in any tested browser. Engines without the layout-shift observer cannot measure CLS. The Chromium axe scans reported no violations in the tested dialog and mobile editor states.
 
-New documents begin their first local save immediately when autosave is enabled. Later edits debounce for 1.2 seconds. The engine reuses encoded snapshots for unchanged layers. Local saves use asynchronous ZIP compression, while explicit file downloads retain the synchronous archive path.
+New documents begin their first local save immediately when autosave is enabled. Later edits debounce for 1.2 seconds. The engine reuses encoded snapshots for unchanged layers. Local saves and file downloads both compress in a worker.
 
 The first review identified an inspector whose scroll container was lost to a CSS utility and a mobile smoothing slider competing with brush controls. The corrected layout uses a dedicated inspector class and keeps smoothing in the brush settings on smaller screens. Hover, selection, inspector, gallery and dialog transitions respect reduced motion. Browser-native dropdown and dialog dismissal behavior varies by platform.
 

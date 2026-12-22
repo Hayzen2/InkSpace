@@ -73,7 +73,7 @@
       "id": "local",
       "type": "database",
       "label": "IndexedDB",
-      "sublabel": "Autosave & recovery"
+      "sublabel": "Projects & files"
     },
     {
       "id": "cloud",
