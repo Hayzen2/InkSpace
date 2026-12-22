@@ -6,10 +6,6 @@ import org.springframework.stereotype.Component;
 import dev.inkspace.api.storage.ObjectStorageService;
 import dev.inkspace.api.storage.StorageAvailability;
 
-/**
- * The {@code storage} readiness component. Each call runs the storage port's live, time-bounded probe; no
- * result is cached, so an outage after a successful startup shows on the next request. Status only, no details.
- */
 @Component("storage")
 public class StorageHealthIndicator implements HealthIndicator {
     private final ObjectStorageService storage;

@@ -12,7 +12,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Flyway and Hibernate against real PostgreSQL: migrations apply once, are validated, and never clean. */
 class DatabaseMigrationIT extends IntegrationTestBase {
     @Autowired JdbcTemplate jdbc;
     @Autowired Flyway flyway;

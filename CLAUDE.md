@@ -26,19 +26,43 @@ See `README.md` for how to run the app.
 | Compatibility with an older build (opt-in) | serve the older build, then `cd frontend && COMPAT_BASE_URL=http://127.0.0.1:<port> npx playwright test tests/compat.spec.ts --workers=2` |
 | Full stack | `docker compose up --build` |
 
-## Code Comment Guidelines
+## Readability
 
-- Write clear, concise comments in simple English that are easy to understand and maintain.
-- Explain why the code exists, why a particular approach is used, or what important behavior must be preserved.
-- Do not reference specification documents, feature IDs, requirement IDs, ticket numbers, or implementation task numbers.
-- Make comments self-contained so developers can understand the code without reading external documentation.
-- Avoid unnecessarily technical language, vague explanations, and unexplained abbreviations.
-- Do not comment on obvious code or repeat what the code already expresses.
-- Explain non-obvious business rules, edge cases, workarounds, and design decisions.
-- Document important assumptions, constraints, and potential side effects where relevant.
-- Keep comments accurate and update or remove outdated comments whenever the associated code changes.
-- Prefer readable code and meaningful names over excessive comments.
-- Write comments for future maintainers who may have no knowledge of the original implementation context.
+- Write for a developer who has not read the specifications or this file.
+- Prefer clear names, small focused functions and simple control flow over clever abstractions.
+- Treat Prettier, ESLint and rustfmt as the final word on formatting.
+
+## Comments
+
+- Write comments in simple English, and make sure they make sense without external documents.
+- Explain why the code is needed or what must stay true. Don't repeat what the code says.
+- Prefer one short sentence. Use two or three lines only when they are really needed.
+- Put the comment next to the code it explains. Don't write long file headers; put detailed architecture in `docs/`.
+- Don't mention features, requirements, tickets, tasks or acceptance IDs.
+- Don't describe earlier versions of the code, progress or how a change was made.
+- Always keep comments about security, memory ownership and release, concurrency, transactions, and Rust/WASM safety.
+- Update or remove a comment in the same change that makes it outdated.
+
+## Code organization
+
+The README has a map of the directories. Put new code in the right place from the start:
+
+- Group code by feature or domain, not by file type. Frontend features live in `frontend/src/features/`. The drawing engine in `editor/` never imports from Vue, `features/`, `session/` or `services/`.
+- Keep UI, domain rules, persistence and infrastructure apart. Test domain rules without a browser.
+- Don't create `utils`, `helpers`, `common`, `misc` or `lib` folders in the frontend. Name a module after what it does. Only code used by several features goes in `shared/`.
+- Add a subfolder only when it makes files easier to find. Don't add empty folders, placeholder modules or barrel files.
+- Unit tests go in `__tests__/` next to the code, fakes and helpers in `test-support/`, stored sample files in `fixtures/`, and browser specs in `frontend/tests/`.
+- Split a file when it has responsibilities that can be understood and tested separately, not to reach a line count. Avoid wrappers that only pass calls on.
+- Use descriptive names and avoid unexplained abbreviations. Vue components use `PascalCase.vue`, other frontend files `kebab-case.ts`, and composables `use-….ts`.
+- Never rename stored keys, database names, serialized fields, preset IDs, API routes or WASM exports for style.
+
+## Feature work
+
+- **Specifications and code are separate steps.** Approval of a specification doesn't approve the implementation. Write no code, and create no feature branch, until the user explicitly asks for it. Pushing and merging each need their own approval.
+- Read the related files first and reuse what exists.
+- Update imports, tests, docs and diagrams in the same change that moves or changes code.
+- Before calling a feature complete, review its names, comments, file sizes and folder placement.
+- Don't mix large unrelated refactors into feature work. Suggest them separately.
 
 ## Playwright: max 2 workers
 

@@ -44,10 +44,7 @@ import dev.inkspace.api.auth.UserRepository;
 import dev.inkspace.api.config.AppProperties;
 import dev.inkspace.api.config.SecurityConfig;
 
-/**
- * The problem-details error contract through the real security chain, using test-only routes.
- * Unit test: no Docker, no database.
- */
+/** Checks error responses through the real security chain, on routes that exist only in tests. */
 @WebMvcTest(controllers = {ErrorContractTestController.class, AuthController.class})
 @Import({SecurityConfig.class, ProblemResponseWriter.class, ErrorContractTest.Props.class})
 @TestPropertySource(properties = {
@@ -97,7 +94,6 @@ class ErrorContractTest {
         return request.header("Authorization", "Bearer " + validToken());
     }
 
-    /** Asserts the shared contract and returns the parsed body. */
     private JsonNode problem(MockHttpServletRequestBuilder request, int status, String code, String... secrets)
             throws Exception {
         MvcResult result = mvc.perform(request).andReturn();

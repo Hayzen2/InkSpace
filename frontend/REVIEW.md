@@ -11,11 +11,12 @@ The launch surface uses a quiet two-column print and action area, then recent wo
 | Files | Responsibility |
 | --- | --- |
 | index.html, public/ink.svg, public/*.jpg | Early theme selection, product mark and editable artwork |
-| src/style.css, src/studio.css | Paper Studio and Midnight Ink tokens, layout, component states and motion |
-| src/App.vue, Gallery.vue, CanvasForm.vue, Preferences.vue, Modal.vue | Navigation, project management, settings, account screens and native dialogs |
-| src/Workspace.vue, BrushPanel.vue, Colors.vue, Layers.vue | Studio, tool settings, brushes, color, history and layer controls |
-| src/editor/input.ts, engine.ts, model.ts, src/stores/editor.ts | Pointer handling, tools, cached raster snapshots, layer state and document validation |
-| src/lib/preferences.ts, projects.ts, services.ts, studio.ts | Device preferences, archives, typed service boundaries, save lifecycle |
+| src/styles/, new-canvas-dialog.css | Paper Studio and Midnight Ink tokens, layout, component states and motion |
+| src/app/, src/features/library, account, cloud, src/shared/Modal.vue | Navigation, project management, settings, account screens and native dialogs |
+| src/features/canvas-creation/ | New canvas dialog and presets |
+| src/features/studio/ | Studio, tool settings, pointer handling, brushes, color, history and layer controls |
+| src/editor/ | Drawing engine, layer state and document validation |
+| src/shared/preferences.ts, src/persistence/, src/services/, src/session/ | Device preferences, archives, typed service boundaries, save lifecycle |
 | package.json, package-lock.json, tsconfig.json, eslint.config.js, playwright.config.ts, tests/ | Dependencies, strict checking, lint, unit and browser verification |
 
 ## Visual and interaction findings

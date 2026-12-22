@@ -23,8 +23,8 @@ jobs:
       - run: npm test
   e2e:
     runs-on: ubuntu-latest
-    # The screenshot baselines in tests/baselines/linux were made in this image. Keep its tag equal to the
-    # @playwright/test version in package-lock.json, or text rendering may drift from the baselines.
+    # The Linux screenshots were made in this image. Keep its tag equal to the @playwright/test version, or
+    # text may look different.
     container:
       image: mcr.microsoft.com/playwright:v1.66.0-noble
       options: --ipc=host
@@ -40,7 +40,6 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm run build
-      # Never more than 2 workers (CLAUDE.md).
       - run: npx playwright test --project=chromium --workers=2
       - if: failure()
         uses: actions/upload-artifact@v7
@@ -72,9 +71,7 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      # Unit tests (Surefire) and Testcontainers integration tests (Failsafe); Docker is available on ubuntu-latest.
       - run: mvn -B clean verify
-  # Full Docker Compose stack plus the Playwright smoke test. Manual dispatch, and pushes to main.
   stack:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
@@ -87,8 +84,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: cp .env.example .env
       - run: docker compose up --build --wait --wait-timeout 600
-      # The API creates the bucket in the background, a few seconds after storage comes up. Wait for that,
-      # but fail if readiness is still down after about 20 s.
+      # The API creates the storage bucket in the background, so readiness can take a few seconds.
       - run: curl -fsS --retry 10 --retry-delay 2 --retry-all-errors http://127.0.0.1:5173/api/health/readiness
       - run: npm ci --no-audit --no-fund
         working-directory: frontend

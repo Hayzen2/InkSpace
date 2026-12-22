@@ -11,7 +11,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Liveness and readiness through the real HTTP stack, including bounded readiness during outages. */
 class HealthIT extends IntegrationTestBase {
     @Autowired JsonMapper json;
 

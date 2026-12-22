@@ -1,0 +1,111 @@
+// A drawing engine with small fake canvases and a decoder the test settles by hand.
+import { expect } from 'vitest'
+import { DrawingEngine, type SessionChange } from '../engine/drawing-engine'
+import type { DrawingDocument } from '../document/drawing-document'
+import { asCanvas, asContext, pixelCanvas } from './pixel-canvas'
+import { deferredDecode, fakePng } from './fake-decoder'
+import { fakeRasterFactory, type FakeCanvasOptions } from './fake-rasters'
+import { manualScheduler } from './scheduling'
+
+export const W = 8
+export const H = 6
+
+export function project(
+  id: string,
+  colors: string[],
+  size = { width: W, height: H },
+): DrawingDocument {
+  return {
+    version: 1,
+    id,
+    title: `Project ${id}`,
+    width: size.width,
+    height: size.height,
+    background: '#ffffff',
+    layers: colors.map((color, i) => ({
+      id: `${id}-L${i + 1}`,
+      name: `Layer ${i + 1}`,
+      visible: true,
+      opacity: 1,
+      png: color ? fakePng(size.width, size.height, color) : '',
+    })),
+  }
+}
+
+export function setup(options: FakeCanvasOptions & { budget?: number } = {}) {
+  const rasterOptions = { ...options }
+  const rasters = fakeRasterFactory(rasterOptions)
+  const display = pixelCanvas(1, 1)
+  // Shown at one screen pixel per document pixel.
+  display.box = { left: 0, top: 0, width: W, height: H }
+  const decoder = deferredDecode()
+  const scheduler = manualScheduler()
+  const engine = new DrawingEngine(asCanvas(display), {
+    rasters,
+    scheduler,
+    decode: decoder.decode,
+    context: asContext(display.ctx),
+    instrument: 'off',
+    checkInvariants: true,
+  })
+  const docEvents: string[] = []
+  const sessionEvents: SessionChange[] = []
+  engine.onDocumentChange = (c) => docEvents.push(c.kind)
+  engine.onSessionChange = (c) => sessionEvents.push(c)
+  const notices: string[] = []
+  engine.onNotice = (m) => notices.push(m)
+  // Makes the n-th allocation from now fail.
+  const failAllocation = (n = 1) => {
+    rasterOptions.failOn = rasters.fake.count() + n
+  }
+  return {
+    engine,
+    rasters,
+    display,
+    decoder,
+    scheduler,
+    docEvents,
+    sessionEvents,
+    notices,
+    failAllocation,
+  }
+}
+
+export async function openNow(t: EngineSetup, data: DrawingDocument) {
+  const result = t.engine.open(data)
+  await t.decoder.drain()
+  return result
+}
+
+export function pen(x: number, y: number) {
+  return {
+    clientX: x,
+    clientY: y,
+    pointerType: 'pen',
+    pressure: 1,
+    button: 0,
+  } as unknown as PointerEvent
+}
+
+export const brush = {
+  color: '#0000ff',
+  size: 4,
+  opacity: 100,
+  stabilize: 0,
+  eraser: false,
+  curve: 1,
+  pressure: false,
+  spacing: 25,
+  hardness: 100,
+}
+
+export function stroke(t: EngineSetup) {
+  expect(t.engine.begin(pen(2, 2), brush)).toBe(true)
+  t.engine.move(pen(5, 3))
+  t.engine.end()
+}
+
+export const pixels = (t: EngineSetup, layer: number) =>
+  t.engine.preview(t.engine.list()[layer].id, W)
+
+export type EngineSetup = ReturnType<typeof setup>

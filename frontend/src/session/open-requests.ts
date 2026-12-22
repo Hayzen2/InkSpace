@@ -1,0 +1,104 @@
+// Tells a request's action whether it is still the latest one and the engine has
+// not been closed.
+export interface Current {
+  (): boolean
+  // The engine now shows this request's document, so the request can no longer be
+  // cancelled.
+  committed(): void
+}
+
+export type RequestOutcome =
+  | { kind: 'opened' }
+  // Stopped by its owner, replaced by a newer request, or declined.
+  | { kind: 'cancelled' }
+  // Not started, because another kind of action is running.
+  | { kind: 'busy' }
+  | { kind: 'failed'; error: unknown }
+
+export interface OpenRequest {
+  // Never rejects.
+  readonly done: Promise<RequestOutcome>
+  // Stops this request and no other. Returns false when it is too late.
+  cancel(): boolean
+}
+
+export interface OpenRequestHooks {
+  engine(): { cancelPendingOpen(): void; disposed: boolean } | undefined
+  // Open requests replace each other, but never interrupt another kind of action.
+  busy(): boolean
+  setBusy(on: boolean): void
+  report(error: unknown): void
+}
+
+// The latest request wins. An older one stops at its next check, without changing
+// the editor.
+export function createOpenRequests(hooks: OpenRequestHooks) {
+  let latest = 0
+  let running = 0
+  // The interface steps of a request whose document is already open.
+  let finishing: Promise<unknown> | null = null
+
+  function start(action: (current: Current) => Promise<unknown>): OpenRequest {
+    if (hooks.busy() && !running)
+      return { done: Promise.resolve({ kind: 'busy' }), cancel: () => false }
+    const token = ++latest
+    running = token
+    let committed = false
+    let finished = () => {}
+    // Stop an older open before awaiting anything, so it cannot complete later,
+    // even if this request fails.
+    hooks.engine()?.cancelPendingOpen()
+    hooks.setBusy(true)
+    const alive = () => !hooks.engine()?.disposed
+    const current = Object.assign(() => token === latest && alive(), {
+      committed() {
+        committed = true
+        finishing = new Promise<void>((resolve) => (finished = resolve))
+      },
+    })
+    async function perform(): Promise<RequestOutcome> {
+      try {
+        // Lets the interface catch up with a document that was just opened.
+        if (finishing) await finishing
+        if (current()) await action(current)
+        return { kind: committed ? 'opened' : 'cancelled' }
+      } catch (error) {
+        if (committed) {
+          // The document is open; only a later step failed.
+          if (alive()) hooks.report(error)
+          return { kind: 'opened' }
+        }
+        return current() ? { kind: 'failed', error } : { kind: 'cancelled' }
+      } finally {
+        if (committed) {
+          finishing = null
+          finished()
+        }
+        if (token === latest) {
+          running = 0
+          hooks.setBusy(false)
+        }
+      }
+    }
+    return {
+      done: perform(),
+      cancel() {
+        if (token !== latest || running !== token || committed) return false
+        latest++
+        running = 0
+        hooks.engine()?.cancelPendingOpen()
+        hooks.setBusy(false)
+        return true
+      },
+    }
+  }
+
+  return {
+    start,
+    // For callers without a place of their own to show a failure.
+    async run(action: (current: Current) => Promise<unknown>): Promise<void> {
+      const outcome = await start(action).done
+      if (outcome.kind === 'failed') hooks.report(outcome.error)
+    },
+  }
+}

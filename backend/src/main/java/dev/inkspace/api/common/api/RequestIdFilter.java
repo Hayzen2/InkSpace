@@ -14,10 +14,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Gives every request an identifier: a valid incoming {@code X-Request-Id} is kept, anything else is replaced
- * by a random UUID (so header values are never reflected into logs unchecked). The id goes into the response
- * header, the SLF4J MDC ({@code requestId}) and a request attribute that error dispatches reuse.
- * Runs before Spring Security, so 401/403 responses carry the id too.
+ * Gives every request an id for logs and responses. Runs before Spring Security, so 401 and 403 responses
+ * have one too.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -25,6 +23,7 @@ public class RequestIdFilter extends OncePerRequestFilter {
     public static final String HEADER = "X-Request-Id";
     public static final String MDC_KEY = "requestId";
     static final String ATTRIBUTE = RequestIdFilter.class.getName() + ".id";
+    /** Other values are replaced, so unchecked header text never reaches the logs. */
     private static final Pattern VALID = Pattern.compile("^[A-Za-z0-9._-]{1,64}$");
 
     /** The id of the current request, or null outside a filtered request. */
@@ -35,7 +34,8 @@ public class RequestIdFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilterErrorDispatch() {
-        return false; // container error pages (/error) must see the same id
+        // The error page must see the id of the request that failed.
+        return false;
     }
 
     @Override

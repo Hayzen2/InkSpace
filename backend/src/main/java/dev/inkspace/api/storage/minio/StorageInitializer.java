@@ -22,17 +22,9 @@ import dev.inkspace.api.config.AppProperties;
 import dev.inkspace.api.storage.StorageUnavailableException;
 
 /**
- * Makes sure the configured bucket exists, without ever delaying startup or holding a request for long.
- *
- * <p>Attempts run on one background thread: at startup, and again every {@link #DEFAULT_RETRY_DELAY} until
- * one succeeds, so storage recovers on its own after an outage. When the readiness probe or an operation
- * finds the bucket missing, the earlier success is forgotten and a new attempt starts at once. Attempts use
- * the probe client, so each call is short and bounded.
- *
- * <p>A storage operation waits at most {@link #DEFAULT_OPERATION_WAIT} for the bucket and then fails with
- * 503, instead of calling a storage server that has just failed. Success here only avoids redundant create
- * calls; it is never taken as proof that storage is available (that is
- * {@link MinioObjectStorageService#checkAvailability()}).
+ * Creates the bucket in the background and retries until it exists, so the API can start while storage is
+ * down. Success does not prove that storage is available now; only
+ * {@link MinioObjectStorageService#checkAvailability()} does.
  */
 @Component
 public class StorageInitializer implements ApplicationRunner {
@@ -54,7 +46,7 @@ public class StorageInitializer implements ApplicationRunner {
 
     // Guarded by "this".
     private boolean initialized;
-    /** Bumped whenever the bucket is reported missing, so an attempt that started earlier cannot count. */
+    /** Increases when the bucket is reported missing, so an attempt that started earlier does not count. */
     private long generation;
     /** The next background attempt, scheduled or running; null when none is planned. */
     private ScheduledFuture<?> next;
@@ -109,6 +101,7 @@ public class StorageInitializer implements ApplicationRunner {
                     log.info("Created object storage bucket");
                 } catch (Exception e) {
                     String code = MinioErrors.s3Code(e);
+                    // Another API instance may have created it first.
                     if (!"BucketAlreadyOwnedByYou".equals(code) && !"BucketAlreadyExists".equals(code)) throw e;
                 }
             }
@@ -134,8 +127,7 @@ public class StorageInitializer implements ApplicationRunner {
         synchronized (this) {
             next = null;
             if (initialized) return;
-            // A successful attempt that does not count means the bucket was reported missing meanwhile:
-            // check again at once. A failed attempt waits for the retry delay.
+            // After a success that does not count, the bucket went missing meanwhile, so check again at once.
             schedule(created ? Duration.ZERO : retryDelay);
         }
     }
@@ -150,11 +142,12 @@ public class StorageInitializer implements ApplicationRunner {
         try {
             next = background.schedule(this::attemptInBackground, delay.toMillis(), TimeUnit.MILLISECONDS);
         } catch (RejectedExecutionException e) {
-            next = null; // shutting down
+            // The application is shutting down.
+            next = null;
         }
     }
 
-    /** Before an operation: waits briefly for the bucket, then fails fast with 503. */
+    /** Waits briefly for the bucket, instead of calling a server that has just failed. */
     synchronized void ensureInitialized() {
         if (initialized) return;
         attemptSoon();
@@ -171,7 +164,7 @@ public class StorageInitializer implements ApplicationRunner {
         }
     }
 
-    /** The bucket is missing: forget the earlier success and check again now. */
+    /** Called when the bucket turns out to be missing. */
     synchronized void requestInitialization() {
         initialized = false;
         generation++;

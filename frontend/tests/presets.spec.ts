@@ -1,8 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 
-// Saved presets use real database transactions, so they are tested in real
-// browsers. Nothing here waits for a fixed time: a page of its own holds a
-// transaction open, which keeps the pages under test waiting until it ends.
+// To test conflicts without fixed waits, a separate page holds a transaction open,
+// which keeps the pages under test waiting until it ends.
 const button = (p: Page, name: string) =>
   p.getByRole('button', { name, exact: true })
 const field = (p: Page, name: string) => p.getByLabel(name, { exact: true })

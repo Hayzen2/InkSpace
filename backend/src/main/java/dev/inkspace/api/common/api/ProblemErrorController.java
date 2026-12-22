@@ -10,10 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Replaces Spring Boot's default {@code /error} controller, so errors raised outside Spring MVC (container
- * error dispatches, {@code sendError}) are also problem details. The container's own message is never used.
- */
+/** Answers errors raised outside Spring MVC. The container's own message is never sent. */
 @RestController
 public class ProblemErrorController implements ErrorController {
 
