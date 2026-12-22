@@ -147,7 +147,14 @@ button:is([title], [aria-label]):has(> svg:only-child) {
   flex-shrink: 0;
 }
 /* State changes use paint only. Keep hit areas and icon positions fixed. */
-:where(dialog nav, dialog form, .hero footer, .library-title, .maker-bottom)
+:where(
+    dialog nav,
+    dialog form,
+    .hero footer,
+    .library-title,
+    .maker-bottom,
+    .wait
+  )
   button:not(.primary) {
   --rest: var(--bg);
   border: 1px solid var(--line);
@@ -569,6 +576,10 @@ button.work {
 }
 .search input[type='search'] {
   max-width: 360px;
+}
+.wait button {
+  margin-top: 12px;
+  display: flex;
 }
 .empty {
   text-align: center;
