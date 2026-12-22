@@ -138,6 +138,33 @@ CI should only confirm what you already checked locally. It shouldn't be where y
 - **Check the run after every push** with `gh run list --limit 1`. If it fails, read `gh run view <id> --log-failed`, find the job and the step that failed, and fix the real cause before you push anything else. Don't stack new commits on a red `main`.
 - **Diagnose before you fix.** Don't assume which step broke from the run's name or a guess. Read the log first.
 
+## Development Resource Management
+
+Keep the development environment resource-efficient, particularly
+on machines with limited RAM and disk space.
+
+- Periodically inspect disk usage, memory consumption and
+  background processes during development.
+- Monitor Rust compilation artifacts, Cargo target directories,
+  WASM outputs, Docker build caches and Playwright artifacts.
+- Run `cargo clean` when build artifacts become excessively
+  large or when troubleshooting stale compilation artifacts.
+- Avoid unnecessary clean builds. Reuse compilation caches
+  during normal development.
+- Remove obsolete generated files and temporary test artifacts.
+- Stop development servers, browser instances, benchmark
+  processes and containers started during verification when
+  they are no longer required.
+- Preserve Docker images and build caches that are still useful.
+- Never delete database volumes, object storage volumes,
+  saved projects, tracked files or user data during cleanup.
+- Do not change global Docker, WSL or system configurations
+  without approval.
+- Release application-owned Canvas buffers, WASM resources,
+  event listeners and temporary allocations when no longer needed.
+- Check resource usage at the end of each feature and report
+  significant cleanup actions.
+
 ## Conventions
 
 - Keep the frontend working without the backend: local-first, with IndexedDB autosave. Cloud save is optional and manual.
