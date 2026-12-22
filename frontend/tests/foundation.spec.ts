@@ -1,4 +1,3 @@
-// Backend readiness in the Mock cloud dialog, and local-first drawing with no backend at all.
 import { test, expect, type Page, type Route } from '@playwright/test'
 
 const COPY = {
@@ -22,7 +21,7 @@ const pixel = (p: Page) =>
         c.getContext('2d')!.getImageData(640, 400, 1, 1).data[0],
     )
 
-/** Answers a readiness request the way Actuator (or the proxy in front of it) would. */
+// Answers a readiness request the way the server, or the proxy before it, would.
 function answer(route: Route, result: Result) {
   if (result === 'unavailable') return route.abort('connectionrefused')
   return route.fulfill({

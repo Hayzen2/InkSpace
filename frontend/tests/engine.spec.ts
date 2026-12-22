@@ -1,6 +1,5 @@
-// Editor wiring around the drawing engine: open requests, autosave order,
-// memory limits and engine start failure. Unit tests cover the logic; these
-// check that the Vue editor uses it as intended in real browsers.
+// Unit tests cover the engine logic. These check how the app uses it in real
+// browsers.
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'

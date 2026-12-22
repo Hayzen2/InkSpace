@@ -1,5 +1,4 @@
-// A drawing engine wired to small fake rasters, a fake screen canvas and a
-// decoder the test settles by hand, shared by the engine test files.
+// A drawing engine with small fake canvases and a decoder the test settles by hand.
 import { expect } from 'vitest'
 import { DrawingEngine, type SessionChange } from '../engine/drawing-engine'
 import type { DrawingDocument } from '../document/drawing-document'

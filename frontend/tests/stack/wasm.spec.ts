@@ -1,6 +1,5 @@
-// Drawing through the real Rust / WASM brush. Runs only with PLAYWRIGHT_BASE_URL pointing at a
-// build that ships the brush, such as the `docker compose up` stack. The preview build used by
-// the normal suite has no WASM; tests/engine.spec.ts checks the Canvas 2D side there.
+// Needs a build with the Rust brush, such as the Docker stack. The normal suite has no
+// WASM build, so tests/engine.spec.ts checks the Canvas 2D brush instead.
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { strFromU8, unzipSync } from 'fflate'
@@ -11,9 +10,8 @@ test.beforeEach(async ({ page }) => {
   const problems: string[] = []
   errors.set(page, problems)
   page.on('pageerror', (e) => problems.push(e.message))
-  // Faults the page can switch on just before a stroke, without any hook in the app:
-  // `put` makes that many `putImageData` calls throw (the brush's single write), and
-  // `decode` makes PNG data URLs fail to load (the restore that follows).
+  // Faults a test can switch on just before a stroke: `put` makes that many
+  // `putImageData` calls throw, and `decode` makes PNG data URLs fail to load.
   await page.addInitScript(() => {
     const faults = { put: 0, decode: false }
     Object.assign(window, { faults })

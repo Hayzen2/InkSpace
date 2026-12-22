@@ -172,9 +172,8 @@ test('stable canvas and controls, layer and viewport interactions', async ({
   expect(await pixel(p)).toBeLessThan(100)
 })
 test('library and mock account states', async ({ page: p }) => {
-  // The Mock cloud dialog checks server readiness. This suite runs without a backend, and the
-  // afterEach guard rejects any failed request, so the check gets a deterministic Actuator answer here;
-  // the unavailable and degraded paths are covered by foundation.spec.ts.
+  // Without a backend the readiness check would fail, and this suite rejects failed
+  // requests, so the check gets a fixed answer.
   await p.route('**/api/health/readiness', (route) =>
     route.fulfill({
       contentType: 'application/vnd.spring-boot.actuator.v3+json',
