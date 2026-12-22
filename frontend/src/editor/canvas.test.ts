@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   INCHES,
+  catalog,
   convert,
   sizeText,
   format,
@@ -144,6 +145,81 @@ describe('canvas size validation', () => {
   it('accepts only resolutions a PNG can store', () => {
     expect(density(1)).toBeTruthy()
     expect(density(2400)).toBeTruthy()
+  })
+})
+
+describe('built-in presets', () => {
+  // id, size as offered, DPI, pixels
+  const expected = `
+Illustration/Landscape|1280 × 800 px|96|1280 × 800
+Illustration/Square|1600 × 1600 px|96|1600 × 1600
+Illustration/Portrait|1200 × 1600 px|96|1200 × 1600
+Illustration/Storybook|2400 × 3000 px|300|2400 × 3000
+Illustration/Concept art|3200 × 1800 px|300|3200 × 1800
+Illustration/Panorama|3840 × 1600 px|96|3840 × 1600
+Illustration/Large square|4096 × 4096 px|300|4096 × 4096
+Print/A3|297 × 420 mm|240|2806 × 3969
+Print/A4|210 × 297 mm|300|2480 × 3508
+Print/A5|148 × 210 mm|300|1748 × 2480
+Print/A6|105 × 148 mm|300|1240 × 1748
+Print/B5 · ISO|176 × 250 mm|300|2079 × 2953
+Print/US Letter|8.5 × 11 in|300|2550 × 3300
+Print/US Legal|8.5 × 14 in|240|2040 × 3360
+Print/Tabloid|11 × 17 in|240|2640 × 4080
+Print/Photo|10 × 15 cm|300|1181 × 1772
+Print/Postcard|4 × 6 in|300|1200 × 1800
+Digital/HD · 720p|1280 × 720 px|96|1280 × 720
+Digital/Full HD|1920 × 1080 px|96|1920 × 1080
+Digital/QHD|2560 × 1440 px|96|2560 × 1440
+Digital/4K UHD|3840 × 2160 px|96|3840 × 2160
+Digital/Tablet · 4:3|2048 × 1536 px|96|2048 × 1536
+Digital/Desktop · 16:10|2560 × 1600 px|96|2560 × 1600
+Digital/Ultrawide|3440 × 1440 px|96|3440 × 1440
+Social Media/Square post · 1:1|1080 × 1080 px|96|1080 × 1080
+Social Media/Portrait post · 4:5|1080 × 1350 px|96|1080 × 1350
+Social Media/Story / Reel · 9:16|1080 × 1920 px|96|1080 × 1920
+Social Media/Video thumbnail · 16:9|1280 × 720 px|96|1280 × 720
+Social Media/Channel banner|2560 × 1440 px|96|2560 × 1440
+Social Media/Link preview|1200 × 630 px|96|1200 × 630
+Comic & Manga/US comic|6.625 × 10.25 in|300|1988 × 3075
+Comic & Manga/Manga · B5 JIS|182 × 257 mm|350|2508 × 3541
+Comic & Manga/Manga · A5|148 × 210 mm|350|2039 × 2894
+Comic & Manga/Manga manuscript · B4|257 × 364 mm|240|2428 × 3439
+Comic & Manga/Webtoon panel|800 × 1280 px|72|800 × 1280
+Comic & Manga/Webtoon strip|800 × 4000 px|72|800 × 4000
+Custom/Custom size|1280 × 800 px|96|1280 × 800`
+    .trim()
+    .split('\n')
+
+  it('match the published sizes and keep their ids', () => {
+    expect(
+      catalog.map((p) => {
+        const { width, height } = inspect(p)
+        return [p.id, sizeText(p), p.dpi, `${width} × ${height}`].join('|')
+      }),
+    ).toEqual(expected)
+  })
+
+  it('are all valid as offered', () => {
+    for (const p of catalog) {
+      const { width, height, error } = inspect(p)
+      expect(error, p.name).toBe('')
+      expect(() =>
+        validateDocument({
+          ...blankDocument(),
+          width,
+          height,
+          dpi: p.dpi,
+          background: p.background,
+        }),
+      ).not.toThrow()
+    }
+  })
+
+  it('present B4 as a draft under its old id', () => {
+    const b4 = catalog.find((p) => p.id.endsWith('Manga manuscript · B4'))!
+    expect(b4.name).toBe('Manga draft · B4')
+    expect(b4.note).toContain('600 DPI')
   })
 })
 

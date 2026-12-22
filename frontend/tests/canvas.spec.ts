@@ -73,8 +73,9 @@ test('search, comic guidance, invalid settings and memory warnings', async ({
   page: p,
 }) => {
   await field(p, 'Search presets').fill('webtoon')
-  await button(p, 'Long webtoon').click()
+  await button(p, 'Webtoon strip').click()
   await expect(p.getByText(/Print-safe areas/)).toBeVisible()
+  await field(p, 'Height').fill('10000')
   await expect(p.getByRole('alert')).toContainText('4096')
   await expect(create(p)).toBeDisabled()
   await button(p, 'Webtoon strip').click()
