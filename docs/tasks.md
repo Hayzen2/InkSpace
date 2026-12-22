@@ -24,7 +24,7 @@ Each top-level checkbox represents one specification. The nested scope items pre
 
 ### Project and Canvas Features
 
-- [ ] **F003 — Canvas Creation and Presets**
+- [x] **F003 — Canvas Creation and Presets**
   - Canvas Creation and Presets: Canvas types, dimensions, DPI, orientation, backgrounds, saved presets. (Original F005)
 
 - [ ] **F004 — Native Project Format and Local Persistence**
