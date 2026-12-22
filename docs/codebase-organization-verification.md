@@ -46,7 +46,18 @@ Push run `51025156143`, on the documentation commit `7b6de39`, failed one Chromi
 
 - **Cause:** a race in the test. It starts measuring when the text "Saved locally" is in the page, which can be just before the browser paints it. The text is wider than "Saving…", so painting it counts as a tiny shift.
 - **Not caused by the reorganization:** when measuring starts before that paint, `0c313b9` and this branch both fail 8 of 8 times with the same value. When it starts two frames later, neither fails. The F001 verification log records the same failure.
-- **Status:** the test is unchanged, so it can fail again now and then. Waiting two frames before measuring would remove the race and keep every assertion.
+- **Fix:** commit `4bb3b59` waits two animation frames before measuring. The second frame starts after the text is painted. Every assertion is unchanged, including the shift of exactly 0, and nothing in the app changed.
+
+| Check of the fix | Result |
+|---|---|
+| Measuring forced to start before the paint, old test | failed 10 of 10, shift 0.0000198 |
+| The same with the fix | passed 10 of 10 |
+| A real layout shift added while measuring, with the fix | caught 10 of 10 |
+| The fixed test repeated | Chromium 30, Firefox 5 and WebKit 5, all passed |
+| `recovery`, `visual` and `stability` specs | 26 passed; `visual` runs on Chromium only |
+| Branch CI on `4bb3b59`, push run `51029068365` | success, Chromium 109 passed |
+
+The full-stack result for `a18efbc` still applies, because later commits change only this test and documentation.
 
 ## Limits
 
