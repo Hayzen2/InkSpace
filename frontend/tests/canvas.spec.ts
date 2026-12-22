@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { unzipSync, strFromU8 } from 'fflate'
+import { unzipSync, strFromU8, strToU8, zipSync } from 'fflate'
 import AxeBuilder from '@axe-core/playwright'
 
 const button = (p: Page, name: string) =>
@@ -310,6 +310,16 @@ test('motion respects preference and edits keep a stable preview and footer', as
     'White',
   ])
     await button(p, name).click()
+  // Messages come and go in space that is already reserved.
+  const alert = p.getByRole('alert')
+  await field(p, 'Width').fill('9000')
+  await expect(alert).toBeVisible()
+  await field(p, 'Width').fill('4096')
+  await expect(alert).toHaveCount(0)
+  await field(p, 'Project name').fill(' ')
+  await expect(alert).toBeVisible()
+  await field(p, 'Project name').fill('Steady')
+  await expect(alert).toHaveCount(0)
   await p.evaluate(
     () =>
       new Promise((resolve) =>
@@ -690,6 +700,50 @@ test.describe('on a device with little memory', () => {
     await expect(p.locator('canvas')).toHaveAttribute('width', '1000')
   })
 
+  test('the longest message and the update dialog fit every screen', async ({
+    page: p,
+  }) => {
+    await create(p).click()
+    await expect(p.getByText('Saved locally')).toBeVisible()
+    await button(p, 'New canvas').click()
+    await button(p, 'Save preset').click()
+    await field(p, 'Preset name').fill('W'.repeat(48))
+    await button(p, 'Save').click()
+    await expect(p.getByText('W'.repeat(48)).first()).toBeAttached()
+    for (const [width, height] of [
+      [1440, 900],
+      [1280, 720],
+      [1024, 768],
+      [768, 1024],
+      [430, 932],
+      [390, 844],
+      [360, 800],
+      [800, 360],
+    ]) {
+      await p.setViewportSize({ width, height })
+      await field(p, 'Height').fill('4096')
+      await field(p, 'Width').fill('1000')
+      await expect(p.getByRole('alert')).toHaveCount(0)
+      const bounds = await create(p).boundingBox()
+      const footer = await p.locator('.maker-bottom').boundingBox()
+      await field(p, 'Width').fill('4095')
+      await expect(p.getByRole('alert')).toContainText('Choose a smaller size')
+      expect(await create(p).boundingBox()).toEqual(bounds)
+      expect(await p.locator('.maker-bottom').boundingBox()).toEqual(footer)
+      await button(p, 'Save preset').click()
+      const editor = p.locator('.maker dialog')
+      await expect(button(p, 'Save as new')).toBeInViewport({ ratio: 1 })
+      await expect(
+        editor.getByRole('button', { name: /^Update/ }),
+      ).toBeInViewport({ ratio: 1 })
+      expect(
+        await editor.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      ).toBe(true)
+      await p.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
+    }
+  })
+
   test('the limit follows memory while the dialog is open', async ({
     page: p,
   }) => {
@@ -714,4 +768,173 @@ test.describe('on a device with little memory', () => {
     await expect(alert).toContainText('with the open project loaded')
     await expect(create(p)).toBeDisabled()
   })
+})
+
+const pixel = (p: Page, x: number, y: number) =>
+  p
+    .locator('canvas')
+    .evaluate(
+      (c: HTMLCanvasElement, [x, y]) =>
+        Array.from(c.getContext('2d')!.getImageData(x, y, 1, 1).data),
+      [x, y],
+    )
+// Presses on the middle of the canvas and returns its new color.
+async function dab(p: Page) {
+  const box = (await p.locator('canvas').boundingBox())!
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await p.mouse.down()
+  await p.mouse.move(box.x + box.width / 2 + 3, box.y + box.height / 2)
+  await p.mouse.up()
+  const [w, h] = await p
+    .locator('canvas')
+    .evaluate((c: HTMLCanvasElement) => [c.width, c.height])
+  return () => pixel(p, Math.floor(w / 2), Math.floor(h / 2))
+}
+
+test('a print preset opens as shown and can be drawn on at once', async ({
+  page: p,
+}) => {
+  await choose(p, 'Preset category', 'Print')
+  await button(p, 'A6').click()
+  await expect(p.getByText('1240 × 1748 px')).toBeVisible()
+  await create(p).click()
+  const canvas = p.locator('canvas')
+  await expect(canvas).toHaveAttribute('width', '1240')
+  await expect(canvas).toHaveAttribute('height', '1748')
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  expect(await pixel(p, 2, 2)).toEqual([255, 255, 255, 255])
+  const center = await dab(p)
+  await expect.poll(center).not.toEqual([255, 255, 255, 255])
+  await expect(p.getByRole('button', { name: /^Layer \d$/ })).toHaveCount(1)
+  await button(p, 'Studio menu').click()
+  await expect(p.getByText('1240 × 1748 px · 300 DPI')).toBeVisible()
+})
+
+test('resolution is metadata: unusual values open, screens do not matter', async ({
+  page: p,
+  browser,
+  baseURL,
+}) => {
+  await p.keyboard.press('Escape')
+  await button(p, 'Open file').click()
+  const project = {
+    version: 1,
+    id: 'dense',
+    title: 'Dense',
+    width: 50,
+    height: 40,
+    dpi: 5000,
+    background: '#ffffff',
+    layers: [{ id: '1', name: 'Layer 1', visible: true, opacity: 1, png: '' }],
+  }
+  await p.locator('input[type=file]').setInputFiles({
+    name: 'dense.inkproj',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(
+      zipSync({ 'project.json': strToU8(JSON.stringify(project)) }),
+    ),
+  })
+  await expect(p.locator('canvas')).toHaveAttribute('width', '50')
+  await button(p, 'Studio menu').click()
+  await expect(p.getByText('50 × 40 px · 5000 DPI')).toBeVisible()
+
+  const context = await browser.newContext({ baseURL, deviceScaleFactor: 2 })
+  const dense = await context.newPage()
+  await dense.goto('/')
+  await button(dense, 'New canvas').click()
+  await choose(dense, 'Preset category', 'Print')
+  await button(dense, 'A6').click()
+  await create(dense).click()
+  await expect(dense.locator('canvas')).toHaveAttribute('width', '1240')
+  await context.close()
+})
+
+test('creating and saving presets works offline', async ({
+  page: p,
+  context,
+}) => {
+  await context.setOffline(true)
+  await field(p, 'Width').fill('200')
+  await field(p, 'Height').fill('200')
+  await button(p, 'Save preset').click()
+  await field(p, 'Preset name').fill('Offline')
+  await button(p, 'Save').click()
+  await expect(button(p, 'Offline')).toBeVisible()
+  await create(p).click()
+  await expect(p.locator('canvas')).toHaveAttribute('width', '200')
+  const center = await dab(p)
+  await expect.poll(center).not.toEqual([255, 255, 255, 255])
+  await expect(p.getByText('Saved locally')).toBeVisible()
+  await context.setOffline(false)
+})
+
+test('the whole flow works from the keyboard', async ({ page: p }) => {
+  const type = (text: string) => p.keyboard.type(text)
+  // Moves forward until the control has focus, as a keyboard user would.
+  async function reach(target: ReturnType<typeof field>) {
+    for (let i = 0; i < 60; i++) {
+      if (await target.evaluate((el) => el === document.activeElement)) return
+      await p.keyboard.press('Tab')
+    }
+    throw new Error('Not reachable with Tab')
+  }
+  await expect(field(p, 'Project name')).toBeFocused()
+  await type('Typed')
+  await reach(field(p, 'Width'))
+  await p.keyboard.press('ControlOrMeta+a')
+  await type('300')
+  await reach(button(p, 'Save preset'))
+  await p.keyboard.press('Enter')
+  await expect(field(p, 'Preset name')).toBeFocused()
+  await type('Keys')
+  await p.keyboard.press('Enter')
+  await expect(button(p, 'Save preset')).toBeFocused()
+  await reach(field(p, 'Width'))
+  await p.keyboard.press('ControlOrMeta+a')
+  await type('400')
+  await reach(button(p, 'Save preset'))
+  await p.keyboard.press('Enter')
+  // Updating is offered right before the name of a new preset.
+  await expect(field(p, 'Preset name')).toBeFocused()
+  await p.keyboard.press('Shift+Tab')
+  await expect(button(p, 'Update “Keys”')).toBeFocused()
+  await p.keyboard.press('Enter')
+  await expect(p.getByText('400 × 800 px · 96 DPI')).toBeVisible()
+  await expect(button(p, 'Save preset')).toBeFocused()
+  await reach(create(p))
+  await p.keyboard.press('Enter')
+  await expect(p.locator('canvas')).toHaveAttribute('width', '400')
+  await expect(
+    p.getByRole('navigation', { name: 'Open documents' }),
+  ).toContainText('Typed')
+})
+
+test('no accessibility problems in either theme or with an error', async ({
+  page: p,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'The scan is the same everywhere')
+  const scan = async (part: string) =>
+    (
+      await new AxeBuilder({ page: p })
+        .include(part)
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+        .analyze()
+    ).violations.map((v) => [v.id, v.nodes.map((n) => n.target)])
+  await button(p, 'Save preset').click()
+  await field(p, 'Preset name').fill('Page')
+  await button(p, 'Save').click()
+  await expect(button(p, 'Page')).toBeVisible()
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await p.emulateMedia({ colorScheme })
+    await field(p, 'Width').fill('')
+    await expect(p.getByRole('alert')).toBeVisible()
+    expect(await scan('dialog.creation')).toEqual([])
+    await field(p, 'Width').fill('900')
+    await button(p, 'Save preset').click()
+    await field(p, 'Preset name').fill('page')
+    await expect(p.locator('.maker dialog [role=alert]')).toBeVisible()
+    expect(await scan('.maker dialog')).toEqual([])
+    await p.keyboard.press('Escape')
+  }
 })
