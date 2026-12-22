@@ -262,6 +262,12 @@ export const brokenImages: Record<
   },
   'data after the end': (w, h) =>
     url(join(png(w, h, zlibSync(pixelRows(w, h))), new Uint8Array(5))),
+  // Ends with the right checksum, so only the needless data gives it away.
+  'much data after the last row': (w, h) => {
+    const rows = zlibSync(pixelRows(w, h))
+    const data = join(rows, new Uint8Array(1024 * 1024), rows.subarray(-4))
+    return url(png(w, h, data))
+  },
   interlacing: (w, h) => url(png(w, h, zlibSync(pixelRows(w, h)), 1)),
   ...imagesWithWrongPixels,
 }

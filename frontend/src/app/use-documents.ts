@@ -237,17 +237,20 @@ export function useDocuments(
   // failed.
   async function closeTab(id: string, leaveStudio: () => Promise<void>) {
     if (busy.value) return
+    // Its id changes when the user keeps the work as a copy while leaving.
+    const closing = tabs.value.find((tab) => tab.id === id)
+    if (!closing) return
     if (id === documentMeta.value?.id) {
       const other = tabs.value.find((tab) => tab.id !== id)
       if (other) {
         await switchTo(other.id)
-        if (documentMeta.value?.id === id) return
+        if (documentMeta.value?.id === closing.id) return
       } else {
         await leaveStudio()
         if (page.value === 'Studio') return
       }
     }
-    removeTab(id)
+    removeTab(closing.id)
   }
 
   function renameOpenDocument(title: string) {

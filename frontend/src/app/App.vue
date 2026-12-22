@@ -347,6 +347,18 @@ function nextTheme() {
   </Modal>
   <div class="toasts" v-if="!dialogOpen">
     <template v-if="page !== 'Studio'">
+      <div v-if="wait && items.length" class="toast patient" role="status">
+        <template v-if="wait === 'opening'"
+          >Still loading your projects…</template
+        >
+        <template v-else-if="wait === 'blocked'"
+          >Close other Inkspace tabs to see all projects.</template
+        >
+        <template v-else>
+          Your browser’s storage is slow. More projects appear when it is ready.
+          <button @click="leaveAndReload">Reload</button>
+        </template>
+      </div>
       <div v-if="newer" class="toast" role="status">
         Inkspace was updated in another tab. Reload to save projects here.
         <button @click="leaveAndReload">Reload</button>

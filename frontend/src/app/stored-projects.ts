@@ -64,10 +64,10 @@ export async function readStoredDocument(
 // The stored bytes, whether or not this version can open them.
 export async function readStoredFile(item: LocalItem) {
   await saveQueue.flush(item.id)
-  const stored =
-    item.revision === undefined
-      ? await readEarlierProject(item.id)
-      : await storage.read(item.id)
+  const earlier =
+    item.revision === undefined ? await readEarlierProject(item.id) : null
+  // Another tab may have moved it since it was listed.
+  const stored = earlier ?? (await storage.read(item.id))
   if (!stored) throw new Error('Local project no longer available')
   return { ...stored, problem: unreadable.get(item.id) }
 }

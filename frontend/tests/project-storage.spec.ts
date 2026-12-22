@@ -173,6 +173,87 @@ test.describe('projects of earlier versions', () => {
     expect((await databaseContent(tool)).projects).toEqual([])
   })
 
+  for (const action of ['Delete', 'Rename'])
+    test(`${action} asks again about a project that another tab moved and changed`, async ({
+      page: p,
+      context,
+    }) => {
+      const tool = await outside(context)
+      await createEarlierDatabase(tool, [earlier('a', 'Sketch')])
+      await p.addInitScript(() => {
+        const add = IDBObjectStore.prototype.add
+        IDBObjectStore.prototype.add = function (value, ...rest) {
+          if (this.name === 'files')
+            throw new DOMException('No room', 'QuotaExceededError')
+          return add.call(this, value, ...rest)
+        }
+      })
+      await openLibrary(p)
+      await expect(card(p, 'Sketch')).toBeVisible()
+      const q = await context.newPage()
+      await openProject(q, 'Sketch')
+      await draw(q)
+      await isSaved(q)
+      const before = await storedProjects(tool)
+
+      await manage(p, 'Sketch')
+      const file = await downloadFrom(p, () => button(p, 'Export').click())
+      expect([...(await bytesOf(file))]).toEqual(before[0].file)
+      const questions: string[] = []
+      p.on('dialog', (question) => {
+        questions.push(question.message())
+        return questions.length === 1 ? question.accept() : question.dismiss()
+      })
+      await p.getByLabel('Project name').fill('Renamed')
+      await button(p, action).click()
+      if (action === 'Delete')
+        await expect
+          .poll(() => questions.join())
+          .toContain('“Sketch” was changed in another tab')
+      else await expect(p.getByText('It was not renamed')).toBeVisible()
+      expect(await storedProjects(tool)).toEqual(before)
+    })
+
+  test('a move that stops half way is not mistaken for a complete library', async ({
+    page: p,
+    context,
+  }) => {
+    const tool = await outside(context)
+    await createEarlierDatabase(tool, [
+      earlier('a', 'One'),
+      earlier('b', 'Two'),
+    ])
+    // Holds the answer to one read inside the move of the second project.
+    await p.addInitScript(() => {
+      const get = IDBObjectStore.prototype.get
+      IDBObjectStore.prototype.get = function (key) {
+        const request = get.call(this, key)
+        if (this.name !== 'projects' || key !== 'b') return request
+        let answer: ((event: Event) => void) | null = null
+        Object.defineProperty(request, 'onsuccess', {
+          set: (listener) => (answer = listener),
+        })
+        request.addEventListener('success', (event) => {
+          const wait = () => {
+            if ('room' in window) answer?.call(request, event)
+            else get.call(this, key).onsuccess = wait
+          }
+          wait()
+        })
+        return request
+      }
+    })
+    await openLibrary(p)
+    await expect(card(p, 'One')).toBeVisible()
+    await expect(p.getByText('Still loading your projects')).toBeVisible()
+    await expect(p.getByText('More projects appear')).toBeVisible({
+      timeout: 8000,
+    })
+    await p.evaluate(() => Object.assign(window, { room: true }))
+    await expect(card(p, 'Two')).toBeVisible()
+    await expect(p.getByText('More projects appear')).toHaveCount(0)
+  })
+
   test('two tabs moving at once move each project once', async ({
     page: p,
     context,
@@ -386,6 +467,50 @@ test.describe('several tabs', () => {
     ])
   })
 
+  test('a copy that storage confirms late ends the question and stays the only one', async ({
+    page: p,
+    context,
+  }) => {
+    await startDrawing(p)
+    const q = await secondTab(context)
+    await draw(p)
+    await isSaved(p)
+    await draw(q, 0.7)
+    await expect(status(q)).toHaveText(CONFLICT, { timeout: 10000 })
+    await button(status(q), CONFLICT).click()
+    const box = dialog(q, CONFLICT)
+    const release = await holdProjectChanges(p, 'moved')
+    await button(box, 'Save as a copy').click()
+    await expect(box.getByRole('alert')).toContainText('does not know yet', {
+      timeout: 15000,
+    })
+    await release()
+    await expect(q.getByText('Saved as a copy.')).toBeVisible()
+    await expect(box).toHaveCount(0)
+    await isSaved(q)
+    expect(await storedProjects(p)).toHaveLength(2)
+  })
+
+  test('closing a document by keeping a copy closes its tab', async ({
+    page: p,
+    context,
+  }) => {
+    await startDrawing(p)
+    const q = await secondTab(context)
+    await draw(p)
+    await isSaved(p)
+    await draw(q, 0.7)
+    await expect(status(q)).toHaveText(CONFLICT, { timeout: 10000 })
+    await title(q, 'Close ' + UNTITLED).click()
+    await button(dialog(q, CONFLICT), 'Save as a copy').click()
+    await expect(canvas(q)).toBeHidden()
+    await expect.poll(async () => (await storedProjects(p)).length).toBe(2)
+    await button(q, 'Home').click()
+    await button(q, 'Start drawing').click()
+    await isSaved(q)
+    await expect(q.getByTitle(/^Close Untitled/)).toHaveCount(1)
+  })
+
   test('different projects in two tabs are both stored', async ({
     page: p,
     context,
@@ -516,6 +641,10 @@ test.describe('several tabs', () => {
         await q.waitForTimeout(300)
         await release()
         await changes[second].refused(q)
+        if (first === 'delete' && second === 'delete')
+          await expect(
+            q.getByText('There was nothing left to delete'),
+          ).toBeVisible()
         await expect
           .poll(async () => (await storedProjects(tool))[0]?.revision)
           .not.toBe(start.revision)
@@ -530,12 +659,10 @@ test.describe('several tabs', () => {
               contentOf(start.file).layers,
             )
         }
-        if (second === 'delete')
+        if (first !== 'delete' && second === 'delete')
           await expect
             .poll(() => questions.join())
-            .toContain(
-              first === 'delete' ? '' : `“${rows[0]?.title}” was changed`,
-            )
+            .toContain(`“${rows[0].title}” was changed`)
       })
 })
 
@@ -749,6 +876,29 @@ test.describe('storage problems', () => {
         'inkspace:library:list-read',
         'inkspace:library:list-shown',
       ])
+  })
+
+  test('local projects that are still unknown are not called empty beside cloud projects', async ({
+    page: p,
+    context,
+  }) => {
+    await startDrawing(p)
+    await p.goto('/ink.svg')
+    const release = await holdProjectChanges(await outside(context))
+    await openLibrary(p)
+    // The login and its demo projects need no local storage.
+    await expect(p.getByText('Opening library…')).toBeVisible()
+    await button(p, 'Sign in').click()
+    await p.getByLabel('Email').fill('artist@example.com')
+    await button(p, 'Sign in to demo').click()
+    await expect(p.getByRole('dialog')).toContainText('Demo account')
+    await p.keyboard.press('Escape')
+    await expect(p.getByRole('article').first()).toBeVisible()
+    await button(p, 'Local').click()
+    await expect(p.getByText('Your first canvas awaits')).toHaveCount(0)
+    await expect(p.locator('.wait')).toBeVisible()
+    await release()
+    await expect(card(p, UNTITLED)).toBeVisible()
   })
 
   test('a save without an answer holds nothing up, and its late result changes only storage', async ({

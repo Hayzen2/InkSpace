@@ -2,7 +2,7 @@
 // and damaged images without an error, so a successful load proves nothing.
 import { Unzlib } from 'fflate'
 import { crc32 } from '../editor/raster/crc32'
-import { INPUT_PIECE_BYTES } from './archive-directory'
+import { INPUT_PIECE_BYTES, MAX_IDLE_BYTES } from './archive-directory'
 
 const PREFIX = 'data:image/png;base64,'
 // A multiple of four characters, so each slice stands alone.
@@ -66,6 +66,9 @@ class Adler32 {
 // Unpacks the rows, counts them and keeps no pixels.
 class PixelRows {
   private size = 0
+  // Compressed bytes since the last output. After the end of the data, the
+  // decompressor copies all of them again for every piece.
+  private idle = 0
   private readonly adler = new Adler32()
   // The last four compressed bytes seen, which hold the stored checksum.
   private tail = 0
@@ -77,6 +80,7 @@ class PixelRows {
   ) {}
 
   private check(piece: Uint8Array) {
+    if (piece.length) this.idle = 0
     const total = this.rowBytes * this.height
     ensure(this.size + piece.length <= total)
     const firstRow = Math.ceil(this.size / this.rowBytes)
@@ -91,8 +95,12 @@ class PixelRows {
   }
 
   add(bytes: Uint8Array) {
-    for (let i = 0; i < bytes.length; i += INPUT_PIECE_BYTES)
-      this.stream.push(bytes.subarray(i, i + INPUT_PIECE_BYTES))
+    for (let i = 0; i < bytes.length; i += INPUT_PIECE_BYTES) {
+      const piece = bytes.subarray(i, i + INPUT_PIECE_BYTES)
+      this.idle += piece.length
+      this.stream.push(piece)
+      ensure(this.idle <= MAX_IDLE_BYTES)
+    }
     for (const byte of bytes.subarray(-4))
       this.tail = ((this.tail << 8) | byte) >>> 0
   }

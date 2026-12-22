@@ -5,6 +5,7 @@ import { packProject } from '../persistence/project-archive'
 import { projectFilename } from '../persistence/project-filename'
 import {
   storage,
+  type ChangeResult,
   type ProjectEntry,
   type Seen,
 } from '../persistence/project-storage'
@@ -38,15 +39,18 @@ export function useProjectActions(
   const inTime = <T>(work: () => Promise<T>) =>
     answerInTime(work(), () => void refresh())
 
-  // The stored state the user saw in this item.
-  async function seenIn(item: Item): Promise<Seen> {
+  // Changes the project only if it is still as the user saw it in this item.
+  async function changeSeen(
+    item: Item,
+    change: (seen: Seen) => Promise<ChangeResult>,
+  ): Promise<ChangeResult> {
     await saveQueue.flush(item.id)
-    if (item.revision) return { id: item.id, revision: item.revision }
+    if (item.revision) return change({ id: item.id, revision: item.revision })
     const moved = await moveEarlierProject(item.id)
-    if (moved) return moved
+    if (moved) return change(moved)
+    // Another tab moved it and may have changed it since, so the user must look again.
     const stored = await storage.read(item.id)
-    if (!stored) throw new Error('Local project no longer available')
-    return stored.entry
+    return { kind: 'refused', current: stored?.entry ?? null }
   }
   function finish() {
     activeDialog.value = ''
@@ -65,8 +69,8 @@ export function useProjectActions(
 
   function rename(item: Item, title: string) {
     return runExclusive(async () => {
-      const result = await inTime(async () =>
-        storage.rename(await seenIn(item), title),
+      const result = await inTime(() =>
+        changeSeen(item, (seen) => storage.rename(seen, title)),
       )
       if (result.kind === 'refused')
         return showCurrent(result.current, 'It was not renamed.')
@@ -125,9 +129,7 @@ export function useProjectActions(
       let question = 'Delete this project from this browser?'
       let shown = item
       while (confirm(question)) {
-        const result = await inTime(async () =>
-          storage.remove(await seenIn(shown)),
-        )
+        const result = await inTime(() => changeSeen(shown, storage.remove))
         if (result.kind === 'stored') {
           documents.removeTab(item.id)
           return finish()
