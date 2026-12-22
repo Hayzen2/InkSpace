@@ -1,13 +1,7 @@
-// Summarizes the JSON written by tests/perf/engine.spec.ts.
+// Usage: node tests/perf/summarize.mjs <results-dir> [<reference-dir>]
 //
-//   node tests/perf/summarize.mjs <results-dir> [<reference-dir>]
-//
-// For every workload, browser, mode and flag it reports the median of each
-// metric across runs, its coefficient of variation (CV) and the noise
-// threshold N = max(10 %, 2 × CV). With a reference directory (the baseline
-// build) it also compares the metrics both builds produce. For the capacity
-// workload it reports the largest safe step per browser and the proposed
-// B_max. Writes summary.json into the results directory.
+// Reports the median of each metric and how much it varies between runs. A
+// difference from the reference build counts only above max(10 %, 2 × variation).
 import fs from 'node:fs'
 import path from 'node:path'
 

@@ -17,10 +17,11 @@ const menu = ref<HTMLElement>()
 const open = ref(false)
 const selected = computed(() => props.options.indexOf(props.modelValue))
 const active = ref(0)
-let prefix = ''
-let timer: number
+// Typing jumps to the option that starts with the typed letters.
+let typed = ''
+let typedTimer: number
 
-function reveal() {
+function revealActive() {
   if (!open.value) return
   const list = menu.value!
   const row = list.children[active.value] as HTMLElement
@@ -33,7 +34,8 @@ function reveal() {
     list.scrollTop = row.offsetTop + row.offsetHeight - list.clientHeight
 }
 
-// Popovers render above clipping inspectors and modal dialogs.
+// A popover is never clipped by the inspector or a dialog, but it has to be placed
+// by hand.
 function position() {
   if (!open.value) return
   const rect = trigger.value!.getBoundingClientRect()
@@ -48,12 +50,13 @@ function position() {
   list.style.maxHeight = Math.min(320, up ? above : below) + 'px'
   list.style.top =
     (up ? rect.top - list.offsetHeight - 4 : rect.bottom + 4) + 'px'
-  reveal()
+  revealActive()
 }
 function close() {
   menu.value?.hidePopover()
 }
-function scroll(e: Event) {
+// Follows the trigger while the page scrolls, until the trigger is out of view.
+function onScroll(e: Event) {
   if (e.target === menu.value) return
   const rect = trigger.value!.getBoundingClientRect()
   const bounds =
@@ -67,19 +70,19 @@ function scroll(e: Event) {
 }
 function cleanup() {
   open.value = false
-  prefix = ''
-  clearTimeout(timer)
+  typed = ''
+  clearTimeout(typedTimer)
   window.removeEventListener('resize', position)
-  window.removeEventListener('scroll', scroll, true)
+  window.removeEventListener('scroll', onScroll, true)
 }
 onBeforeUnmount(cleanup)
-function toggle(e: Event) {
+function onToggle(e: Event) {
   if ((e as ToggleEvent).newState === 'closed') return cleanup()
   active.value = Math.max(0, selected.value)
   trigger.value?.focus({ preventScroll: true })
   open.value = true
   window.addEventListener('resize', position)
-  window.addEventListener('scroll', scroll, true)
+  window.addEventListener('scroll', onScroll, true)
   nextTick(position)
 }
 function choose(value: T) {
@@ -87,7 +90,7 @@ function choose(value: T) {
   trigger.value?.focus({ preventScroll: true })
   emit('update:modelValue', value)
 }
-function key(e: KeyboardEvent) {
+function onKeydown(e: KeyboardEvent) {
   if (e.ctrlKey || e.metaKey) return
   const k = e.key
   if (k === 'Tab') {
@@ -115,15 +118,15 @@ function key(e: KeyboardEvent) {
   else if (k === 'ArrowUp') active.value = Math.max(0, active.value - 1)
   else if (k === 'ArrowDown') active.value = Math.min(last, active.value + 1)
   else {
-    clearTimeout(timer)
-    prefix += k.toLowerCase()
+    clearTimeout(typedTimer)
+    typed += k.toLowerCase()
     const match = props.options.findIndex((v) =>
-      text(v).toLowerCase().startsWith(prefix),
+      text(v).toLowerCase().startsWith(typed),
     )
     if (match >= 0) active.value = match
-    timer = window.setTimeout(() => (prefix = ''), 650)
+    typedTimer = window.setTimeout(() => (typed = ''), 650)
   }
-  nextTick(reveal)
+  nextTick(revealActive)
 }
 </script>
 
@@ -139,7 +142,7 @@ function key(e: KeyboardEvent) {
     :aria-activedescendant="open ? id + '-' + active : undefined"
     :disabled="disabled"
     :popovertarget="id"
-    @keydown="key"
+    @keydown="onKeydown"
   >
     <span>{{ text(modelValue) }}</span><ChevronDown aria-hidden="true" />
   </button>
@@ -150,7 +153,7 @@ function key(e: KeyboardEvent) {
     class="dropdown-menu"
     role="listbox"
     :aria-label="label + ' options'"
-    @beforetoggle="toggle"
+    @beforetoggle="onToggle"
     @mousedown.prevent
     @click.prevent
   >

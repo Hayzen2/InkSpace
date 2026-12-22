@@ -16,7 +16,7 @@ import {
 } from 'lucide-vue-next'
 import { samples } from '../../services/sample-artworks'
 import type { Item } from '../../services'
-const p = defineProps<{
+const props = defineProps<{
   home: boolean
   items: Item[]
   account: string
@@ -33,18 +33,20 @@ defineEmits<{
   login: []
   retry: []
 }>()
-const query = ref(''),
-  tab = ref('Recent'),
-  order = ref('Newest'),
-  list = ref(false)
+
+const query = ref('')
+const tab = ref('Recent')
+const order = ref('Newest')
+const listView = ref(false)
 const visible = computed(() => {
-  if (p.home) return p.items.length ? p.items.slice(0, 4) : samples
-  const data = tab.value === 'Samples' ? samples : p.items
+  if (props.home) return props.items.length ? props.items.slice(0, 4) : samples
+  const data = tab.value === 'Samples' ? samples : props.items
   return data
     .filter(
-      (i) =>
-        (['Samples', 'Recent'].includes(tab.value) || i.source === tab.value) &&
-        i.title.toLowerCase().includes(query.value.toLowerCase()),
+      (item) =>
+        (['Samples', 'Recent'].includes(tab.value) ||
+          item.source === tab.value) &&
+        item.title.toLowerCase().includes(query.value.toLowerCase()),
     )
     .sort((a, b) =>
       order.value === 'Name'
@@ -87,12 +89,12 @@ const visible = computed(() => {
     <template v-else
       ><nav class="filters">
         <button
-          v-for="t in ['Recent', 'Local', 'Mock cloud', 'Samples']"
-          :key="t"
-          :aria-pressed="tab === t"
-          @click="tab = t"
+          v-for="name in ['Recent', 'Local', 'Mock cloud', 'Samples']"
+          :key="name"
+          :aria-pressed="tab === name"
+          @click="tab = name"
         >
-          {{ t }}
+          {{ name }}
         </button>
       </nav>
       <header class="search">
@@ -105,9 +107,17 @@ const visible = computed(() => {
           label="Sort projects"
           v-model="order"
           :options="['Newest', 'Oldest', 'Name']"
-        /><button title="Grid view" :aria-pressed="!list" @click="list = false">
+        /><button
+          title="Grid view"
+          :aria-pressed="!listView"
+          @click="listView = false"
+        >
           <LayoutGrid /></button
-        ><button title="List view" :aria-pressed="list" @click="list = true">
+        ><button
+          title="List view"
+          :aria-pressed="listView"
+          @click="listView = true"
+        >
           <List />
         </button></header
     ></template>
@@ -130,22 +140,22 @@ const visible = computed(() => {
       <button v-if="query" @click="query = ''">Clear search</button
       ><button v-else @click="$emit('create')">New canvas</button>
     </section>
-    <section v-else class="works" :class="{ rows: list && !home }">
-      <article v-for="i in visible" :key="i.source + i.id">
-        <button class="work" @click="$emit('open', i)">
-          <img v-if="i.preview" :src="i.preview" alt="" /><span
+    <section v-else class="works" :class="{ rows: listView && !home }">
+      <article v-for="item in visible" :key="item.source + item.id">
+        <button class="work" @click="$emit('open', item)">
+          <img v-if="item.preview" :src="item.preview" alt="" /><span
             v-else
             class="placeholder"
             ><Images /></span
           ><span
-            ><strong>{{ i.title }}</strong
+            ><strong>{{ item.title }}</strong
             ><small
-              ><Cloud v-if="i.source === 'Mock cloud'" /><HardDrive
-                v-if="i.source === 'Local'"
-              />{{ i.source === 'Sample' ? i.author : i.source }}
+              ><Cloud v-if="item.source === 'Mock cloud'" /><HardDrive
+                v-if="item.source === 'Local'"
+              />{{ item.source === 'Sample' ? item.author : item.source }}
               {{
-                i.source === 'Local'
-                  ? '· ' + new Date(i.updatedAt).toLocaleDateString()
+                item.source === 'Local'
+                  ? '· ' + new Date(item.updatedAt).toLocaleDateString()
                   : ''
               }}</small
             ></span
@@ -153,8 +163,8 @@ const visible = computed(() => {
         </button>
         <button
           class="more"
-          :aria-label="'Options for ' + i.title"
-          @click="$emit('manage', i)"
+          :aria-label="'Options for ' + item.title"
+          @click="$emit('manage', item)"
         >
           <Ellipsis />
         </button>
