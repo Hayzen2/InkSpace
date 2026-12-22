@@ -1,11 +1,6 @@
-// Orders storage writes per project. A snapshot is numbered when it is
-// taken; writes for one project run one at a time, and a write whose turn
-// comes after a newer snapshot of the same project was queued or written is
-// skipped, so stored data never goes back to an older state.
-
 export interface QueuedWrite {
   id: string
-  // From `nextSeq()`, taken at the moment the snapshot was captured.
+  // From `nextSeq()`, called when the snapshot was taken.
   seq: number
   write: () => Promise<void>
 }
@@ -15,11 +10,13 @@ export type WriteResult = 'written' | 'skipped'
 export interface SaveQueue {
   nextSeq(): number
   enqueue(write: QueuedWrite): Promise<WriteResult>
-  // Resolves once every write queued so far for this project has settled,
-  // whether it succeeded or not.
+  // Waits until every write queued so far for this project has ended, even if one
+  // failed.
   flush(id: string): Promise<void>
 }
 
+// Writes for one project run one at a time, and an older snapshot is skipped once
+// a newer one is queued, so stored data never goes back in time.
 export function createSaveQueue(): SaveQueue {
   let seq = 0
   const tails = new Map<string, Promise<void>>()
@@ -33,8 +30,8 @@ export function createSaveQueue(): SaveQueue {
         await w.write()
         return 'written'
       }
-      // With nothing queued, the turn starts now, before any newer snapshot
-      // can be enqueued and make this one look stale.
+      // With nothing queued, start now, before a newer snapshot can be queued and
+      // make this one look old.
       const previous = tails.get(w.id)
       const run = previous ? previous.then(turn) : turn()
       // A failed write must not stop the writes queued behind it.
@@ -52,5 +49,5 @@ export function createSaveQueue(): SaveQueue {
   }
 }
 
-// The one queue for every write the editor makes to local storage.
+// Every project write must use this queue, or the order is not guaranteed.
 export const saveQueue = createSaveQueue()

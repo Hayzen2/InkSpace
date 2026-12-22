@@ -1,218 +1,178 @@
-import { ref, onMounted, onUnmounted, type Ref } from 'vue'
-import { useEditorStore, type Tool } from './tool-settings-store'
-import { engine, tell, busy, modal } from '../../session/studio-session'
-import { palm } from '../../shared/preferences'
+import { onMounted, onUnmounted, ref, type Ref } from 'vue'
+import { busy, engine, notify } from '../../session/studio-session'
+import { penOnly } from '../../shared/preferences'
+import { useToolSettings, type Tool } from './tool-settings-store'
 
-export function useInput(area: Ref<HTMLElement | undefined>) {
-  const s = useEditorStore(),
-    x = ref(0),
-    y = ref(0),
-    width = ref(1),
-    height = ref(1)
+const MIN_ZOOM = 5
+const MAX_ZOOM = 600
+const FIT_MARGIN = 48
+const TOUCH_SLOP = 3
+
+// Drawing, panning and zooming with the pointer, and the position of the canvas
+// inside the viewport.
+export function useCanvasInput(viewport: Ref<HTMLElement | undefined>) {
+  const settings = useToolSettings()
+  const x = ref(0)
+  const y = ref(0)
+  let viewportWidth = 1
+  let viewportHeight = 1
+
   const pointers = new Map<number, PointerEvent>()
-  let drawing: number | undefined
+  let drawingPointer: number | undefined
+  // A finger that may still become a stroke or a pinch.
   let pendingTouch: PointerEvent | undefined
-  const zoom = (amount: number) =>
-    (s.zoom = Math.min(600, Math.max(5, Math.round(amount))))
+
+  function zoom(percent: number) {
+    settings.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(percent)))
+  }
   function fit() {
     x.value = y.value = 0
-    const e = engine.value!
+    const { width, height } = engine.value!
     zoom(
       100 *
         Math.min(
           1,
-          (width.value - 48) / e.width,
-          (height.value - 48) / e.height,
+          (viewportWidth - FIT_MARGIN) / width,
+          (viewportHeight - FIT_MARGIN) / height,
         ),
     )
   }
+
+  function endStroke() {
+    if (drawingPointer === undefined) return
+    drawingPointer = undefined
+    engine.value?.end()
+  }
   function finish() {
     pendingTouch = undefined
-    if (drawing !== undefined) {
-      drawing = undefined
-      engine.value?.end()
-    }
+    endStroke()
     pointers.clear()
   }
-  function down(ev: PointerEvent) {
-    if (
-      busy.value ||
-      (drawing !== undefined &&
-        pointers.get(drawing)?.pointerType !== 'touch') ||
-      ev.button !== 0
-    )
-      return
-    if (ev.pointerType === 'pen') finish()
-    if (
-      palm.value &&
-      ev.pointerType === 'touch' &&
-      s.tool !== 'hand' &&
-      s.tool !== 'zoom'
-    )
-      return
-    if (ev.isTrusted) area.value!.setPointerCapture(ev.pointerId)
-    pointers.set(ev.pointerId, ev)
+
+  function down(event: PointerEvent) {
+    const drawingWithoutTouch =
+      drawingPointer !== undefined &&
+      pointers.get(drawingPointer)?.pointerType !== 'touch'
+    if (busy.value || drawingWithoutTouch || event.button !== 0) return
+    if (event.pointerType === 'pen') finish()
+    const navigating = settings.tool === 'hand' || settings.tool === 'zoom'
+    if (penOnly.value && event.pointerType === 'touch' && !navigating) return
+    // The browser cannot capture the pointer of a synthetic event.
+    if (event.isTrusted) viewport.value!.setPointerCapture(event.pointerId)
+    pointers.set(event.pointerId, event)
     if (pointers.size > 1) {
       pendingTouch = undefined
-      if (drawing !== undefined) {
-        drawing = undefined
-        engine.value!.end()
-      }
+      endStroke()
       return
     }
-    if (s.tool === 'zoom') {
-      zoom(s.zoom * (ev.shiftKey ? 0.8 : 1.25))
+    if (settings.tool === 'zoom') {
+      zoom(settings.zoom * (event.shiftKey ? 0.8 : 1.25))
       return
     }
-    if (s.tool === 'hand' || !(ev.target instanceof HTMLCanvasElement)) return
-    const e = engine.value!
-    if (s.tool === 'picker') {
-      s.color = e.pick(ev) ?? s.color
-      s.tool = 'brush'
-      return
-    }
-    // Wait for movement or release before committing a single-finger mark.
-    // Pens and mice still start drawing immediately.
-    if (ev.pointerType === 'touch') {
-      pendingTouch = ev
-      return
-    }
-    begin(ev)
-  }
-  function begin(ev: PointerEvent) {
-    const e = engine.value!
     if (
-      e.begin(ev, {
-        ...s.$state,
-        opacity: (s.opacity * s.flow) / 100,
-        eraser: s.tool === 'eraser',
-      })
+      settings.tool === 'hand' ||
+      !(event.target instanceof HTMLCanvasElement)
     )
-      drawing = ev.pointerId
-    else {
-      // A stroke is also refused while an edit is finishing, and one whose
-      // first dab failed has already been cut short; only a hidden or locked
-      // layer is worth telling the user about.
-      const layer = e.list().find((l) => l.id === e.activeLayerId())
-      if (layer && (!layer.visible || layer.locked))
-        tell('Choose a visible, unlocked layer')
+      return
+    if (settings.tool === 'picker') {
+      settings.color = engine.value!.pick(event) ?? settings.color
+      settings.tool = 'brush'
+      return
     }
+    // A finger marks the canvas only after moving or lifting, because a second
+    // finger may follow. Pens and mice start drawing at once.
+    if (event.pointerType === 'touch') pendingTouch = event
+    else beginStroke(event)
   }
-  function move(ev: PointerEvent) {
-    const old = pointers.get(ev.pointerId)
-    if (!old) return
-    pointers.set(ev.pointerId, ev)
-    if (pendingTouch?.pointerId === ev.pointerId) {
-      if (
-        Math.hypot(
-          ev.clientX - pendingTouch.clientX,
-          ev.clientY - pendingTouch.clientY,
-        ) < 3
-      )
-        return
-      begin(pendingTouch)
+
+  function beginStroke(event: PointerEvent) {
+    const current = engine.value!
+    const started = current.begin(event, {
+      ...settings.$state,
+      opacity: (settings.opacity * settings.flow) / 100,
+      eraser: settings.tool === 'eraser',
+    })
+    if (started) {
+      drawingPointer = event.pointerId
+      return
+    }
+    // Strokes are refused for other reasons too, but only this one is something
+    // the user can fix.
+    const layer = current.list().find((l) => l.id === current.activeLayerId())
+    if (layer && (!layer.visible || layer.locked))
+      notify('Choose a visible, unlocked layer')
+  }
+
+  function move(event: PointerEvent) {
+    const previous = pointers.get(event.pointerId)
+    if (!previous) return
+    pointers.set(event.pointerId, event)
+    if (pendingTouch?.pointerId === event.pointerId) {
+      if (distance(event, pendingTouch) < TOUCH_SLOP) return
+      beginStroke(pendingTouch)
       pendingTouch = undefined
     }
-    if (drawing === ev.pointerId) {
-      engine.value!.move(ev)
+    if (drawingPointer === event.pointerId) {
+      engine.value!.move(event)
       return
     }
     const other = Array.from(pointers.values()).find(
-      (p) => p.pointerId !== ev.pointerId,
+      (p) => p.pointerId !== event.pointerId,
     )
-    if (other) {
-      const dist = (p: PointerEvent) =>
-        Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY)
-      zoom((s.zoom * dist(ev)) / Math.max(1, dist(old)))
-    }
-    if (other || s.tool === 'hand') {
-      x.value += (ev.clientX - old.clientX) / (other ? 2 : 1)
-      y.value += (ev.clientY - old.clientY) / (other ? 2 : 1)
+    if (other)
+      zoom(
+        (settings.zoom * distance(event, other)) /
+          Math.max(1, distance(previous, other)),
+      )
+    if (other || settings.tool === 'hand') {
+      // Each of two fingers moves the canvas by half its own distance.
+      const divisor = other ? 2 : 1
+      x.value += (event.clientX - previous.clientX) / divisor
+      y.value += (event.clientY - previous.clientY) / divisor
     }
   }
-  function up(ev: PointerEvent) {
-    if (pendingTouch?.pointerId === ev.pointerId) {
-      if (ev.type === 'pointerup') begin(pendingTouch)
+
+  function up(event: PointerEvent) {
+    if (pendingTouch?.pointerId === event.pointerId) {
+      if (event.type === 'pointerup') beginStroke(pendingTouch)
       pendingTouch = undefined
     }
-    pointers.delete(ev.pointerId)
-    if (ev.pointerId === drawing) {
-      drawing = undefined
-      engine.value!.end()
-    }
+    pointers.delete(event.pointerId)
+    if (event.pointerId === drawingPointer) endStroke()
   }
-  function choose(tool: Tool) {
+
+  function chooseTool(tool: Tool) {
     finish()
-    s.tool = tool
-    if (['brush', 'airbrush', 'pencil', 'pen'].includes(tool)) {
-      s.hardness = tool === 'airbrush' ? 0 : tool === 'pencil' ? 84 : 100
-      s.flow = tool === 'airbrush' ? 9 : tool === 'pencil' ? 36 : 100
-      s.size =
-        tool === 'pen'
-          ? 4
-          : tool === 'airbrush'
-            ? 96
-            : tool === 'pencil'
-              ? 8
-              : 14
-    }
+    settings.chooseTool(tool)
   }
+
   const observer = new ResizeObserver(([entry]) => {
     finish()
-    width.value = entry.contentRect.width
-    height.value = entry.contentRect.height
+    viewportWidth = entry.contentRect.width
+    viewportHeight = entry.contentRect.height
   })
   onMounted(() => {
-    observer.observe(area.value!)
+    observer.observe(viewport.value!)
     window.addEventListener('blur', finish)
   })
   onUnmounted(() => {
     observer.disconnect()
     window.removeEventListener('blur', finish)
   })
-  function shortcuts(
-    ev: KeyboardEvent,
-    focus: Ref<boolean>,
-    exportFile: () => void,
-  ) {
-    if (
-      modal.value ||
-      busy.value ||
-      drawing !== undefined ||
-      (ev.target instanceof HTMLElement &&
-        ev.target.closest('input,textarea,[role=combobox],[contenteditable]'))
-    )
-      return
-    const key = ev.key.toLowerCase(),
-      ctrl = ev.metaKey || ev.ctrlKey
-    if (ctrl) {
-      if (!['z', 'y', 's'].includes(key)) return
-      ev.preventDefault()
-      if (key === 's') exportFile()
-      else
-        void (
-          key === 'y' || ev.shiftKey
-            ? engine.value!.redo()
-            : engine.value!.undo()
-        ).catch(tell)
-      return
-    }
-    const keys: Record<string, Tool> = {
-      b: 'brush',
-      e: 'eraser',
-      i: 'picker',
-      h: 'hand',
-      p: 'pen',
-      z: 'zoom',
-    }
-    if (keys[key]) choose(keys[key])
-    if (key === 'f') focus.value = !focus.value
-    if (key === 'escape') focus.value = false
-    if (key === '0') fit()
-    if (key === '+' || key === '=') zoom(s.zoom * 1.2)
-    if (key === '-') zoom(s.zoom / 1.2)
-    if (key === '[' || key === ']')
-      s.size = Math.max(1, Math.min(300, s.size + (key === ']' ? 1 : -1)))
+
+  return {
+    x,
+    y,
+    down,
+    move,
+    up,
+    finish,
+    fit,
+    zoom,
+    chooseTool,
+    isDrawing: () => drawingPointer !== undefined,
   }
-  return { x, y, down, move, up, finish, fit, zoom, choose, shortcuts }
 }
+
+const distance = (a: PointerEvent, b: PointerEvent) =>
+  Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)

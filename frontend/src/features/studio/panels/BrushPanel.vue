@@ -2,11 +2,11 @@
 import Dropdown from '../../../shared/Dropdown.vue'
 import { ref, computed } from 'vue'
 import { Star, Trash2 } from 'lucide-vue-next'
-import { useEditorStore } from '../tool-settings-store'
+import { useToolSettings } from '../tool-settings-store'
 import { preference } from '../../../shared/preferences'
-import { modal } from '../../../session/studio-session'
-const s = useEditorStore()
-function preset(
+import { activeDialog } from '../../../session/studio-session'
+const settings = useToolSettings()
+function brushPreset(
   name: string,
   size: number,
   hardness: number,
@@ -17,30 +17,30 @@ function preset(
 ) {
   return { name, size, hardness, flow, spacing, opacity, stabilize }
 }
-const built = [
-  preset('Ink round', 14, 100, 100),
-  preset('Fine liner', 4, 100, 100),
-  preset('Graphite', 7, 82, 35),
-  preset('Soft wash', 94, 0, 8),
-  preset('Stipple', 20, 100, 100, 130),
+const builtIn = [
+  brushPreset('Ink round', 14, 100, 100),
+  brushPreset('Fine liner', 4, 100, 100),
+  brushPreset('Graphite', 7, 82, 35),
+  brushPreset('Soft wash', 94, 0, 8),
+  brushPreset('Stipple', 20, 100, 100, 130),
 ]
-const custom = preference<typeof built>('brushes', []),
-  favorites = preference<string[]>('stars', []),
-  recent = preference<string[]>('brush-recents', [])
-const search = ref(''),
-  group = ref('All'),
-  name = ref('')
+const custom = preference<typeof builtIn>('brushes', [])
+const favorites = preference<string[]>('stars', [])
+const recent = preference<string[]>('brush-recents', [])
+const search = ref('')
+const group = ref('All')
+const newName = ref('')
 const activePreset = computed(() => {
-  if (s.tool !== 'brush') return
-  const matches = [...built, ...custom.value].filter((brush) =>
+  if (settings.tool !== 'brush') return
+  const matches = [...builtIn, ...custom.value].filter((brush) =>
     (
       ['size', 'hardness', 'flow', 'spacing', 'opacity', 'stabilize'] as const
-    ).every((key) => brush[key] === s[key]),
+    ).every((key) => brush[key] === settings[key]),
   )
   return matches.find((brush) => brush.name === recent.value[0]) ?? matches[0]
 })
 const presets = computed(() =>
-  [...built, ...custom.value].filter(
+  [...builtIn, ...custom.value].filter(
     (b) =>
       b.name.toLowerCase().includes(search.value.toLowerCase()) &&
       (group.value === 'All' ||
@@ -51,24 +51,24 @@ const presets = computed(() =>
             ))),
   ),
 )
-function select(b: (typeof built)[number]) {
-  const { name, ...settings } = b
-  s.$patch({ ...settings, tool: 'brush' })
+function select(b: (typeof builtIn)[number]) {
+  const { name, ...brush } = b
+  settings.$patch({ ...brush, tool: 'brush' })
   recent.value = [name, ...recent.value.filter((n) => n !== name)].slice(0, 5)
 }
 function save() {
   custom.value.push(
-    preset(
-      name.value.trim(),
-      s.size,
-      s.hardness,
-      s.flow,
-      s.spacing,
-      s.opacity,
-      s.stabilize,
+    brushPreset(
+      newName.value.trim(),
+      settings.size,
+      settings.hardness,
+      settings.flow,
+      settings.spacing,
+      settings.opacity,
+      settings.stabilize,
     ),
   )
-  name.value = ''
+  newName.value = ''
   group.value = 'Custom'
   search.value = ''
 }
@@ -135,14 +135,14 @@ function save() {
     <label
       v-for="key in ['flow', 'hardness', 'spacing', 'stabilize'] as const"
       :key="key"
-      >{{ key }} {{ s[key]
+      >{{ key }} {{ settings[key]
       }}<input
         type="range"
         :min="key === 'spacing' ? 5 : 0"
         :max="key === 'spacing' ? 160 : 100"
-        v-model.number="s[key]"
+        v-model.number="settings[key]"
     /></label>
-    <button @click="modal = 'Tablet diagnostics'">
+    <button @click="activeDialog = 'Tablet diagnostics'">
       Pressure & calibration
     </button>
     <p>Texture uses engine defaults. Custom textures unavailable.</p>
@@ -152,11 +152,11 @@ function save() {
         aria-label="Preset name"
         maxlength="28"
         required
-        v-model="name"
+        v-model="newName"
       /><button
         :disabled="
-          !name.trim() ||
-          [...built, ...custom].some((b) => b.name === name.trim())
+          !newName.trim() ||
+          [...builtIn, ...custom].some((b) => b.name === newName.trim())
         "
       >
         Save preset

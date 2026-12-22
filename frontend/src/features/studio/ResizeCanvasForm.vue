@@ -1,41 +1,33 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { DocumentMeta } from '../../editor/document/document-state'
-const props = defineProps<{ doc?: DocumentMeta }>()
-defineEmits<{ submit: [title: string, w: number, h: number] }>()
-const title = ref(props.doc?.title || 'Untitled illustration'),
-  w = ref(props.doc?.width || 1280),
-  h = ref(props.doc?.height || 800)
-const presets = {
+
+const props = defineProps<{ meta: DocumentMeta }>()
+const emit = defineEmits<{
+  submit: [title: string, width: number, height: number]
+}>()
+
+const width = ref(props.meta.width)
+const height = ref(props.meta.height)
+const sizes = {
   Landscape: [1280, 800],
   Square: [1600, 1600],
   Portrait: [1200, 1600],
   HD: [1920, 1080],
 }
 </script>
+
 <template>
-  <form @submit.prevent="$emit('submit', title.trim(), w, h)">
-    <label v-if="!doc"
-      >Project name<input
-        required
-        maxlength="100"
-        pattern=".*\S.*"
-        v-model="title"
-    /></label>
+  <form @submit.prevent="emit('submit', meta.title.trim(), width, height)">
     <nav>
       <button
         type="button"
-        v-for="(size, key) in presets"
-        :key="key"
-        @click="
-          () => {
-            w = size[0]
-            h = size[1]
-          }
-        "
-        :aria-pressed="w === size[0] && h === size[1]"
+        v-for="([sizeWidth, sizeHeight], name) in sizes"
+        :key="name"
+        @click="[width, height] = [sizeWidth, sizeHeight]"
+        :aria-pressed="width === sizeWidth && height === sizeHeight"
       >
-        {{ key }}
+        {{ name }}
       </button>
     </nav>
     <header>
@@ -45,23 +37,20 @@ const presets = {
           type="number"
           min="1"
           max="4096"
-          v-model="w" /></label
+          v-model="width" /></label
       ><label
         >Height (px)<input
           required
           type="number"
           min="1"
           max="4096"
-          v-model="h"
+          v-model="height"
       /></label>
     </header>
     <p>
-      {{
-        doc
-          ? 'Creates a new copy anchored at the top left. Smaller dimensions crop artwork.'
-          : 'Up to 4096 px per side. Autosave uses this browser.'
-      }}
+      Creates a new copy anchored at the top left. Smaller dimensions crop
+      artwork.
     </p>
-    <button class="primary">{{ doc ? 'Resize copy' : 'Create canvas' }}</button>
+    <button class="primary">Resize copy</button>
   </form>
 </template>

@@ -22,7 +22,12 @@ import {
   type NewCanvasRequest,
 } from '../../editor/document/drawing-document'
 import type { OpenRequest } from '../../session/open-requests'
-import { busy, engine, memoryChanges, tell } from '../../session/studio-session'
+import {
+  busy,
+  engine,
+  memoryChanges,
+  notify,
+} from '../../session/studio-session'
 import Dropdown from '../../shared/Dropdown.vue'
 import CanvasPreview from './CanvasPreview.vue'
 import { resolutions, units } from './canvas-dimensions'
@@ -273,7 +278,7 @@ async function submit() {
   creation = null
   if (outcome.kind === 'opened') {
     if (!rememberRecent(used))
-      tell('Canvas created. The recent list could not be updated.')
+      notify('Canvas created. The recent list could not be updated.')
   } else if (outcome.kind === 'failed') {
     const { error } = outcome
     failure.value = error instanceof Error ? error.message : String(error)

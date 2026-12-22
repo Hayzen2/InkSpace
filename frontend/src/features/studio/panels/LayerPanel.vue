@@ -16,31 +16,31 @@ import {
 import {
   engine,
   revision,
-  session,
-  tell,
+  sessionChanges,
+  notify,
 } from '../../../session/studio-session'
 const blendModes = ['source-over', 'multiply', 'screen', 'overlay'] as const
-const e = engine.value!,
-  over = ref('')
+const e = engine.value!
+const dropTarget = ref('')
 const layers = computed(() => {
   void revision.value
-  void session.value
+  void sessionChanges.value
   return e.list()
 })
 // The engine reports a session change when the active layer changes.
 const active = computed(() => {
-  void session.value
+  void sessionChanges.value
   return layers.value.find((l) => l.id === e.activeLayerId())!
 })
 const index = computed(() => layers.value.indexOf(active.value))
 function select(id: string) {
   e.setActive(id)
 }
-function act(action: () => void) {
+function attempt(action: () => void) {
   try {
     action()
   } catch (err) {
-    tell(err)
+    notify(err)
   }
 }
 function remove() {
@@ -48,7 +48,7 @@ function remove() {
     e.removeLayer(active.value.id)
 }
 function merge() {
-  if (confirm('Merge down and clear stroke history?')) act(() => e.merge())
+  if (confirm('Merge down and clear stroke history?')) attempt(() => e.merge())
 }
 </script>
 <template>
@@ -89,15 +89,15 @@ function merge() {
       class="layer"
       v-for="layer in [...layers].reverse()"
       :key="layer.id"
-      :class="{ current: layer === active, over: over === layer.id }"
+      :class="{ current: layer === active, over: dropTarget === layer.id }"
       draggable="true"
       @dragstart="select(layer.id)"
-      @dragover.prevent="over = layer.id"
-      @dragend="over = ''"
+      @dragover.prevent="dropTarget = layer.id"
+      @dragend="dropTarget = ''"
       @drop.prevent="
         () => {
           e.reorder(layers.indexOf(layer))
-          over = ''
+          dropTarget = ''
         }
       "
     >
@@ -125,9 +125,9 @@ function merge() {
         "
     /></label>
     <nav>
-      <button title="Add layer" @click="act(() => e.addLayer())">
+      <button title="Add layer" @click="attempt(() => e.addLayer())">
         <Plus /></button
-      ><button title="Duplicate layer" @click="act(() => e.duplicate())">
+      ><button title="Duplicate layer" @click="attempt(() => e.duplicate())">
         <Copy /></button
       ><button
         title="Move up"
