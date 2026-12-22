@@ -1,30 +1,35 @@
-import { ref, type Ref } from 'vue'
+import { ref, shallowRef, type Ref } from 'vue'
 import {
   blankDocument,
+  withoutCloudLink,
   type DrawingDocument,
   type NewCanvasRequest,
 } from '../editor/document/drawing-document'
-import { unpackDocument } from '../persistence/project-archive'
-import { storage } from '../persistence/project-storage'
+import { readProject, type Concern } from '../persistence/project-reader'
+import type { ProjectEntry } from '../persistence/project-storage'
 import { services, type Item } from '../services'
 import { ENGINE_MISSING_MESSAGE, openInEditor } from '../session/open-document'
 import type { Current, OpenRequest } from '../session/open-requests'
-import { saveQueue } from '../session/save-queue'
 import {
   activeDialog,
+  binding,
+  bindOpenDocument,
   busy,
-  cancelAutosave,
   cloudStatus,
-  dirty,
   documentChanged,
   documentMeta,
   engine,
   notify,
   openRequests,
   save,
-  saveStatus,
+  saveAsCopy,
 } from '../session/studio-session'
 import { autosaveEnabled } from '../shared/preferences'
+import { copyQuestion, readStoredDocument } from './stored-projects'
+import { leaveOpenDocument } from './use-leaving'
+
+// Storage that takes longer to open a project is shown as slow, with a way out.
+const SLOW_OPEN_MS = 4000
 
 export type Page = 'Home' | 'Library' | 'Studio'
 export interface DocumentTab {
@@ -37,12 +42,19 @@ interface Studio {
   fit(): Promise<void>
 }
 
+// Imports and copies never replace the project they come from.
+function asNewProject(document: DrawingDocument): DrawingDocument {
+  return { ...withoutCloudLink(document), id: crypto.randomUUID() }
+}
+
 // Every way to open a document in the studio, and the tabs of open documents.
 export function useDocuments(
   page: Ref<Page>,
   studio: () => Studio | undefined,
 ) {
   const tabs = ref<DocumentTab[]>([])
+  // The request that waits for slow storage.
+  const slowOpen = shallowRef<OpenRequest | null>(null)
 
   function removeTab(id: string) {
     tabs.value = tabs.value.filter((tab) => tab.id !== id)
@@ -52,37 +64,48 @@ export function useDocuments(
     if (tab) tab.title = title
   }
 
-  async function showOpened(stored: boolean) {
+  // Stores the open document as a new project, and continues in that one.
+  async function continueAsCopy() {
+    const { id } = documentMeta.value!
+    const outcome = await saveAsCopy()
+    if (outcome === 'copied') {
+      const meta = documentMeta.value!
+      const tab = tabs.value.find((tab) => tab.id === id)
+      if (tab) Object.assign(tab, { id: meta.id, title: meta.title })
+      cloudStatus.value = 'Local only'
+    }
+    return outcome
+  }
+
+  async function showOpened(stored: ProjectEntry | null) {
     const meta = engine.value!.meta()!
     documentMeta.value = meta
-    cancelAutosave()
+    bindOpenDocument(stored)
     if (!tabs.value.some((tab) => tab.id === meta.id))
       tabs.value.push({ id: meta.id, title: meta.title })
     page.value = 'Studio'
     activeDialog.value = ''
+    slowOpen.value = null
     cloudStatus.value = 'Local only'
-    if (stored) {
-      dirty.value = false
-      saveStatus.value = 'Saved locally'
-    } else {
+    if (!stored) {
       documentChanged()
       if (autosaveEnabled.value) void save().catch(notify)
     }
     await studio()?.fit()
   }
 
-  // `stored` tells whether this browser already has the document as it is.
+  // `stored` is the project this browser already has exactly as it is opened.
   function open(
     data: DrawingDocument,
-    stored: boolean,
+    stored: ProjectEntry | null,
     current: Current,
-    options: { growth?: boolean } = {},
+    options: { growth?: boolean; discardCurrent?: boolean } = {},
   ) {
     studio()?.finish()
     return openInEditor(
       {
         engine: engine.value,
-        saveCurrent: () => save(),
+        saveCurrent: async () => options.discardCurrent || leaveOpenDocument(),
         confirm: (question) => confirm(question),
         commit: () => showOpened(stored),
       },
@@ -110,7 +133,7 @@ export function useDocuments(
       // Refuse before the document is built.
       const { width, height } = settings
       ready.checkCapacity({ kind: 'new', next: { width, height, layers: 1 } })
-      await open(blankDocument(settings), false, current, { growth: true })
+      await open(blankDocument(settings), null, current, { growth: true })
     })
   }
 
@@ -144,29 +167,60 @@ export function useDocuments(
         width,
         height,
       }
-      await open(copy, false, current, { growth: true })
+      await open(copy, null, current, { growth: true })
     })
+  }
+
+  // Can be cancelled when storage is slow to answer.
+  async function openStored(
+    item: Pick<Item, 'id' | 'revision'>,
+    options: { discardCurrent?: boolean } = {},
+  ) {
+    const request = openRequests.start(async (current) => {
+      studio()?.finish()
+      const slow = setTimeout(() => (slowOpen.value = request), SLOW_OPEN_MS)
+      const { document, entry, concerns } = await readStoredDocument(
+        item,
+        current,
+      ).finally(() => {
+        clearTimeout(slow)
+        if (slowOpen.value === request) slowOpen.value = null
+      })
+      if (!current()) return
+      if (!concerns.length) return open(document, entry, current, options)
+      if (!confirm(copyQuestion(concerns))) return
+      await open(asNewProject(document), null, current, options)
+    })
+    const outcome = await request.done
+    if (outcome.kind === 'failed') notify(outcome.error)
+  }
+  function cancelSlowOpen() {
+    slowOpen.value?.cancel()
+    slowOpen.value = null
   }
 
   function openItem(item: Item) {
-    const isLocal = item.source === 'Local'
+    if (item.source === 'Local') return openStored(item)
     return openRequests.run(async (current) => {
-      // A save of this project may still be on its way to storage.
-      if (isLocal) await saveQueue.flush(item.id)
-      if (!current()) return
       const data = await services.projects.open(item)
-      if (!current()) return
-      await open(data, isLocal, current)
+      if (current()) await open(data, null, current)
     })
   }
 
-  function openFile(file: File) {
-    void openRequests.run(async (current) => {
-      const data = await unpackDocument(file)
-      if (!current()) return
-      data.id = crypto.randomUUID()
-      delete data.cloudId
-      await open(data, false, current)
+  // Replaces the open document by the stored project, giving up its changes.
+  function openOtherVersion() {
+    return openStored(binding.value!.current!, { discardCurrent: true })
+  }
+
+  // The caller shows the questions and failures of this request and can cancel it.
+  function openFile(
+    file: File,
+    acceptCopy: (concerns: Concern[]) => Promise<boolean>,
+  ): OpenRequest {
+    return openRequests.start(async (current) => {
+      const { document, concerns } = await readProject(file, current)
+      if (concerns.length && !(await acceptCopy(concerns))) return
+      if (current()) await open(asNewProject(document), null, current)
     })
   }
 
@@ -176,17 +230,7 @@ export function useDocuments(
       if (busy.value) void openRequests.run(async () => {})
       return
     }
-    return openRequests.run(async (current) => {
-      studio()?.finish()
-      await saveQueue.flush(id)
-      if (!current()) return
-      const project = (await storage.list()).find((p) => p.id === id)
-      if (!current()) return
-      if (!project) throw Error('Local project no longer available')
-      const data = await unpackDocument(project.file)
-      if (!current()) return
-      await open(data, true, current)
-    })
+    return openStored({ id, revision: '' })
   }
 
   // The tab stays when its document could not be left, for example because saving
@@ -216,10 +260,14 @@ export function useDocuments(
 
   return {
     tabs,
+    slowOpen,
+    cancelSlowOpen,
+    continueAsCopy,
     create,
     startDrawing,
     openResizedCopy,
     openItem,
+    openOtherVersion,
     openFile,
     switchTo,
     closeTab,

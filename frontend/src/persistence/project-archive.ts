@@ -1,50 +1,61 @@
-import { strFromU8, strToU8, unzipSync, zip, zipSync } from 'fflate'
+import { strToU8, zip } from 'fflate'
 import {
   validateDocument,
   type DrawingDocument,
 } from '../editor/document/drawing-document'
 
 export const ARCHIVE_TYPE = 'application/zip'
-export const MAX_ARCHIVE_BYTES = 25 * 1024 * 1024
-const PROJECT_ENTRY = 'project.json'
-// Refuses small archives that would unpack to a huge file.
-const MAX_ENTRY_BYTES = 100 * 1024 * 1024
+export const PROJECT_ENTRY = 'project.json'
 
-// Large projects are compressed in a worker, so saving does not block drawing.
-export function packForStorage(doc: DrawingDocument): Promise<Blob> {
+export interface ArchiveLimits {
+  archiveBytes: number
+  // The unpacked size of the project inside.
+  entryBytes: number
+}
+// The reader and the writer share these limits, so every file that is written
+// normally can be opened again.
+export const ARCHIVE_LIMITS: ArchiveLimits = {
+  archiveBytes: 64 * 1024 * 1024,
+  entryBytes: 100 * 1024 * 1024,
+}
+
+// The most that versions before these limits could open.
+export const EARLIER_ARCHIVE_BYTES = 25 * 1024 * 1024
+
+// Why a file cannot be opened, in words for the user.
+export class ProjectFileError extends Error {}
+
+export interface PackedProject {
+  file: Blob
+  // False when Inkspace could not open this file again.
+  reopenable: boolean
+}
+
+// Large projects are compressed in a worker, so packing does not block drawing.
+export async function packProject(
+  doc: DrawingDocument,
+): Promise<PackedProject> {
   validateDocument(doc)
   const entry = strToU8(JSON.stringify(doc))
-  return new Promise((resolve, reject) => {
-    zip({ [PROJECT_ENTRY]: entry }, { level: 4 }, (error, data) => {
-      if (error) reject(error)
-      else resolve(new Blob([new Uint8Array(data)], { type: ARCHIVE_TYPE }))
-    })
+  // Read now: the buffer moves to the worker, which leaves this array empty.
+  const entryBytes = entry.length
+  const file = await new Promise<Blob>((resolve, reject) => {
+    zip(
+      { [PROJECT_ENTRY]: entry },
+      { level: 4, consume: true },
+      (error, data) => {
+        if (error) reject(error)
+        else
+          resolve(
+            new Blob([data as Uint8Array<ArrayBuffer>], { type: ARCHIVE_TYPE }),
+          )
+      },
+    )
   })
-}
-
-export function packDocument(doc: DrawingDocument): Blob {
-  validateDocument(doc)
-  const data = zipSync(
-    { [PROJECT_ENTRY]: strToU8(JSON.stringify(doc)) },
-    { level: 4 },
-  )
-  return new Blob([new Uint8Array(data)], { type: ARCHIVE_TYPE })
-}
-
-export async function unpackDocument(file: Blob): Promise<DrawingDocument> {
-  if (file.size > MAX_ARCHIVE_BYTES)
-    throw new Error('Project file exceeds the 25 MiB import limit')
-  let entries: Record<string, Uint8Array>
-  try {
-    entries = unzipSync(new Uint8Array(await file.arrayBuffer()), {
-      filter: (entry) =>
-        entry.name === PROJECT_ENTRY && entry.originalSize <= MAX_ENTRY_BYTES,
-    })
-  } catch {
-    throw new Error('Unable to read this project archive')
+  return {
+    file,
+    reopenable:
+      file.size <= ARCHIVE_LIMITS.archiveBytes &&
+      entryBytes <= ARCHIVE_LIMITS.entryBytes,
   }
-  if (!entries[PROJECT_ENTRY]) throw new Error('Not a valid Inkspace project')
-  const parsed: unknown = JSON.parse(strFromU8(entries[PROJECT_ENTRY]))
-  validateDocument(parsed)
-  return parsed
 }

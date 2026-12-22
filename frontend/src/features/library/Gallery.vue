@@ -16,11 +16,13 @@ import {
 } from 'lucide-vue-next'
 import { samples } from '../../services/sample-artworks'
 import type { Item } from '../../services'
+import type { LibraryWait } from './use-library'
 const props = defineProps<{
   home: boolean
   items: Item[]
   account: string
-  loading: boolean
+  // Why the local projects are not shown yet.
+  wait: LibraryWait | null
   error: string
 }>()
 defineEmits<{
@@ -32,6 +34,7 @@ defineEmits<{
   library: []
   login: []
   retry: []
+  reload: []
 }>()
 
 const query = ref('')
@@ -54,6 +57,9 @@ const visible = computed(() => {
         : (b.updatedAt - a.updatedAt) * (order.value === 'Newest' ? 1 : -1),
     )
 })
+const showsWait = computed(
+  () => props.wait && tab.value !== 'Samples' && !props.items.length,
+)
 </script>
 <template>
   <main class="gallery">
@@ -124,7 +130,17 @@ const visible = computed(() => {
     <p v-if="error" role="alert">
       {{ error }} <button @click="$emit('retry')">Retry</button>
     </p>
-    <p v-if="loading" role="status">Opening library…</p>
+    <p v-if="showsWait" role="status" class="wait">
+      <template v-if="wait === 'opening'">Opening library…</template>
+      <template v-else-if="wait === 'blocked'"
+        >Close other Inkspace tabs to open your library.</template
+      >
+      <template v-else
+        >Your browser is slow to open its storage. You can start drawing; your
+        projects appear when it is ready.
+        <button @click="$emit('reload')">Reload</button></template
+      >
+    </p>
     <section
       v-else-if="!home && tab === 'Mock cloud' && !account"
       class="empty"
@@ -134,7 +150,7 @@ const visible = computed(() => {
       <p>Simulated for this session only.</p>
       <button @click="$emit('login')">Sign in to demo</button>
     </section>
-    <section v-else-if="!visible.length" class="empty">
+    <section v-else-if="!visible.length && (!error || query)" class="empty">
       <Images />
       <h2>{{ query ? 'No matches' : 'Your first canvas awaits' }}</h2>
       <button v-if="query" @click="query = ''">Clear search</button

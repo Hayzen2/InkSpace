@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onErrorCaptured, onMounted, ref } from 'vue'
+import { computed, onErrorCaptured, onMounted, ref } from 'vue'
 import {
   Keyboard,
   Monitor,
@@ -18,42 +18,55 @@ import ResizeCanvasForm from '../features/studio/ResizeCanvasForm.vue'
 import TabletDiagnostics from '../features/studio/TabletDiagnostics.vue'
 import UnavailableTools from '../features/studio/UnavailableTools.vue'
 import Workspace from '../features/studio/Workspace.vue'
-import { packDocument } from '../persistence/project-archive'
 import { services, type Item } from '../services'
 import {
   activeDialog,
+  binding,
   busy,
   cloudStatus,
   documentMeta,
-  engine,
   notice,
   notify,
+  releaseDocument,
   runExclusive,
   save,
 } from '../session/studio-session'
+import { answerInTime } from '../session/storage-answer'
 import Modal from '../shared/Modal.vue'
-import { download } from '../shared/download'
 import { theme, themes } from '../shared/preferences'
 import ExportArtwork from './dialogs/ExportArtwork.vue'
 import ImportProject from './dialogs/ImportProject.vue'
+import LargeProject from './dialogs/LargeProject.vue'
+import LeaveDocument from './dialogs/LeaveDocument.vue'
 import KeyboardShortcuts from './dialogs/KeyboardShortcuts.vue'
 import Preferences from './dialogs/Preferences.vue'
+import SaveConflict from './dialogs/SaveConflict.vue'
 import StudioMenu from './dialogs/StudioMenu.vue'
 import { useDocuments, type Page } from './use-documents'
+import { useExport } from './use-export'
+import { leaveAndReload, leaveOpenDocument, leaveQuestion } from './use-leaving'
 import { useProjectActions } from './use-project-actions'
+
+// Also the title of the dialog.
+const CONFLICT = 'Changed in another tab'
 
 const page = ref<Page>('Home')
 const workspace = ref<InstanceType<typeof Workspace>>()
 const newCanvasDialog = ref<InstanceType<typeof NewCanvasDialog>>()
+const importDialog = ref<InstanceType<typeof ImportProject>>()
 const offline = ref(!navigator.onLine)
 const account = ref('')
 const email = ref('')
 const selected = ref<Item>()
 
-const { items, loading, error, refresh } = useLibrary(() => account.value)
+const { items, wait, error, late, newer, refresh, recoverLate } = useLibrary(
+  () => account.value,
+)
 const documents = useDocuments(page, () => workspace.value)
-const { tabs } = documents
-const projectActions = useProjectActions(documents, refresh)
+const { tabs, slowOpen } = documents
+const exporting = useExport(() => workspace.value)
+const { tooLarge } = exporting
+const projectActions = useProjectActions(selected, documents, refresh)
 
 onMounted(() => {
   void refresh()
@@ -68,6 +81,15 @@ onErrorCaptured((error) => {
   return false
 })
 
+const dialogOpen = computed(
+  () => !!activeDialog.value || !!leaveQuestion.value || !!tooLarge.value,
+)
+// Only the shown dialog exists.
+function cancelOpening() {
+  newCanvasDialog.value?.cancel()
+  importDialog.value?.cancel()
+}
+
 async function goTo(target: 'Home' | 'Library') {
   if (page.value !== 'Studio') {
     if (busy.value) return
@@ -77,44 +99,39 @@ async function goTo(target: 'Home' | 'Library') {
     // Both pages show the same projects, so they stay visible while refreshing.
     return refresh()
   }
-  return runExclusive(async () => {
+  await runExclusive(async () => {
     workspace.value?.finish()
-    await save()
-    await refresh()
+    if (!(await leaveOpenDocument())) return
+    releaseDocument()
     page.value = target
     activeDialog.value = ''
+    // The page says so itself while the list is not ready.
+    void refresh()
   })
 }
 
 function runMenuCommand(command: string) {
   if (command === 'Library' || command === 'Home') void goTo(command)
-  else if (command === 'Save locally')
+  else if (command === 'Save locally') saveLocally()
+  else if (command === 'Account') openAccount()
+  else activeDialog.value = command
+}
+
+function saveLocally() {
+  if (binding.value?.refused) activeDialog.value = CONFLICT
+  else
     void save()
       .then(() => (activeDialog.value = ''))
       .catch(notify)
-  else if (command === 'Account') openAccount()
-  else activeDialog.value = command
+}
+// Asking again is harmless: a project that was recovered is not found again.
+function recoverLateProjects() {
+  return runExclusive(() => answerInTime(recoverLate(), () => void refresh()))
 }
 
 function showInformation(item: Item) {
   selected.value = item
   activeDialog.value = 'Project information'
-}
-
-async function downloadOpenDocument(kind: 'png' | 'inkproj') {
-  try {
-    workspace.value?.finish()
-    const filename = `${documentMeta.value!.title}.${kind}`
-    download(
-      kind === 'png'
-        ? await engine.value!.exportPNG()
-        : packDocument(engine.value!.serialize()),
-      filename,
-    )
-    activeDialog.value = ''
-  } catch (error) {
-    notify(error)
-  }
 }
 
 function openAccount() {
@@ -178,9 +195,10 @@ function nextTheme() {
       :home="page === 'Home'"
       :items="items"
       :account="account"
-      :loading="loading"
+      :wait="wait"
       :error="error"
       @retry="refresh"
+      @reload="leaveAndReload"
       @login="openAccount"
       @start="documents.startDrawing"
       @create="activeDialog = 'New canvas'"
@@ -210,12 +228,13 @@ function nextTheme() {
     :tabs="tabs"
     @switch="documents.switchTo"
     @close="documents.closeTab($event, () => goTo('Library'))"
-    @export="downloadOpenDocument('inkproj')"
+    @export="exporting.downloadProject"
+    @conflict="activeDialog = CONFLICT"
   />
   <Modal
     v-if="activeDialog"
     :title="activeDialog"
-    @dismiss="newCanvasDialog?.cancel()"
+    @dismiss="cancelOpening"
     @close="activeDialog = ''"
     v-slot="{ dismiss }"
   >
@@ -238,16 +257,18 @@ function nextTheme() {
     <UnavailableTools v-else-if="activeDialog === 'Tools'" />
     <ExportArtwork
       v-else-if="activeDialog === 'Export artwork'"
-      @png="downloadOpenDocument('png')"
-      @project="downloadOpenDocument('inkproj')"
+      @png="exporting.downloadPNG"
+      @project="exporting.downloadProject"
     />
     <ImportProject
       v-else-if="activeDialog === 'Import project'"
-      @open="documents.openFile"
+      ref="importDialog"
+      :open="documents.openFile"
       @browse="goTo('Library')"
     />
     <ProjectInformation
       v-else-if="activeDialog === 'Project information' && selected"
+      :key="selected.id + selected.revision"
       :item="selected"
       @rename="projectActions.rename(selected, $event)"
       @duplicate="projectActions.duplicate(selected)"
@@ -273,14 +294,78 @@ function nextTheme() {
     />
     <TabletDiagnostics v-else-if="activeDialog === 'Tablet diagnostics'" />
     <KeyboardShortcuts v-else-if="activeDialog === 'Keyboard shortcuts'" />
+    <SaveConflict
+      v-else-if="activeDialog === CONFLICT"
+      :leaving="false"
+      :copy="documents.continueAsCopy"
+      @choose="activeDialog = ''"
+      @export="exporting.downloadProject"
+      @open-other="documents.openOtherVersion"
+    />
     <Preferences v-else />
-    <p role="alert" v-if="notice">{{ notice }}</p>
+    <p
+      role="alert"
+      v-if="notice && !leaveQuestion && !tooLarge && activeDialog !== CONFLICT"
+    >
+      {{ notice }}
+    </p>
   </Modal>
-  <div
-    v-if="!activeDialog && (notice || offline || busy)"
-    class="toast"
-    role="status"
+  <!-- These come on top of the dialog that wanted to leave or to export. -->
+  <Modal
+    v-if="leaveQuestion"
+    :title="
+      leaveQuestion.situation.kind === 'refused'
+        ? CONFLICT
+        : 'Changes not saved'
+    "
+    @close="leaveQuestion?.choose('stay')"
   >
-    {{ notice || (busy ? 'Working…' : 'Offline') }}
+    <SaveConflict
+      v-if="leaveQuestion.situation.kind === 'refused'"
+      leaving
+      :copy="documents.continueAsCopy"
+      @choose="leaveQuestion?.choose($event)"
+      @export="exporting.downloadProject"
+    />
+    <LeaveDocument
+      v-else
+      :situation="leaveQuestion.situation"
+      @choose="leaveQuestion?.choose($event)"
+      @export="exporting.downloadProject"
+    />
+  </Modal>
+  <Modal
+    v-if="tooLarge"
+    title="Project too large"
+    @close="exporting.closeTooLarge"
+  >
+    <LargeProject
+      @png="exporting.downloadPNG"
+      @recovery="exporting.downloadRecovery"
+      @close="exporting.closeTooLarge"
+    />
+  </Modal>
+  <div class="toasts" v-if="!dialogOpen">
+    <template v-if="page !== 'Studio'">
+      <div v-if="newer" class="toast" role="status">
+        Inkspace was updated in another tab. Reload to save projects here.
+        <button @click="leaveAndReload">Reload</button>
+      </div>
+      <div v-if="late.length" class="toast" role="status">
+        <span
+          >An older Inkspace tab saved changes to
+          {{ late.length === 1 ? 'a project' : `${late.length} projects` }}.
+          Close or reload that tab, then recover them.</span
+        >
+        <button @click="recoverLateProjects">Recover as copies</button>
+      </div>
+    </template>
+    <div v-if="slowOpen" class="toast" role="status">
+      Storage is slow…
+      <button @click="documents.cancelSlowOpen">Cancel</button>
+    </div>
+    <div v-else-if="notice || offline || busy" class="toast" role="status">
+      {{ notice || (busy ? 'Working…' : 'Offline') }}
+    </div>
   </div>
 </template>

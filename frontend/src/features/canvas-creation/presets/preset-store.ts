@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import { hasCause } from '../../../persistence/storage-errors'
 import type { Category, Preset, PresetSettings } from './preset-catalog'
 import {
   REFUSED,
@@ -67,11 +68,6 @@ class PresetDatabase extends Dexie {
   }
 }
 
-// Dexie wraps the browser's error, so the cause can be one level down.
-function hasCause(error: unknown, name: string): boolean {
-  const e = error as { name?: string; inner?: unknown } | undefined
-  return !!e && (e.name === name || hasCause(e.inner, name))
-}
 class OutdatedError extends Error {}
 
 export function createPresetStore(hooks: {

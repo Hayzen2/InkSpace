@@ -1,0 +1,73 @@
+import type { DrawingDocument } from '../editor/document/drawing-document'
+import {
+  moveEarlierProject,
+  readEarlierProject,
+} from '../persistence/earlier-projects'
+import { ProjectFileError } from '../persistence/project-archive'
+import { readProject, type Concern } from '../persistence/project-reader'
+import {
+  storage,
+  withStoredIdentity,
+  type ProjectEntry,
+} from '../persistence/project-storage'
+import type { Item } from '../services'
+import { saveQueue } from '../session/save-queue'
+
+type LocalItem = Pick<Item, 'id' | 'revision'>
+
+// Why projects could not be opened, for the export of their files.
+const unreadable = new Map<string, string>()
+
+export function copyQuestion(
+  concerns: Concern[],
+  source: 'project' | 'file' = 'project',
+) {
+  return [
+    concerns.includes('damaged') &&
+      `This ${source} is damaged, and something in it may be wrong.`,
+    concerns.includes('unknown-fields') &&
+      `This ${source} holds information that this version of Inkspace does not know. A copy will not keep it.`,
+    'Open a copy? The original stays as it is.',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+// Reads one local project, after its queued saves have landed. An earlier project
+// that is still waiting to be moved is moved first.
+export async function readStoredDocument(
+  item: LocalItem,
+  current: () => boolean = () => true,
+): Promise<{
+  document: DrawingDocument
+  entry: ProjectEntry
+  concerns: Concern[]
+}> {
+  await saveQueue.flush(item.id)
+  if (item.revision === undefined) await moveEarlierProject(item.id)
+  const stored = await storage.read(item.id)
+  if (!stored) throw new Error('Local project no longer available')
+  const { entry, file } = stored
+  try {
+    const { document, concerns } = await readProject(file, current)
+    unreadable.delete(item.id)
+    return { document: withStoredIdentity(document, entry), entry, concerns }
+  } catch (error) {
+    if (!(error instanceof ProjectFileError)) throw error
+    unreadable.set(item.id, error.message)
+    throw new ProjectFileError(
+      `${error.message} You can still export it from the library.`,
+    )
+  }
+}
+
+// The stored bytes, whether or not this version can open them.
+export async function readStoredFile(item: LocalItem) {
+  await saveQueue.flush(item.id)
+  const stored =
+    item.revision === undefined
+      ? await readEarlierProject(item.id)
+      : await storage.read(item.id)
+  if (!stored) throw new Error('Local project no longer available')
+  return { ...stored, problem: unreadable.get(item.id) }
+}

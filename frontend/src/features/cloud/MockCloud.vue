@@ -2,8 +2,10 @@
 import { onUnmounted, ref } from 'vue'
 import { storage } from '../../persistence/project-storage'
 import { services, type BackendStatus } from '../../services'
+import { answerInTime } from '../../session/storage-answer'
 import {
   cloudStatus,
+  dirty,
   documentMeta,
   runExclusive,
   save,
@@ -32,14 +34,15 @@ services.health.readiness(check.signal).then(
 onUnmounted(() => check.abort())
 
 function upload(replace = false) {
-  void runExclusive(async () => {
-    await save()
-    const project = (await storage.list()).find(
-      (p) => p.id === documentMeta.value?.id,
-    )!
-    cloudStatus.value =
-      'Mock · ' + (await services.sync.upload(project, replace))
-  })
+  void runExclusive(() => answerInTime(send(replace), () => {}))
+}
+async function send(replace: boolean) {
+  await save()
+  if (dirty.value) throw new Error('Save this project before uploading it.')
+  const stored = await storage.read(documentMeta.value!.id)
+  if (!stored) throw new Error('Save this project before uploading it.')
+  const upload = { ...stored.entry, file: stored.file }
+  cloudStatus.value = 'Mock · ' + (await services.sync.upload(upload, replace))
 }
 </script>
 

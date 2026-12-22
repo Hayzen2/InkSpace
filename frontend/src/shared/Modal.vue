@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, onMounted, onBeforeUnmount, useId } from 'vue'
 import { X } from 'lucide-vue-next'
 const props = defineProps<{ title: string }>()
 // `dismiss` comes as soon as the user closes the dialog, `close` once its
 // closing animation has ended.
 const emit = defineEmits<{ dismiss: []; close: [] }>()
+// Dialogs can be stacked, so each title needs an id of its own.
+const titleId = useId()
 let closing = false
 async function dismiss() {
   if (closing) return
@@ -32,7 +34,7 @@ onBeforeUnmount(() => box.value?.close())
 <template>
   <dialog
     ref="box"
-    aria-labelledby="dialog-title"
+    :aria-labelledby="titleId"
     :class="{
       creation: title === 'New canvas',
       'studio-menu': title === 'Studio menu',
@@ -42,7 +44,7 @@ onBeforeUnmount(() => box.value?.close())
   >
     <section>
       <header>
-        <h2 id="dialog-title">{{ title }}</h2>
+        <h2 :id="titleId">{{ title }}</h2>
         <button title="Close dialog" @click="dismiss"><X /></button>
       </header>
       <slot :dismiss="dismiss" />
