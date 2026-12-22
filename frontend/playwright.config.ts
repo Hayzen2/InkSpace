@@ -7,6 +7,8 @@ const external = process.env.PLAYWRIGHT_BASE_URL
 const perf = process.env.PERF === '1'
 // The compatibility check needs an older build that is already running.
 const compat = !!process.env.COMPAT_BASE_URL
+// This check needs this build and earlier ones on one origin.
+const earlier = !!process.env.EARLIER_BUILDS_URL
 
 export default defineConfig({
   testDir: 'tests',
@@ -33,6 +35,7 @@ export default defineConfig({
       ...(external ? [] : ['**/stack/**']),
       ...(perf ? [] : ['**/perf/**']),
       ...(compat ? [] : ['**/compat.spec.ts']),
+      ...(earlier ? [] : ['**/earlier-builds.spec.ts']),
     ],
     use: { browserName: name as 'chromium' | 'firefox' | 'webkit' },
   })),
