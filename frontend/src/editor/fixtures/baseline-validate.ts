@@ -3,7 +3,7 @@
 // validator to prove that the current code accepts and rejects exactly the
 // same project files. Do not edit it to match later changes. The limits are
 // copied as they were, so a change to the current limits is caught too.
-import type { DrawingDocument } from '../model'
+import type { DrawingDocument } from '../document/drawing-document'
 
 const MAX_DIMENSION = 4096
 const MAX_LAYERS = 40

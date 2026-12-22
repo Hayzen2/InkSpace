@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
-import { resolveCloudAdapter } from './src/lib/services/adapters.ts'
+import { resolveCloudAdapter } from './src/services/adapters.ts'
 
 export default defineConfig(({ mode }) => {
   // VITE_* from the shell, .env and .env.local (frontend/.env.example lists them).
