@@ -22,7 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 import dev.inkspace.api.storage.StorageObjectNotFoundException;
 import dev.inkspace.api.storage.StorageUnavailableException;
 
-/** Test-only routes that trigger each error path of the problem-details contract. */
+/** Routes that trigger each kind of error. */
 @RestController
 @RequestMapping("/api/test")
 class ErrorContractTestController {

@@ -28,6 +28,7 @@ public class Project {
     public Instant updatedAt;
 
     protected Project() {}
+
     public Project(UUID ownerId, String title) {
         this.id = UUID.randomUUID();
         this.ownerId = ownerId;

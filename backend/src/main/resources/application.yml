@@ -1,6 +1,6 @@
 server:
   port: 8080
-  # Error bodies are RFC 9457 problem details (common.api); never expose internal messages or traces.
+  # Never expose internal messages or stack traces.
   error:
     include-message: never
     include-stacktrace: never
@@ -14,11 +14,11 @@ spring:
     username: ${DB_USERNAME:inkspace}
     password: ${DB_PASSWORD:}
     hikari:
-      # Fail a request fast (503) when PostgreSQL is down instead of waiting the 30 s default.
+      # Fail a request quickly when PostgreSQL is down.
       connection-timeout: 5000
       validation-timeout: 2000
       data-source-properties:
-        # Backstop: no JDBC call waits forever on a database that accepts connections but stops answering.
+        # No call may wait forever on a database that accepts connections but does not answer.
         connectTimeout: 5
         socketTimeout: 30
   jpa:
@@ -38,8 +38,7 @@ spring:
     multipart:
       max-file-size: 25MB
       max-request-size: 26MB
-# Health endpoints (Actuator) under /api/health: liveness for the container healthcheck, readiness (database and
-# a live storage probe) for clients. Status values only; no other Actuator endpoint is exposed.
+# Only health status values are public. No other management endpoint is exposed.
 management:
   endpoints:
     web:
@@ -60,8 +59,7 @@ management:
   info:
     env:
       enabled: false
-# Typed and validated by dev.inkspace.api.config.AppProperties. Secrets default to empty so that
-# validation (which names the property, never its value) reports a missing setting.
+# Secrets default to empty, so startup validation reports a missing one by name.
 app:
   jwt-secret-base64: ${JWT_SECRET_BASE64:}
   cors-origin: ${CORS_ALLOWED_ORIGIN:http://localhost:5173}
@@ -71,7 +69,6 @@ app:
     secret-key: ${MINIO_SECRET_KEY:}
     bucket: ${MINIO_BUCKET:inkspace-projects}
 logging:
-  # Every line carries the request id (RequestIdFilter). Request bodies and headers are never logged.
   pattern:
     level: "%5p [%X{requestId:-}]"
   level:

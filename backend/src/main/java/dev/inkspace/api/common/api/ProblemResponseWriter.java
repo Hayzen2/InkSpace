@@ -1,6 +1,7 @@
 package dev.inkspace.api.common.api;
 
 import java.io.IOException;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
@@ -16,9 +17,8 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Writes Spring Security's 401 and 403 responses as problem details. Security failures never reach Spring
- * MVC, so {@link GlobalExceptionHandler} cannot answer them. The bearer-token delegates keep the
- * {@code WWW-Authenticate} header; the body never echoes the submitted token.
+ * Writes the 401 and 403 responses, because security failures never reach {@link GlobalExceptionHandler}.
+ * The bearer delegates add the {@code WWW-Authenticate} header.
  */
 @Component
 public class ProblemResponseWriter implements AuthenticationEntryPoint, AccessDeniedHandler {
@@ -32,7 +32,7 @@ public class ProblemResponseWriter implements AuthenticationEntryPoint, AccessDe
 
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException ex)
-            throws IOException, jakarta.servlet.ServletException {
+            throws IOException, ServletException {
         bearerEntryPoint.commence(request, response, ex);
         boolean tokenPresent = request.getHeader("Authorization") != null;
         write(request, response, Problems.of(HttpStatus.UNAUTHORIZED,
@@ -42,7 +42,7 @@ public class ProblemResponseWriter implements AuthenticationEntryPoint, AccessDe
 
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response, AccessDeniedException ex)
-            throws IOException, jakarta.servlet.ServletException {
+            throws IOException, ServletException {
         bearerAccessDenied.handle(request, response, ex);
         write(request, response, Problems.of(HttpStatus.FORBIDDEN,
             "You do not have permission to perform this action.", ProblemCodes.FORBIDDEN));

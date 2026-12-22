@@ -1,10 +1,8 @@
 package dev.inkspace.api.storage;
 
 /**
- * Vendor-neutral object storage port. Keys are opaque; the storage layer knows nothing about projects or owners.
- * Every method throws only unchecked exceptions: {@link StorageUnavailableException} for connectivity, timeout,
- * credential or bucket failures (503) and {@link StorageObjectNotFoundException} for a missing key (404).
- * Implementations live in sub-packages (for example {@code storage.minio}); feature code depends on this type only.
+ * Object storage without vendor details. Except for {@link #checkAvailability()}, methods throw
+ * {@link StorageUnavailableException} when storage cannot be used.
  */
 public interface ObjectStorageService {
     void put(String key, byte[] data, String contentType);
@@ -17,6 +15,6 @@ public interface ObjectStorageService {
     /** Succeeds when the object is already absent. */
     void delete(String key);
 
-    /** A live, time-bounded probe on every call (no cached result). Never throws. */
+    /** Asks the server on every call, with a short timeout. Never throws. */
     StorageAvailability checkAvailability();
 }

@@ -2,7 +2,6 @@ package dev.inkspace.api.storage.minio;
 
 import io.minio.errors.ErrorResponseException;
 
-/** Classifies MinIO failures without exposing endpoints, credentials or bucket names. */
 final class MinioErrors {
     private MinioErrors() {}
 
@@ -12,7 +11,7 @@ final class MinioErrors {
             ? response.errorResponse().code() : null;
     }
 
-    /** A short, safe description for logs: an S3 code or the exception type of the root cause. */
+    /** A description for logs. It must not contain endpoints, credentials or bucket names. */
     static String category(Throwable error) {
         String code = s3Code(error);
         if (code != null) return "S3 error " + code;

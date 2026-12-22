@@ -20,6 +20,7 @@ public class AppUser {
     public Instant createdAt;
 
     protected AppUser() {}
+
     public AppUser(String email, String passwordHash) {
         this.id = UUID.randomUUID();
         this.email = email;

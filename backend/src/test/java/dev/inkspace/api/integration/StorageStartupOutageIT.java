@@ -14,9 +14,7 @@ import org.testcontainers.containers.GenericContainer;
 import dev.inkspace.api.storage.ObjectStorageService;
 import dev.inkspace.api.storage.StorageAvailability;
 
-/**
- * The API starts while storage is unreachable, then recovers without a restart. Uses its own MinIO container, paused before the application context starts.
- */
+/** Uses its own MinIO container, paused before the application starts. */
 class StorageStartupOutageIT extends DatabaseIntegrationTestBase {
     static final String BUCKET = "inkspace-startup-outage";
     static final GenericContainer<?> PAUSED_MINIO = minio();

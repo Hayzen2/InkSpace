@@ -1,9 +1,6 @@
 package dev.inkspace.api.common.api;
 
-/**
- * Stable, machine-readable values of the {@code code} property in problem-details error bodies.
- * Clients branch on {@code code} or {@code status}, never on {@code detail} text. Features may add codes.
- */
+/** Stable error codes. Clients depend on them, so existing values must not change. */
 public final class ProblemCodes {
     public static final String VALIDATION_FAILED = "VALIDATION_FAILED";
     public static final String MALFORMED_REQUEST = "MALFORMED_REQUEST";
@@ -15,7 +12,7 @@ public final class ProblemCodes {
     public static final String UNSUPPORTED_MEDIA_TYPE = "UNSUPPORTED_MEDIA_TYPE";
     public static final String PAYLOAD_TOO_LARGE = "PAYLOAD_TOO_LARGE";
     public static final String CONFLICT = "CONFLICT";
-    /** A required dependency other than storage (the database) is unavailable. */
+    /** The database is unavailable. Storage has its own code. */
     public static final String SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE";
     public static final String STORAGE_UNAVAILABLE = "STORAGE_UNAVAILABLE";
     public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
@@ -24,7 +21,6 @@ public final class ProblemCodes {
 
     private ProblemCodes() {}
 
-    /** The default code for an HTTP status, used when a handler does not set one explicitly. */
     public static String forStatus(int status) {
         return switch (status) {
             case 400 -> MALFORMED_REQUEST;

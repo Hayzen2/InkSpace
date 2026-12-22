@@ -8,12 +8,8 @@ import org.springframework.context.annotation.Configuration;
 import dev.inkspace.api.config.AppProperties;
 
 /**
- * Two MinIO clients that share endpoint and credentials but not timeouts: the operations client allows a
- * 25 MiB local transfer, the probe client bounds a readiness check and the bucket setup so a hung endpoint
- * cannot stall them. The values are starting points for local use; revisit them once real latency is measured.
- *
- * <p>Both clients name the region up front. Without it, the SDK first asks the server for the bucket's region,
- * which doubles the calls a probe makes. MinIO accepts any region unless one is configured on the server.
+ * Two clients with different timeouts: one allows a 25 MiB transfer, the other keeps readiness checks and
+ * bucket setup short when the server hangs. The timeouts were chosen for local use.
  */
 @Configuration(proxyBeanMethods = false)
 class MinioStorageConfiguration {
@@ -21,8 +17,9 @@ class MinioStorageConfiguration {
     static final Duration OPERATION_IO_TIMEOUT = Duration.ofSeconds(30);
     static final Duration PROBE_CONNECT_TIMEOUT = Duration.ofSeconds(2);
     static final Duration PROBE_IO_TIMEOUT = Duration.ofSeconds(2);
-    /** Hard upper bound for one whole probe call, so the storage part of readiness takes at most this long. */
+    /** Limit for one whole call, however many steps it has. */
     static final Duration PROBE_CALL_TIMEOUT = Duration.ofSeconds(2);
+    /** Without a region, the SDK asks the server for it first, which doubles the calls. */
     static final String REGION = "us-east-1";
 
     @Bean

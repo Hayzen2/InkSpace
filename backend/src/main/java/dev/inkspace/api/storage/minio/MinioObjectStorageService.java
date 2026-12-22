@@ -15,7 +15,6 @@ import dev.inkspace.api.storage.StorageAvailability;
 import dev.inkspace.api.storage.StorageObjectNotFoundException;
 import dev.inkspace.api.storage.StorageUnavailableException;
 
-/** {@link ObjectStorageService} on an S3-compatible server through the MinIO SDK. */
 @Service
 public class MinioObjectStorageService implements ObjectStorageService {
     private final MinioClient operations;
@@ -89,7 +88,7 @@ public class MinioObjectStorageService implements ObjectStorageService {
         }
     }
 
-    /** Message carries the operation and failure category only: no endpoint, bucket, key or credential. */
+    /** The message is logged, so it must not contain the endpoint, bucket, key or credentials. */
     private StorageUnavailableException unavailable(String operation, Exception e) {
         if ("NoSuchBucket".equals(MinioErrors.s3Code(e))) initializer.requestInitialization();
         return new StorageUnavailableException("Storage " + operation + " failed: " + MinioErrors.category(e), e);

@@ -9,9 +9,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Application settings bound from {@code app.*} (see application.yml for the environment variables).
- * Constraints only fail on blank or derived values, so a binding error never prints a secret.
- * {@link #toString()} is redacted; never log this object.
+ * The {@code app.*} settings. They hold secrets: {@code toString} hides them, and constraints fail only on
+ * blank or derived values, so an error message never shows one.
  */
 @Validated
 @ConfigurationProperties("app")
