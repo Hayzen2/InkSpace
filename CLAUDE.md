@@ -22,6 +22,8 @@ See `README.md` for how to run the app.
 | Rust brush | `cargo test --manifest-path rust/ink-brush/Cargo.toml` |
 | Backend | `cd backend && mvn -B clean verify` (unit + Testcontainers integration tests, Docker required; `mvn -B clean test` runs unit tests only) |
 | Full-stack smoke | with the stack up: `cd frontend && PLAYWRIGHT_BASE_URL=http://127.0.0.1:5173 npx playwright test tests/stack --project=chromium --workers=2` |
+| Engine performance (opt-in) | after `npm run build`: `cd frontend && PERF=1 npx playwright test tests/perf --project=chromium --workers=1` |
+| Compatibility with an older build (opt-in) | serve the older build, then `cd frontend && COMPAT_BASE_URL=http://127.0.0.1:<port> npx playwright test tests/compat.spec.ts --workers=2` |
 | Full stack | `docker compose up --build` |
 
 ## Code Comment Guidelines
@@ -75,6 +77,9 @@ Pure logic changes with Vitest coverage, and backend-only or Rust-only changes, 
 | Storage failures, motion, pinch/touch navigation | `recovery` |
 | Library and gallery layout stability | `stability` |
 | API client, service adapters, backend status in the Mock cloud dialog, offline drawing without a backend | `foundation` |
+| Drawing engine: compositing, partial redraws, stroke regions, coordinates, memory budget, open and save ordering | `engine` |
+| Project file format or how documents are saved | `engine`, plus the opt-in `compat` run against the previous build |
+| Engine rendering or memory performance | the opt-in `tests/perf` workloads (one worker) |
 | Any visible layout change | `visual` (chromium only) |
 
 If a change spans several rows, run each spec they list. If no row fits, run the full chromium suite.
