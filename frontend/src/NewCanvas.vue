@@ -56,6 +56,20 @@ import {
   type Axis,
   type CanvasDraft,
 } from './editor/canvas-draft'
+import {
+  MAX_NAME,
+  cleanName,
+  nameTaken,
+  readRecent,
+  rememberRecent,
+  removeRecent,
+  renameRecent,
+} from './lib/canvas-presets'
+import {
+  BLOCKED,
+  createPresetStore,
+  type ChangeResult,
+} from './lib/preset-store'
 import { busy, tell } from './lib/studio'
 import './creation.css'
 
@@ -81,7 +95,8 @@ const projectName = ref<HTMLInputElement>(),
   search = ref<HTMLInputElement>(),
   presetName = ref<HTMLInputElement>()
 const expanded = ref(false),
-  picker = ref<HTMLButtonElement>()
+  picker = ref<HTMLButtonElement>(),
+  saver = ref<HTMLButtonElement>()
 const mode = ref<'White' | 'Transparent' | 'Custom'>('White'),
   color = ref('#f7f4ee')
 const bg = computed(() =>
@@ -108,39 +123,21 @@ const fault = (field: 'name' | 'width' | 'height' | 'dpi') =>
 const facing = computed(() => orientation(draft.value))
 const customDpi = ref(false)
 const inputDpi = ref<HTMLInputElement>()
+// About presets as a whole, shown in the footer.
 const problem = ref('')
-function read(key: string): Preset[] {
-  try {
-    const list = JSON.parse(localStorage.getItem(key) || '[]')
-    if (Array.isArray(list))
-      return list.filter(
-        (p) =>
-          p &&
-          typeof p.id === 'string' &&
-          typeof p.name === 'string' &&
-          units.includes(p.unit) &&
-          typeof p.background === 'string' &&
-          /^(transparent|#[0-9a-f]{6})$/i.test(p.background) &&
-          [p.width, p.height, p.dpi].every(Number.isFinite),
-      )
-  } catch {
-    problem.value = 'Could not load presets from this browser.'
-  }
-  return []
-}
-const savedKey = 'ink-saved-presets',
-  recentKey = 'ink-recent-presets'
-const saved = ref(read(savedKey)),
-  recent = ref(read(recentKey))
-function store(key: string, items: Preset[]) {
-  try {
-    localStorage.setItem(key, JSON.stringify(items))
-    return true
-  } catch {
-    problem.value =
-      'Browser storage is unavailable. Preset changes were not saved.'
-    return false
-  }
+// Null until the first read has finished, so the dialog never claims that
+// there are no presets while they are still loading.
+const saved = shallowRef<Preset[] | null>(null)
+const recent = shallowRef(readRecent())
+const presets = createPresetStore({
+  changed: () => void load(),
+  blocked: () => (problem.value = BLOCKED),
+})
+async function load() {
+  const result = await presets.read()
+  if (result.saved) saved.value = result.saved
+  if (result.problem || problem.value === BLOCKED)
+    problem.value = result.problem
 }
 const list = computed(() => {
   const term = query.value.trim().toLowerCase()
@@ -148,9 +145,9 @@ const list = computed(() => {
     return category.value === 'Recent'
       ? recent.value
       : category.value === 'Saved Presets'
-        ? saved.value
+        ? (saved.value ?? [])
         : catalog.filter((p) => p.category === category.value)
-  return [...catalog, ...saved.value].filter((p) =>
+  return [...catalog, ...(saved.value ?? [])].filter((p) =>
     [
       p.name,
       p.category,
@@ -163,20 +160,33 @@ const list = computed(() => {
   )
 })
 const rows = computed(() =>
-  list.value.map((p, i) => ({ p, i, size: inspect(p) })),
+  list.value.map((p, i) => ({
+    p,
+    i,
+    size: inspect(p),
+    own: !!saved.value?.includes(p),
+  })),
 )
 const editor = ref<HTMLDialogElement>()
 const operation = ref<'Save' | 'Rename' | 'Delete' | ''>(''),
   target = ref<Preset>(),
   label = ref('')
+// Why the last change was not made, shown where it was asked for.
+const refusal = ref('')
+const pending = ref(false)
 const labelError = computed(() =>
-  saved.value.some(
-    (p) =>
-      p.id !== target.value?.id &&
-      p.name.toLowerCase() === label.value.trim().toLowerCase(),
+  operation.value !== 'Delete' &&
+  nameTaken(
+    saved.value ?? [],
+    label.value,
+    operation.value === 'Rename' ? target.value?.id : undefined,
   )
     ? 'This name is already in use.'
     : '',
+)
+const editorProblem = computed(
+  () =>
+    labelError.value || refusal.value || (pending.value ? problem.value : ''),
 )
 const base = computed(() => draft.value.base)
 const changed = computed(() => edited(draft.value))
@@ -243,12 +253,17 @@ function resolution(value: string) {
 function manage(action: typeof operation.value, p?: Preset) {
   operation.value = action
   target.value = p
-  label.value = p?.name || ''
-  problem.value = ''
+  label.value = action === 'Save' ? '' : p?.name || ''
+  refusal.value = ''
   nextTick(() => {
     editor.value?.showModal()
     presetName.value?.focus()
   })
+}
+function savePreset() {
+  const from = base.value
+  const own = changed.value && saved.value?.some((p) => p.id === from?.id)
+  manage('Save', own ? from! : undefined)
 }
 function closeEditor() {
   editor.value?.close()
@@ -263,49 +278,79 @@ function current(): Preset {
     category: base.value?.category ?? 'Custom',
   }
 }
-function update() {
-  const old = target.value
-  if (operation.value === 'Delete' && old) {
-    if (
-      !store(
-        savedKey,
-        saved.value.filter((p) => p.id !== old.id),
-      )
-    )
-      return
-    saved.value = saved.value.filter((p) => p.id !== old.id)
-    if (base.value?.id === old.id) draft.value = { ...draft.value, base: null }
-  } else {
-    if (!label.value.trim() || labelError.value) return
-    const preset = {
-      ...(old || current()),
-      id: old?.id || crypto.randomUUID(),
-      name: label.value.trim(),
+function setBase(preset: Preset | null) {
+  draft.value = { ...draft.value, base: preset }
+}
+// Runs one preset change. The store reports success only once the change is
+// stored, so nothing here is shown early.
+async function apply(
+  request: Promise<ChangeResult>,
+  updateRecent: () => boolean = () => true,
+) {
+  const asked = operation.value
+  const seen = target.value
+  pending.value = true
+  const result = await request
+  pending.value = false
+  if (result.saved) saved.value = result.saved
+  const own = !!seen && base.value?.id === seen.id
+  if (!result.ok) {
+    if (operation.value === asked) refusal.value = result.message
+    else problem.value = result.message
+    // Show the preset as it is now, so the change can be repeated knowingly.
+    const now = result.saved?.find((p) => p.id === seen?.id)
+    if (result.reason === 'missing') {
+      target.value = undefined
+      if (own) setBase(null)
+    } else if (now) {
+      target.value = now
+      if (own && asked === 'Save') setBase(now)
     }
-    const updated = old
-      ? saved.value.map((p) => (p.id === old.id ? preset : p))
-      : [preset, ...saved.value]
-    if (!store(savedKey, updated)) return
-    saved.value = updated
-    if (!old || base.value?.id === old.id)
-      draft.value = { ...draft.value, base: preset }
+    return
   }
-  if (old) {
-    const updated =
-      operation.value === 'Delete'
-        ? recent.value.filter((p) => p.id !== old.id)
-        : recent.value.map((p) =>
-            p.id === old.id ? { ...p, name: label.value.trim() } : p,
-          )
-    if (store(recentKey, updated)) recent.value = updated
-  }
+  if (asked === 'Save') setBase(result.preset)
+  else if (own)
+    // Only the name: the settings may have changed in another tab.
+    setBase(result.preset ? { ...base.value!, name: result.preset.name } : null)
+  problem.value = updateRecent()
+    ? ''
+    : `Preset ${asked === 'Delete' ? 'deleted' : 'saved'}. The recent list could not be updated.`
+  recent.value = readRecent()
+  if (operation.value !== asked) return
   closeEditor()
   category.value = 'Saved Presets'
   query.value = ''
   expanded.value = !!picker.value?.offsetWidth
-  nextTick(() => {
-    if (expanded.value) picker.value?.scrollIntoView({ block: 'nearest' })
-  })
+  await nextTick()
+  if (expanded.value) {
+    picker.value?.focus()
+    picker.value?.scrollIntoView({ block: 'nearest' })
+  } else if (saver.value?.disabled) search.value?.focus()
+  else saver.value?.focus()
+}
+function confirmChange() {
+  const seen = target.value
+  const title = cleanName(label.value)
+  if (pending.value) return
+  if (operation.value === 'Delete') {
+    if (seen) void apply(presets.remove(seen), () => removeRecent(seen.id))
+    return
+  }
+  if (!title || labelError.value) return
+  if (operation.value === 'Save')
+    void apply(
+      presets.add(
+        title,
+        settings(draft.value),
+        base.value?.category ?? 'Custom',
+      ),
+    )
+  else if (seen)
+    void apply(presets.rename(seen, title), () => renameRecent(seen.id, title))
+}
+function updatePreset() {
+  if (target.value && !pending.value)
+    void apply(presets.update(target.value, settings(draft.value)))
 }
 function submit() {
   if (invalid.value || busy.value || operation.value) return
@@ -318,13 +363,8 @@ function submit() {
     height,
     { dpi: draft.value.dpi, background: bg.value },
     () => {
-      const items = [
-        preset,
-        ...recent.value.filter(
-          (p) => p.id !== preset.id || !sameSettings(p, preset),
-        ),
-      ].slice(0, 8)
-      if (!store(recentKey, items)) tell(problem.value)
+      if (!rememberRecent(preset))
+        tell('Canvas created. The recent list could not be updated.')
     },
   )
 }
@@ -349,14 +389,17 @@ function fitKeyboard() {
   host.style.setProperty('--visible-height', viewport.height + 'px')
 }
 choose(catalog[0])
+void load()
 onMounted(() => {
   if (!touch) projectName.value?.select()
   fitKeyboard()
   window.visualViewport?.addEventListener('resize', fitKeyboard)
 })
-onUnmounted(() =>
-  window.visualViewport?.removeEventListener('resize', fitKeyboard),
-)
+onUnmounted(() => {
+  window.visualViewport?.removeEventListener('resize', fitKeyboard)
+  // Lets a change that is still running finish.
+  void presets.close()
+})
 </script>
 <template>
   <div class="maker">
@@ -390,7 +433,7 @@ onUnmounted(() =>
         </p>
         <div class="preset-rows" role="group" aria-label="Canvas presets">
           <div
-            v-for="{ p, i, size } in rows"
+            v-for="{ p, i, size, own } in rows"
             :key="p.id + i"
             class="preset-line"
           >
@@ -422,14 +465,16 @@ onUnmounted(() =>
                 v-else-if="active(p)"
               />
             </button>
-            <template v-if="saved.includes(p)"
+            <template v-if="own"
               ><button
                 :aria-label="'Rename ' + p.name"
+                :disabled="pending"
                 @click="manage('Rename', p)"
               >
                 <Pencil /></button
               ><button
                 :aria-label="'Delete ' + p.name"
+                :disabled="pending"
                 @click="manage('Delete', p)"
               >
                 <Trash2 /></button
@@ -441,7 +486,9 @@ onUnmounted(() =>
                 ? 'No matching presets.'
                 : category === 'Recent'
                   ? 'Create a canvas to see recent settings here.'
-                  : 'Use Save preset to keep your settings on this device.'
+                  : saved
+                    ? 'Use Save preset to keep your settings on this device.'
+                    : ''
             }}
           </p>
         </div>
@@ -643,7 +690,11 @@ onUnmounted(() =>
         layer
       </p>
       <footer>
-        <button :disabled="!!metrics.error" @click="manage('Save')">
+        <button
+          ref="saver"
+          :disabled="!!metrics.error || pending"
+          @click="savePreset"
+        >
           <BookmarkPlus />Save preset</button
         ><button class="end cancel" @click="emit('close')">Cancel</button
         ><button
@@ -661,30 +712,51 @@ onUnmounted(() =>
       aria-labelledby="preset-action"
       @cancel.prevent="closeEditor"
     >
-      <form @submit.prevent="update">
+      <form @submit.prevent="confirmChange">
         <h3 id="preset-action">{{ operation }} preset</h3>
         <p v-if="operation === 'Delete'">
-          Delete “{{ label }}” from this browser?
+          Delete “{{ target?.name ?? label }}” from this browser?
         </p>
-        <label v-else
+        <div v-if="target" class="preset-now">
+          <button
+            v-if="operation === 'Save'"
+            type="button"
+            :disabled="pending"
+            @click="updatePreset"
+          >
+            Update “{{ target.name }}”
+          </button>
+          <p>
+            <template v-if="operation === 'Rename'"
+              >“{{ target.name }}” · </template
+            ><template v-else-if="operation === 'Save'">Saved as </template
+            >{{ sizeText(target) }} · {{ target.dpi }} DPI
+          </p>
+        </div>
+        <label v-if="operation !== 'Delete'"
           >Preset name<input
             required
-            maxlength="48"
+            :maxlength="MAX_NAME"
             ref="presetName"
             v-model="label"
         /></label>
-        <p role="alert" v-if="labelError || problem">
-          {{ labelError || problem }}
+        <p role="alert" v-if="editorProblem" class="problem">
+          {{ editorProblem }}
         </p>
         <footer>
           <button type="button" @click="closeEditor">Cancel</button
           ><button
             class="primary"
             :disabled="
-              operation !== 'Delete' && (!label.trim() || !!labelError)
+              pending ||
+              (operation === 'Save'
+                ? !cleanName(label) || !!labelError
+                : !target ||
+                  (operation === 'Rename' &&
+                    (!cleanName(label) || !!labelError)))
             "
           >
-            {{ operation }}
+            {{ operation === 'Save' && target ? 'Save as new' : operation }}
           </button>
         </footer>
       </form>

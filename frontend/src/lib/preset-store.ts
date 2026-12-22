@@ -41,7 +41,8 @@ export type ChangeResult =
   | { ok: false; reason: Refusal; message: string; saved: Preset[] | null }
 
 export interface PresetStore {
-  read(): Promise<{ saved: Preset[]; problem: string }>
+  // `saved` is null when the list could not be read.
+  read(): Promise<{ saved: Preset[] | null; problem: string }>
   add(
     name: string,
     settings: PresetSettings,
@@ -165,7 +166,7 @@ export function createPresetStore(hooks: {
         return { saved: savedPresets(list), problem: damaged ? DAMAGED : '' }
       } catch (error) {
         console.warn('Inkspace could not read canvas presets.', error)
-        return { saved: [], problem: outdated(error) ? RELOAD : UNAVAILABLE }
+        return { saved: null, problem: outdated(error) ? RELOAD : UNAVAILABLE }
       }
     },
     add: (name, settings, category) =>

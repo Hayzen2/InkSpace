@@ -303,6 +303,13 @@ dialog.creation {
 .maker dialog {
   padding: 20px;
 }
+.preset-now {
+  display: grid;
+  gap: 6px;
+}
+.maker .preset-now p {
+  margin: 0;
+}
 .maker dialog footer {
   justify-content: flex-end;
 }
