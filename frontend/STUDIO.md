@@ -21,8 +21,8 @@ The library uses the existing IndexedDB database. The adapter reads old Blob rec
 ## Adapters
 
 - `src/lib/services.ts` contains AuthService, ProjectService and SyncService plus the sample catalog. Demo identity lasts until sign-out or reload. Use error@example.com to exercise a simulated authentication error. A repeated upload produces a conflict. Offline uploads require a manual retry. No credentials, remote backups or persistent queues are created.
-- `src/lib/projects.ts` owns StorageService, IndexedDB and ZIP interchange. `src/lib/studio.ts` coordinates local snapshots and pending edits. The existing HTTP client in `src/lib/cloud.ts` remains disconnected. A future adapter needs real authentication, project ownership, version checks, retry and conflict resolution.
-- `src/editor/engine.ts` owns raster layers and the last twelve stroke operations. Switching documents resets stroke history. Layer changes have no undo. Merge supports visible unlocked Normal layers only. Layer groups, masks, clipping and the disabled tools in All tools require future engine work.
+- `src/lib/projects.ts` owns StorageService, IndexedDB and ZIP interchange. `src/lib/studio.ts` coordinates local snapshots and pending edits; `src/lib/save-queue.ts` orders writes per project, and `src/lib/autosave.ts` applies a save's result only to the session and revision it was taken from. The existing HTTP client in `src/lib/cloud.ts` remains disconnected. A future adapter needs real authentication, project ownership, version checks, retry and conflict resolution.
+- `src/editor/engine.ts` runs the document lifecycle and the last twelve stroke operations. It keeps the document model (`document.ts`), the accounted raster buffers (`raster.ts`) and the dirty-region renderer (`renderer.ts`) apart. Switching documents resets stroke history. Layer changes have no undo. Merge supports visible unlocked Normal layers only. Layer groups, masks, clipping and the disabled tools in All tools require future engine work.
 
 ## Verification
 

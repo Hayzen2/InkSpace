@@ -22,6 +22,8 @@ See `README.md` for how to run the app.
 | Rust brush | `cargo test --manifest-path rust/ink-brush/Cargo.toml` |
 | Backend | `cd backend && mvn -B clean verify` (unit + Testcontainers integration tests, Docker required; `mvn -B clean test` runs unit tests only) |
 | Full-stack smoke | with the stack up: `cd frontend && PLAYWRIGHT_BASE_URL=http://127.0.0.1:5173 npx playwright test tests/stack --project=chromium --workers=2` |
+| Engine performance (opt-in) | after `npm run build`: `cd frontend && PERF=1 npx playwright test tests/perf --project=chromium --workers=1` |
+| Compatibility with an older build (opt-in) | serve the older build, then `cd frontend && COMPAT_BASE_URL=http://127.0.0.1:<port> npx playwright test tests/compat.spec.ts --workers=2` |
 | Full stack | `docker compose up --build` |
 
 ## Code Comment Guidelines
@@ -75,6 +77,9 @@ Pure logic changes with Vitest coverage, and backend-only or Rust-only changes, 
 | Storage failures, motion, pinch/touch navigation | `recovery` |
 | Library and gallery layout stability | `stability` |
 | API client, service adapters, backend status in the Mock cloud dialog, offline drawing without a backend | `foundation` |
+| Drawing engine: compositing, partial redraws, stroke regions, coordinates, memory budget, open and save ordering | `engine` |
+| Project file format or how documents are saved | `engine`, plus the opt-in `compat` run against the previous build |
+| Engine rendering or memory performance | the opt-in `tests/perf` workloads (one worker) |
 | Any visible layout change | `visual` (chromium only) |
 
 If a change spans several rows, run each spec they list. If no row fits, run the full chromium suite.
@@ -137,6 +142,33 @@ CI should only confirm what you already checked locally. It shouldn't be where y
 - **Fix CI warnings before they turn into errors.** Deprecations (old action versions, old runtimes, deprecated APIs) belong in their own small commit, not left to pile up.
 - **Check the run after every push** with `gh run list --limit 1`. If it fails, read `gh run view <id> --log-failed`, find the job and the step that failed, and fix the real cause before you push anything else. Don't stack new commits on a red `main`.
 - **Diagnose before you fix.** Don't assume which step broke from the run's name or a guess. Read the log first.
+
+## Development Resource Management
+
+Keep the development environment resource-efficient, particularly
+on machines with limited RAM and disk space.
+
+- Periodically inspect disk usage, memory consumption and
+  background processes during development.
+- Monitor Rust compilation artifacts, Cargo target directories,
+  WASM outputs, Docker build caches and Playwright artifacts.
+- Run `cargo clean` when build artifacts become excessively
+  large or when troubleshooting stale compilation artifacts.
+- Avoid unnecessary clean builds. Reuse compilation caches
+  during normal development.
+- Remove obsolete generated files and temporary test artifacts.
+- Stop development servers, browser instances, benchmark
+  processes and containers started during verification when
+  they are no longer required.
+- Preserve Docker images and build caches that are still useful.
+- Never delete database volumes, object storage volumes,
+  saved projects, tracked files or user data during cleanup.
+- Do not change global Docker, WSL or system configurations
+  without approval.
+- Release application-owned Canvas buffers, WASM resources,
+  event listeners and temporary allocations when no longer needed.
+- Check resource usage at the end of each feature and report
+  significant cleanup actions.
 
 ## Conventions
 

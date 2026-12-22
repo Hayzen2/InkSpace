@@ -13,23 +13,23 @@ import {
   ArrowDown,
   Merge,
 } from 'lucide-vue-next'
-import { engine, revision, tell } from './lib/studio'
+import { engine, revision, session, tell } from './lib/studio'
 const blendModes = ['source-over', 'multiply', 'screen', 'overlay'] as const
 const e = engine.value!,
-  selection = ref(0),
   over = ref('')
 const layers = computed(() => {
   void revision.value
+  void session.value
   return e.list()
 })
+// The engine reports a session change when the active layer changes.
 const active = computed(() => {
-  void selection.value
+  void session.value
   return layers.value.find((l) => l.id === e.activeLayerId())!
 })
 const index = computed(() => layers.value.indexOf(active.value))
 function select(id: string) {
   e.setActive(id)
-  selection.value++
 }
 function act(action: () => void) {
   try {

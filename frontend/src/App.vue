@@ -35,7 +35,6 @@ import {
   doc,
   engine,
   dirty,
-  revision,
   status,
   cloudStatus,
   notice,
@@ -44,8 +43,16 @@ import {
   run,
   tell,
   snapshot,
-  changed,
+  documentChanged,
+  cancelAutosave,
+  openRequests,
 } from './lib/studio'
+import { saveQueue } from './lib/save-queue'
+import {
+  ENGINE_MISSING_MESSAGE,
+  openInEditor,
+  type Current,
+} from './lib/open-requests'
 const page = ref('Home'),
   account = ref(''),
   email = ref(''),
@@ -103,25 +110,43 @@ function go(to: string) {
     modal.value = ''
   })
 }
-async function open(data: DrawingDocument, local = false) {
+// Opens a document for one open request. Returns quietly, changing
+// nothing, when a newer request took over at any await.
+async function open(
+  data: DrawingDocument,
+  local: boolean,
+  current: Current,
+  options: { growth?: boolean } = {},
+) {
   workspace.value?.finish()
-  await save()
-  await engine.value!.open(data)
-  doc.value = data
-  revision.value++
-  if (!tabs.value.some((t) => t.id === data.id))
-    tabs.value.push({ id: data.id, title: data.title })
-  page.value = 'Studio'
-  modal.value = ''
-  cloudStatus.value = 'Local only'
-  if (local) {
-    dirty.value = false
-    status.value = 'Saved locally'
-  } else {
-    changed()
-    if (auto.value) void save().catch(tell)
-  }
-  await workspace.value?.fit()
+  return openInEditor(
+    {
+      engine: engine.value,
+      saveCurrent: () => save(),
+      confirm: (question) => confirm(question),
+      commit: async () => {
+        const meta = engine.value!.meta()!
+        doc.value = meta
+        cancelAutosave()
+        if (!tabs.value.some((t) => t.id === meta.id))
+          tabs.value.push({ id: meta.id, title: meta.title })
+        page.value = 'Studio'
+        modal.value = ''
+        cloudStatus.value = 'Local only'
+        if (local) {
+          dirty.value = false
+          status.value = 'Saved locally'
+        } else {
+          documentChanged()
+          if (auto.value) void save().catch(tell)
+        }
+        await workspace.value?.fit()
+      },
+    },
+    data,
+    current,
+    options,
+  )
 }
 function create(
   title = 'Untitled illustration',
@@ -130,28 +155,62 @@ function create(
   setup?: CanvasSetup,
   used?: () => void,
 ) {
-  void run(async () => {
-    const base =
-      modal.value === 'Resize canvas'
-        ? { ...snapshot(), id: crypto.randomUUID(), cloudId: undefined }
-        : blankDocument()
-    await open({ ...base, ...setup, title, width, height })
-    used?.()
+  const resizing = modal.value === 'Resize canvas'
+  void openRequests.run(async (current) => {
+    const e = engine.value
+    if (!e) throw new Error(ENGINE_MISSING_MESSAGE)
+    workspace.value?.finish()
+    await e.whenIdle()
+    if (!current()) return
+    // Refuse before anything is prepared: for a resize, before the current
+    // layers are serialized; for a new canvas, before it is built.
+    if (resizing) {
+      const layers = e.list().length
+      e.checkCapacity({
+        kind: 'resize',
+        current: { width: e.width, height: e.height, layers },
+        next: { width, height, layers },
+      })
+    } else e.checkCapacity({ kind: 'new', next: { width, height, layers: 1 } })
+    const base = resizing
+      ? { ...snapshot(), id: crypto.randomUUID(), cloudId: undefined }
+      : blankDocument()
+    const outcome = await open(
+      { ...base, ...setup, title, width, height },
+      false,
+      current,
+      { growth: true },
+    )
+    if (outcome === 'opened') used?.()
   })
 }
 function load(item: Item) {
-  return run(async () =>
-    open(await services.projects.open(item), item.source === 'Local'),
-  )
+  return openRequests.run(async (current) => {
+    // A save of this project may still be on its way to storage.
+    if (item.source === 'Local') await saveQueue.flush(item.id)
+    if (!current()) return
+    const data = await services.projects.open(item)
+    if (!current()) return
+    await open(data, item.source === 'Local', current)
+  })
 }
 function switchTo(id: string) {
-  if (id === doc.value?.id && page.value === 'Studio') return
-  return run(async () => {
+  if (id === doc.value?.id && page.value === 'Studio') {
+    // Choosing the open document while another one is loading is the
+    // latest request: it cancels that load and keeps this document.
+    if (busy.value) void openRequests.run(async () => {})
+    return
+  }
+  return openRequests.run(async (current) => {
     workspace.value?.finish()
-    await save()
+    await saveQueue.flush(id)
+    if (!current()) return
     const local = (await storage.list()).find((i) => i.id === id)
+    if (!current()) return
     if (!local) throw Error('Local project no longer available')
-    await open(await unpackDocument(local.file), true)
+    const data = await unpackDocument(local.file)
+    if (!current()) return
+    await open(data, true, current)
   })
 }
 async function close(id: string) {
@@ -181,6 +240,18 @@ function action(kind: string) {
       await storage.remove(item.id)
       tabs.value = tabs.value.filter((t) => t.id !== item.id)
     } else {
+      // Read the project only after its queued writes have landed.
+      await saveQueue.flush(item.id)
+      const isOpen = engine.value?.meta()?.id === item.id
+      if (kind === 'Rename' && isOpen) {
+        // The open project is renamed through the engine, so its tab and
+        // its next save carry the new title.
+        renameOpen(name.value.trim())
+        await save()
+        modal.value = ''
+        await refresh()
+        return
+      }
       const data = await services.projects.open(item)
       if (kind === 'Export') {
         download(packDocument(data), data.title + '.inkproj')
@@ -195,20 +266,35 @@ function action(kind: string) {
         delete data.cloudId
         data.title += ' copy'
       }
-      await storage.save(data, packDocument(data), item.preview)
+      await saveQueue.enqueue({
+        id: data.id,
+        seq: saveQueue.nextSeq(),
+        write: () => storage.save(data, packDocument(data), item.preview),
+      })
     }
     modal.value = ''
     await refresh()
   })
 }
+function renameOpen(title: string) {
+  const e = engine.value
+  if (!title || !e) return
+  // Emits a document change, which marks the project unsaved and starts
+  // the autosave timer.
+  e.updateMeta({ title })
+  doc.value = e.meta()
+  const tab = tabs.value.find((t) => t.id === doc.value?.id)
+  if (tab) tab.title = title
+}
 function importFile(ev: Event) {
   const file = (ev.target as HTMLInputElement).files?.[0]
   if (!file) return
-  void run(async () => {
+  void openRequests.run(async (current) => {
     const data = await unpackDocument(file)
+    if (!current()) return
     data.id = crypto.randomUUID()
     delete data.cloudId
-    await open(data)
+    await open(data, false, current)
   })
 }
 async function file(png = false) {
@@ -395,12 +481,7 @@ function menu(t: string) {
           maxlength="100"
           @change="
             (e) => {
-              const v = (e.target as HTMLInputElement).value.trim()
-              if (v && doc) {
-                doc.title = v
-                tabs.find((t) => t.id === doc?.id)!.title = v
-                changed()
-              }
+              renameOpen((e.target as HTMLInputElement).value.trim())
             }
           "
       /></label>

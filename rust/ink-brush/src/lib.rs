@@ -108,4 +108,27 @@ mod tests {
         paint_patch(&mut px, 16, 16, 0., 0., 8., 8., 1., 8., 8., 1., 8., 1., 0, 0, 0, false);
         assert_eq!(px, vec![123; 5]);
     }
+    #[test]
+    fn segment_outside_patch_changes_nothing() {
+        // The patch covers document pixels 40..56; the segment is far away.
+        let mut px = vec![0; 16 * 16 * 4];
+        paint_patch(&mut px, 16, 16, 40., 40., 2., 2., 1., 6., 3., 1., 4., 1., 255, 0, 0, false);
+        assert!(px.iter().all(|&v| v == 0));
+    }
+    #[test]
+    fn footprint_overlapping_edge_paints_only_inside() {
+        // A dab centred one pixel left of the patch reaches into its first
+        // columns only, and the buffer keeps its size.
+        let mut px = vec![0; 16 * 16 * 4];
+        paint_patch(&mut px, 16, 16, 0., 0., -1., 8., 1., -1., 8., 1., 6., 1., 255, 0, 0, false);
+        assert_eq!(px.len(), 16 * 16 * 4);
+        let painted: Vec<usize> = px
+            .chunks_exact(4)
+            .enumerate()
+            .filter(|(_, p)| p[3] > 0)
+            .map(|(i, _)| i % 16)
+            .collect();
+        assert!(!painted.is_empty());
+        assert!(painted.iter().all(|&x| x <= 2));
+    }
 }

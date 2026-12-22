@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import type { DrawingDocument } from './editor/model'
-const props = defineProps<{ doc?: DrawingDocument }>()
+import type { DocumentMeta } from './editor/document'
+const props = defineProps<{ doc?: DocumentMeta }>()
 defineEmits<{ submit: [title: string, w: number, h: number] }>()
 const title = ref(props.doc?.title || 'Untitled illustration'),
   w = ref(props.doc?.width || 1280),

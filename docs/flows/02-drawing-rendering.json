@@ -3,7 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "Drawing and rendering",
-    "subtitle": "All brush processing and rendering run in the browser. No account or API call is required.",
+    "subtitle": "All brush processing and rendering run in the browser. Each segment marks only its footprint, and one scheduled frame composites that region.",
     "locale": "en",
     "quality_profile": "showcase",
     "output": "02-drawing-rendering.html"
@@ -49,7 +49,7 @@
       "col": 2,
       "type": "frontend",
       "label": "Normalize input",
-      "sublabel": "Canvas coordinates",
+      "sublabel": "Document coordinates",
       "icon": "active"
     },
     {
@@ -67,7 +67,7 @@
       "col": 4,
       "type": "frontend",
       "label": "Drawing controller",
-      "sublabel": "Route samples"
+      "sublabel": "Footprint region"
     },
     {
       "id": "wasm",
@@ -110,7 +110,7 @@
       "col": 5,
       "type": "frontend",
       "label": "Rust + WASM",
-      "sublabel": "Paint pixel patch",
+      "sublabel": "Compute on a copy",
       "icon": "active"
     },
     {
@@ -119,15 +119,15 @@
       "col": 0,
       "type": "frontend",
       "label": "Render canvas",
-      "sublabel": "Canvas 2D"
+      "sublabel": "One frame at most"
     },
     {
       "id": "mix",
       "lane": "step3",
       "col": 2,
       "type": "frontend",
-      "label": "Composite layers",
-      "sublabel": "Visibility + opacity",
+      "label": "Composite region",
+      "sublabel": "Dirty rectangle only",
       "icon": "active"
     },
     {
@@ -135,8 +135,8 @@
       "lane": "step3",
       "col": 4,
       "type": "frontend",
-      "label": "Update pixels",
-      "sublabel": "Active layer",
+      "label": "Write pixels",
+      "sublabel": "One write per segment",
       "icon": "active"
     },
     {
@@ -160,8 +160,8 @@
       "lane": "step4",
       "col": 2,
       "type": "frontend",
-      "label": "Mark modified",
-      "sublabel": "New revision"
+      "label": "Document change",
+      "sublabel": "Once, at stroke end"
     },
     {
       "id": "timer",
@@ -169,7 +169,23 @@
       "col": 3,
       "type": "database",
       "label": "Schedule autosave",
-      "sublabel": "After 1.4 seconds"
+      "sublabel": "1.2 s after the change"
+    },
+    {
+      "id": "abort",
+      "lane": "step4",
+      "col": 4,
+      "type": "frontend",
+      "label": "Undo the stroke",
+      "sublabel": "Pixel write failed"
+    },
+    {
+      "id": "pause",
+      "lane": "step4",
+      "col": 5,
+      "type": "frontend",
+      "label": "Pause autosave",
+      "sublabel": "If the restore fails"
     }
   ],
   "edges": [
@@ -233,7 +249,7 @@
       "from": "wasm",
       "to": "fallback",
       "variant": "dashed",
-      "label": "No"
+      "label": "No · compute fails"
     },
     {
       "id": "fallback-pixels",
@@ -275,6 +291,19 @@
       "id": "control-module",
       "from": "control",
       "to": "module",
+      "variant": "dashed"
+    },
+    {
+      "id": "pixels-abort",
+      "from": "pixels",
+      "to": "abort",
+      "variant": "dashed",
+      "label": "Write fails"
+    },
+    {
+      "id": "abort-pause",
+      "from": "abort",
+      "to": "pause",
       "variant": "dashed"
     }
   ]

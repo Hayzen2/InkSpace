@@ -1,0 +1,269 @@
+{
+  "metrics": {
+    "W1 chromium counting flag1": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.699999999999818,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16.700000000000728,
+        "cv": 0.003271938814208084,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "strokeEndMs": {
+        "median": 33.3999999910593,
+        "cv": 0.19486860921351182,
+        "n": 0.38973721842702364
+      },
+      "compositedPixels": {
+        "median": 614400000,
+        "cv": 0,
+        "n": 0.1
+      },
+      "encodes": {
+        "median": 3,
+        "cv": 0,
+        "n": 0.1
+      },
+      "heapAfterGcMb": {
+        "median": 3.77,
+        "cv": 0.017214957281461496,
+        "n": 0.1
+      }
+    },
+    "W1 chromium timing flag1": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.699999999999818,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16.799999999999272,
+        "cv": 0.003268034352608594,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "strokeEndMs": {
+        "median": 33.400000005960464,
+        "cv": 0.027324078635583376,
+        "n": 0.1
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": 3.77,
+        "cv": 1.3169942457545215e-16,
+        "n": 0.1
+      }
+    },
+    "W2 chromium counting flag1": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.699999999999818,
+        "cv": 0.370816467797195,
+        "n": 0.74163293559439
+      },
+      "frameP95": {
+        "median": 33.30000000000018,
+        "cv": 0.4630450198980902,
+        "n": 0.9260900397961804
+      },
+      "framesOver33": {
+        "median": 6,
+        "cv": 2.024600757122074,
+        "n": 4.049201514244148
+      },
+      "longTaskMs": {
+        "median": 70,
+        "cv": 0.8026383164279051,
+        "n": 1.6052766328558101
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": 70,
+        "cv": 0.8026383164279051,
+        "n": 1.6052766328558101
+      },
+      "strokeEndMs": {
+        "median": 76.40000000596046,
+        "cv": 0.2176210164100087,
+        "n": 0.4352420328200174
+      },
+      "compositedPixels": {
+        "median": 8847360000,
+        "cv": 0,
+        "n": 0.1
+      },
+      "encodes": {
+        "median": 6,
+        "cv": 0,
+        "n": 0.1
+      },
+      "heapAfterGcMb": {
+        "median": 4.27,
+        "cv": 0,
+        "n": 0.1
+      }
+    },
+    "W2 chromium timing flag1": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.699999999999818,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16.800000000000182,
+        "cv": 0.3873298391886381,
+        "n": 0.7746596783772762
+      },
+      "framesOver33": {
+        "median": 4,
+        "cv": 0.9453015610493373,
+        "n": 1.8906031220986745
+      },
+      "longTaskMs": {
+        "median": 67,
+        "cv": 0.6818891269494095,
+        "n": 1.363778253898819
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": 67,
+        "cv": 0.6818891269494095,
+        "n": 1.363778253898819
+      },
+      "strokeEndMs": {
+        "median": 73.09999999403954,
+        "cv": 0.431897650428964,
+        "n": 0.863795300857928
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": 4.26,
+        "cv": 0.001049304541295046,
+        "n": 0.1
+      }
+    }
+  },
+  "fullVersusIncremental": [],
+  "capacity": {
+    "browsers": {
+      "chromium": {
+        "runs": 1,
+        "largestSafeBytes": 0,
+        "maxRatio": 2,
+        "stopped": [
+          "host safety floor before 1280x800x4: 1.65 GiB free, floor 3.90 GiB, step needs about 0.04 GiB"
+        ]
+      },
+      "firefox": {
+        "runs": 1,
+        "largestSafeBytes": 0,
+        "maxRatio": 2,
+        "stopped": [
+          "host safety floor before 1280x800x4: 0.85 GiB free, floor 3.90 GiB, step needs about 0.04 GiB"
+        ]
+      },
+      "webkit": {
+        "runs": 1,
+        "largestSafeBytes": 0,
+        "maxRatio": 2,
+        "stopped": [
+          "host safety floor before 1280x800x4: 0.94 GiB free, floor 3.90 GiB, step needs about 0.04 GiB"
+        ]
+      }
+    },
+    "complete": true,
+    "proposedBMaxBytes": 0,
+    "proposedBMaxMiB": 0,
+    "note": "B_max = roundDown256MiB(min(S_browser, 1 GiB)); no minimum clamp"
+  }
+}

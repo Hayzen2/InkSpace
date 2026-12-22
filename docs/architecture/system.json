@@ -28,7 +28,7 @@
       "id": "engine",
       "type": "frontend",
       "label": "Drawing engine",
-      "sublabel": "Vue 3 · Vite · TypeScript",
+      "sublabel": "Lifecycle · strokes · history",
       "brand": "vue"
     },
     {
@@ -42,13 +42,32 @@
       "id": "canvas",
       "type": "frontend",
       "label": "Canvas 2D",
-      "sublabel": "Layer compositing"
+      "sublabel": "Screen and layer buffers"
     },
     {
       "id": "doc",
       "type": "frontend",
-      "label": "Layers & document",
-      "sublabel": "Undo / redo · 12 strokes"
+      "label": "Document state",
+      "sublabel": "Layers · metadata · active layer"
+    },
+    {
+      "id": "rasters",
+      "type": "frontend",
+      "label": "Raster buffers",
+      "sublabel": "Accounted, budgeted"
+    },
+    {
+      "id": "renderer",
+      "type": "frontend",
+      "label": "Renderer",
+      "sublabel": "Dirty regions · previews"
+    },
+    {
+      "id": "workspace",
+      "type": "frontend",
+      "label": "Vue workspace",
+      "sublabel": "Panels · status · autosave",
+      "brand": "vue"
     },
     {
       "id": "local",
@@ -123,20 +142,6 @@
       "label": "if loaded"
     },
     {
-      "id": "brush-canvas",
-      "from": "brush",
-      "to": "canvas",
-      "variant": "emphasis",
-      "label": "pixels"
-    },
-    {
-      "id": "engine-canvas",
-      "from": "engine",
-      "to": "canvas",
-      "variant": "emphasis",
-      "label": "fallback"
-    },
-    {
       "id": "engine-doc",
       "from": "engine",
       "to": "doc",
@@ -144,22 +149,70 @@
       "label": "edits"
     },
     {
-      "id": "doc-local",
+      "id": "brush-rasters",
+      "from": "brush",
+      "to": "rasters",
+      "variant": "emphasis",
+      "label": "pixel patch"
+    },
+    {
+      "id": "engine-rasters",
+      "from": "engine",
+      "to": "rasters",
+      "variant": "emphasis",
+      "label": "Canvas 2D fallback"
+    },
+    {
+      "id": "doc-rasters",
       "from": "doc",
+      "to": "rasters",
+      "variant": "emphasis",
+      "label": "one per layer"
+    },
+    {
+      "id": "rasters-renderer",
+      "from": "rasters",
+      "to": "renderer",
+      "variant": "emphasis"
+    },
+    {
+      "id": "renderer-canvas",
+      "from": "renderer",
+      "to": "canvas",
+      "variant": "emphasis",
+      "label": "scheduled frame"
+    },
+    {
+      "id": "engine-workspace-document",
+      "from": "engine",
+      "to": "workspace",
+      "variant": "default",
+      "label": "document changes"
+    },
+    {
+      "id": "engine-workspace-session",
+      "from": "engine",
+      "to": "workspace",
+      "variant": "default",
+      "label": "session changes"
+    },
+    {
+      "id": "workspace-local",
+      "from": "workspace",
       "to": "local",
       "variant": "default",
-      "label": "save"
+      "label": "save queue"
     },
     {
-      "id": "local-doc",
+      "id": "local-workspace",
       "from": "local",
-      "to": "doc",
+      "to": "workspace",
       "variant": "default",
-      "label": "restore"
+      "label": "open"
     },
     {
-      "id": "doc-cloud",
-      "from": "doc",
+      "id": "workspace-cloud",
+      "from": "workspace",
       "to": "cloud",
       "variant": "dashed",
       "label": "planned"
@@ -224,6 +277,9 @@
         "brush",
         "canvas",
         "doc",
+        "rasters",
+        "renderer",
+        "workspace",
         "local",
         "cloud"
       ]
@@ -267,7 +323,7 @@
       "title": "Planned in the browser",
       "items": [
         "OPFS and archive Web Workers · F004, F029",
-        "GPU evaluation · F029"
+        "GPU evaluation, tiled rasters and budget calibration · F029"
       ]
     },
     {

@@ -40,7 +40,7 @@ const sheets = {
     ports:{'wasm-fallback':[4.8,4]},
     via:{'wasm-fallback':[[4.8,0.5],[4,0.5]],'control-module':[[4,0.38],[3,0.38]],'rust-pixels':[[5,2]]},
     labels:{'wasm-fallback':[4.5,0.5]},
-    note:'Tablet brands are compatibility targets. If the WASM module fails to load, the TypeScript brush uses Canvas 2D.'
+    note:'Tablet brands are compatibility targets. If the WASM module is missing or its compute step fails, the TypeScript brush paints that segment with Canvas 2D.'
   },
   '03': {
     rows:['pen','layers','history'],
@@ -50,14 +50,14 @@ const sheets = {
       'update-commands':[[1,1.56],[4,1.56]],'commands-mix':[[4.5,2],[4.5,1]],
       'before-mix':[[1,2.4],[5.49,2.4],[5.49,1]],'after-mix':[[3,2.4],[5.49,2.4],[5.49,1]]
     },
-    note:'Undo restores the previous pixels. Redo reapplies them. Opacity and visibility edits currently bypass stroke history.'
+    note:'Undo and redo prepare the pixels in a temporary layer and swap it in only when complete. Opacity and visibility edits bypass stroke history.'
   },
   '04': {
     rows:['disk','store','history','folder'],
     ports:{'ok-failed':[4.8,1]},
-    via:{'ok-failed':[[4.8,0.39],[1,0.39]],'pack-opfs':[[3,0.58],[4,0.58]]},
-    labels:{'ok-failed':[4.6,0.39],'ok-confirm':[5.12,0.59]},
-    note:'A failed save leaves changes pending. The current startup path opens a blank canvas if the latest archive cannot be read.'
+    via:{'ok-failed':[[4.8,0.39],[1,0.39]],'pack-opfs':[[3,0.58],[4,0.58]],'prior-quota':[[3,1.5],[3.5,1.5],[3.5,3]]},
+    labels:{'ok-failed':[4.6,0.39],'ok-confirm':[5.12,0.59],'prior-quota':[3.65,2.45],'capture-pause':[2.3,0.7]},
+    note:'A failed save leaves changes pending for that project only. Writes stop while a failed brush restore leaves pixels unsure. Startup opens a blank canvas if the latest archive is unreadable.'
   },
   '05': {
     rows:['vue','spring','sync','cloud'],
