@@ -1,9 +1,6 @@
-// A frozen copy of the project validator as it was before the engine
-// refactor. Tests run documents through this copy and the current
-// validator to prove that the current code accepts and rejects exactly the
-// same project files. Do not edit it to match later changes. The limits are
-// copied as they were, so a change to the current limits is caught too.
-import type { DrawingDocument } from '../model'
+// A frozen copy of an earlier project validator, limits included. Tests compare it
+// with the current one, so files that were valid stay valid. Do not update it.
+import type { DrawingDocument } from '../document/drawing-document'
 
 const MAX_DIMENSION = 4096
 const MAX_LAYERS = 40

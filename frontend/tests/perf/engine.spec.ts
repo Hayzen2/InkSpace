@@ -1,15 +1,6 @@
-// Opt-in performance and capacity workloads for the drawing engine.
-// Run with PERF=1 (see playwright.config.ts); results are written as JSON to
-// PERF_OUT (default test-results/perf), one file per workload, browser and
-// run (PERF_RUN). These tests measure; they assert only that the workload
-// ran. The numbers are compared across builds by summarize.mjs.
-//
-// Two passes per workload:
-// - timing: frame intervals, long tasks, composite measures (when the build
-//   publishes them) and stroke-end latency, with nothing wrapped;
-// - counting: drawImage into the on-screen canvas and toDataURL are wrapped
-//   to count composited pixels and image encodes. Wrapping costs time, so
-//   these numbers never come from the timing pass.
+// Measures the drawing engine and checks only that each workload ran. Results go to
+// PERF_OUT as JSON; summarize.mjs compares them across builds. Work is counted in
+// a separate pass, because counting slows the page down and would spoil the times.
 import { test, expect, type Page } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
 import { execFileSync } from 'node:child_process'
@@ -445,8 +436,6 @@ test('W4 repeated opens, failed opens and reload', async ({
   heap.push({ cycle: 36, mb: await heapAfterGc(page) })
   record('W4', browserName, { heap, failures })
 })
-
-// ---- Capacity (W5) -------------------------------------------------------
 
 type Step = { label: string; width: number; height: number; count: number }
 

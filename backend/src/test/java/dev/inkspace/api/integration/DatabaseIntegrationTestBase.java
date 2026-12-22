@@ -16,15 +16,13 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Integration-test base (*IT, Failsafe, {@code mvn verify}): the full application against a real, disposable
- * PostgreSQL 17. Subclasses register object storage ({@link IntegrationTestBase} shares one MinIO container).
- * Docker is required; without it the static initializer fails and so does the build (integration tests are never skipped silently).
- * Containers are started once per JVM and shared; a test that pauses one must unpause it in {@code finally}.
+ * Runs the application against a real PostgreSQL. Without Docker the tests fail instead of being skipped. All
+ * tests share the containers, so a test that pauses one must resume it in {@code finally}.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public abstract class DatabaseIntegrationTestBase {
     public static final String POSTGRES_IMAGE = "postgres:17-alpine";
-    /** The pinned community MinIO build that Compose uses, so tests run against the same server. */
+    /** Must be the image that Compose uses. */
     public static final String MINIO_IMAGE = "ghcr.io/intikhab49/minio-from-source:RELEASE.2025-10-15T17-29-55Z";
     public static final String MINIO_USER = "it-access-key";
     public static final String MINIO_PASSWORD = "it-secret-key-value";
@@ -42,7 +40,6 @@ public abstract class DatabaseIntegrationTestBase {
     @LocalServerPort
     protected int port;
 
-    /** Sends a request to the running application. {@code body} is JSON when non-null; token is optional. */
     protected HttpResponse<String> http(String method, String path, String json, String token) throws Exception {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
             .timeout(Duration.ofSeconds(60))

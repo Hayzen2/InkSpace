@@ -1,6 +1,5 @@
-// Opt-in: a project saved by this build must open in an older build and look the same there.
-// Runs only with COMPAT_BASE_URL pointing at a running older build, for example the baseline
-// built from c86eec7: COMPAT_BASE_URL=http://127.0.0.1:4175 npx playwright test tests/compat.spec.ts
+// A project saved by this build must open in an older build and look the same there.
+// Runs only when COMPAT_BASE_URL points at a running older build.
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'

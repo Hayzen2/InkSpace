@@ -29,12 +29,7 @@ import dev.inkspace.api.common.api.Problems.FieldMessage;
 import dev.inkspace.api.storage.StorageObjectNotFoundException;
 import dev.inkspace.api.storage.StorageUnavailableException;
 
-/**
- * Turns every exception raised by a controller into RFC 9457 problem details with {@code code} and
- * {@code requestId}. Spring MVC's own exceptions (400, 404, 405, 413, 415 …) come from the base class.
- * Internal messages never reach the body: unexpected errors get a generic detail and are logged once here.
- * Actuator health responses are not exceptions and are not touched.
- */
+/** Turns controller exceptions into problem details. Internal messages are logged and never sent. */
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
@@ -73,7 +68,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleNoResourceFoundException(NoResourceFoundException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        // The default detail names Spring's static resource handling; keep the body implementation-neutral.
+        // The default detail would reveal how Spring looks up the resource.
         return createResponseEntity(Problems.of(HttpStatus.NOT_FOUND, "Resource not found.", ProblemCodes.NOT_FOUND),
             headers, status, request);
     }
@@ -89,7 +84,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(StorageUnavailableException.class)
     ResponseEntity<Object> storageUnavailable(StorageUnavailableException ex, WebRequest request) {
-        // The message names only the operation and a failure category, never keys, hosts or credentials.
+        // The message is safe to log: it has no keys, hosts or credentials.
         log.warn("Storage unavailable: {}", ex.getMessage());
         return createResponseEntity(Problems.of(HttpStatus.SERVICE_UNAVAILABLE, "Storage is temporarily unavailable.",
             ProblemCodes.STORAGE_UNAVAILABLE), HttpHeaders.EMPTY, HttpStatus.SERVICE_UNAVAILABLE, request);
@@ -109,7 +104,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpHeaders.EMPTY, HttpStatus.SERVICE_UNAVAILABLE, request);
     }
 
-    /** Leave security exceptions to Spring Security, which answers through {@link ProblemResponseWriter}. */
+    /** Spring Security answers these through {@link ProblemResponseWriter}. */
     @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
     void securityException(Exception ex) throws Exception {
         throw ex;
