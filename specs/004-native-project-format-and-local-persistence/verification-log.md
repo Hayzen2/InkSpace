@@ -15,59 +15,157 @@ Application code is that of `dae1373`; the commits after it change only document
 | `npm run build`, `npm run lint`, `npm run format:check` | pass |
 | `npm test` | 25 files, 396 tests passed |
 | Full Playwright suite, Chromium, Firefox and WebKit | 309 passed, 2 skipped, 10.0 min |
+| `cargo test` in `rust:1-bookworm` | 5 passed |
+| `mvn -B clean verify` in `maven:3.9.11-eclipse-temurin-25` | BUILD SUCCESS; 78 unit and 27 integration tests |
 
 This equals the audit reference.
 
 Production builds of `31e7896`, `783652d`, `c86eec7`, `0c313b9` and `dae1373` were made in a temporary folder outside the repository, with the dependencies installed for the current build.
 
+## T03 to T09 — Implementation
+
+| Task | Commit |
+|---|---|
+| T02 fixtures | `ef3da9a` |
+| T03, T07 parts of the engine and document | `de7c4d5` |
+| T03 to T09 reader, export, database, revisions, sessions, dialogs, library | `19b5311`, `ff1180d` |
+| T10 workload | `bef15b4` |
+| T11 browser specs and screenshots | `ea0d4d8` |
+| Fixes from the final review | `a1c70a5` |
+| Two more browser checks | `62d94a6` |
+
+T03 to T09 are one commit, because the old and the new storage interface replaced each other at once and parts of it would not build.
+
+New screenshots, for Windows and Linux: `save-conflict`, `leave-unsaved` and `slow-storage` at 1440 and 390 px. No existing screenshot changed.
+
+## T10 — Firefox startup (2026-12-22)
+
+**Result: not reproduced, cause unresolved.** No product change is claimed as a fix, and no timeout, retry or assertion was changed.
+
+### Starts
+
+`tests/perf/library-startup.spec.ts` on Firefox, one worker, a new browser context for each start. Two rounds of 25 starts for each build and load, in turn. "Build" means type checks and Vite builds running in a loop beside it. Free memory was never below 1.9 GiB. The F004 build has the code of `ff1180d`. Values are median / maximum in milliseconds, one per round.
+
+| Build | Load | Starts | Until requested | Open | Read | Until shown | Control database | Over 5 s |
+|---|---|---|---|---|---|---|---|---|
+| F004 | none | 50 | 242 / 623, 237 / 549 | 63 / 130, 61 / 92 | 6 / 56, 6 / 66 | 476 / 1049, 443 / 989 | 72 / 109, 71 / 88 | 0 |
+| `dae1373` | none | 50 | 230 / 513, 232 / 507 | 68 / 95, 58 / 84 | not recorded | 438 / 882, 442 / 892 | 69 / 84, 71 / 111 | 0 |
+| F004 | build | 50 | 288 / 729, 286 / 678 | 68 / 149, 47 / 111 | 8 / 75, 7 / 61 | 578 / 1215, 555 / 1167 | 81 / 94, 74 / 87 | 0 |
+| `dae1373` | build | 50 | 381 / 757, 271 / 625 | 84 / 325, 58 / 97 | not recorded | 748 / 1422, 515 / 1067 | 84 / 115, 74 / 91 | 0 |
+
+"Until requested" and "until shown" count from the navigation, the other columns from the stage before. The read stage of `dae1373` is missing, because that build reads through an index and the workload watched only the store. The workload was corrected and checked on Chromium. The Firefox runs were not repeated, because the limit of 50 starts was used up.
+
+### Full Firefox suite
+
+Two workers, in turn, traces kept on failure.
+
+| Round | F004 build (`ea0d4d8`) | `dae1373` with its own specs |
+|---|---|---|
+| 1 | 169 passed, 1 skipped, 7.7 min | 100 passed, 1 skipped, 4.3 min |
+| 2 | 169 passed, 1 skipped, 7.5 min | 100 passed, 1 skipped, 4.4 min |
+
+No test failed, so there is no stall to classify and no trace to keep.
+
+### Open hypotheses
+
+- The storage of the whole browser is slow for a moment when many new profiles write at once. The recorded failures came in clusters within single runs, which fits, but proves nothing.
+- Little free memory. These runs always had at least 1.9 GiB, so they say nothing about less.
+
+If it returns, the last startup mark and the control database tell these kinds apart (design §9.2). The app now explains slow storage after 4 s and shows the list by itself. That is feedback, not a fix.
+
+## Final review (2026-12-23)
+
+One fresh reviewer read `dae1373..ea0d4d8`: no critical, three important and six minor findings. Seven were fixed in `a1c70a5`, and each new test was seen failing first. The check of two overlapping deletes was only made stricter.
+
+| Finding | Check |
+|---|---|
+| Delete and rename of a project that could not be moved used a revision the user never saw, if another tab had moved it meanwhile | `project-storage`: Delete / Rename asks again about a project that another tab moved and changed |
+| Such a project could not be exported | the same tests |
+| Needless data after the last image row made the check slow | `project-reader.test`: much data after the last row is refused |
+| The library did not say that projects were still missing once one was visible, and could call an unknown list empty | `project-storage`: a move that stops half way…; local projects that are still unknown… |
+| A copy confirmed late left a wrong conflict dialog open | `project-storage`: a copy that storage confirms late… |
+| Closing a document by keeping a copy left its tab | `project-storage`: closing a document by keeping a copy closes its tab |
+| The check of two overlapping deletes could not fail | it now expects "There was nothing left to delete" |
+
+Two minor findings stay open:
+
+- Duplicating or exporting from the library says that the result is unknown when reading takes over 10 s, although nothing will follow. The 10 s also count unpacking and checking, so duplicating a very large project on a slow device can fail each time.
+- After cancelling a slow switch between documents, "Changes not saved" can still appear.
+
+## T12 — Local verification (2026-12-23)
+
+Application code is final at `a1c70a5`. `62d94a6` after it changes one browser spec only.
+
+| Check | Commit | Result |
+|---|---|---|
+| Clean export: `npm ci`, lint, format, build, unit tests | `a1c70a5` | pass; 33 files, 537 tests |
+| Full Playwright suite, Chromium, Firefox and WebKit | `a1c70a5` | 536 passed, 2 skipped, 15.2 min |
+| Two added or extended tests of `project-storage`, three browsers | `62d94a6` | pass; the new one 15 of 15 when repeated |
+| `cargo test` in `rust:1-bookworm` | `a1c70a5` | 5 passed |
+| `mvn -B clean verify` in `maven:3.9.11-eclipse-temurin-25` | `a1c70a5` | BUILD SUCCESS; 78 unit and 27 integration tests |
+| Real earlier builds on one origin (`earlier-builds`) | `a1c70a5` code | 14 passed, 1 skipped (WebKit with `31e7896`) |
+| Files in both directions (`compat`), three browsers | `a1c70a5` code | 6 passed against each of `c86eec7`, `0c313b9` and `dae1373` |
+| Compose stack in its own project, then `tests/stack`, Chromium | `62d94a6` | stack healthy; 6 passed |
+| Chromium suite in `mcr.microsoft.com/playwright:v1.66.0-noble`, as in CI | `62d94a6` | lint, format and build pass; 537 unit tests; 187 browser tests passed, including the Linux screenshots |
+
+The first backend attempt ended before any test, because a download from Maven Central was cut off. The run above is the second one.
+
+The two skipped tests are the accessibility scan on Firefox and WebKit, which runs on Chromium only.
+
+Checked by reading: the texts of all messages (FR-ERR-06), the release note in `README.md` (FR-DB-09), and the use of memory against design §11 (NFR-02).
+
+**Not run:** remote CI, and WebKit with the real build `31e7896`.
+
 ## Evidence by acceptance criterion
+
+Unit tests are in `frontend/src`, browser specs in `frontend/tests`. Browser specs ran on Chromium, Firefox and WebKit unless the row says otherwise.
 
 | Criterion | Evidence | Result |
 |---|---|---|
-| AC-01 | | not run |
-| AC-02 | | not run |
-| AC-03 | | not run |
-| AC-04 | | not run |
-| AC-05 | | not run |
-| AC-06 | | not run |
-| AC-07 | | not run |
-| AC-08 | | not run |
-| AC-09 | | not run |
-| AC-10 | | not run |
-| AC-11 | | not run |
-| AC-12 | | not run |
-| AC-13 | | not run |
-| AC-14 | | not run |
-| AC-15 | | not run |
-| AC-16 | | not run |
-| AC-17 | | not run |
-| AC-18 | | not run |
-| AC-19 | | not run |
-| AC-20 | | not run |
-| AC-21 | | not run |
-| AC-22 | | not run |
-| AC-23 | | not run |
-| AC-24 | | not run |
-| AC-25 | | not run |
-| AC-26 | | not run |
-| AC-27 | | not run |
-| AC-28 | | not run |
-| AC-29 | | not run |
-| AC-30 | | not run |
-| AC-31 | | not run |
-| AC-32 | | not run |
-| AC-33 | | not run |
-| AC-34 | | not run |
-| AC-35 | | not run |
-| AC-36 | | not run |
-| AC-37 | | not run |
-| AC-38 | | not run |
-| AC-39 | | not run |
-| AC-40 | | not run |
-| AC-41 | | not run |
-| AC-42 | | not run |
-| AC-43 | | not run |
-| AC-44 | | not run |
-| AC-45 | | not run |
-| AC-46 | | not run |
-| AC-47 | | not run |
+| AC-01 | `project-files`: every property and untouched layer survives saving, reloading, exporting and importing; `project-reader.test`: reads back exactly what was packed | pass |
+| AC-02 | `project-files`: the stored file of an earlier version opens (three files); `compat` in both directions against `c86eec7`, `0c313b9` and `dae1373` | pass |
+| AC-03 | `project-reader.test`: reports a newer version even when other fields changed; `project-files`: a stored project that cannot be opened keeps its bytes; a refused file… changes nothing | pass |
+| AC-04 | `project-files`: opens as a copy only after a question; a stored project with unknown information opens as a copy | pass |
+| AC-05 | `project-reader.test`: refused documents, each without a technical message, before any image is read; `drawing-engine.opening.test`: rejects an invalid project before allocating anything | pass |
+| AC-06 | `project-reader.test`: a wrong checksum alone is a concern, with another fault it is refused; `project-files`: a damaged file opens as a copy only after a question | pass |
+| AC-07 | `project-files`: importing a project that is already stored keeps both | pass |
+| AC-08 | `project-files`: closing the dialog while a file is decoded; a refused file… changes nothing; `open-requests.test`: cancelled at each waiting point; `project-reader.test`: stops at each check | pass |
+| AC-09 | `project-files`: a refused file shows its reason, changes nothing, and the corrected file opens | pass |
+| AC-10 | `engine`: over-budget import asks every time; `drawing-engine.opening.test`: keeps the previous document when an open fails; refuses an image that decodes to another size | pass |
+| AC-11 | `project-files`: an export holds the active stroke and unsaved changes, and leaves the status alone | pass |
+| AC-12 | `project-reader.test`: accepts a project exactly at both limits (small injected limits); `project-files`: a project over the limits is neither stored nor exported as a normal file (size simulated) | pass |
+| AC-13 | `project-filename.test`; `project-files`: files get a safe name, and large ones mention earlier versions; a damaged file opens as a copy | pass |
+| AC-14 | `project-files`: a stored project that cannot be opened keeps its bytes and exports them; `project-storage`: exports of projects that are not moved | pass |
+| AC-15 | `project-storage`: a start reads no project file and writes nothing; opening, switching and uploading read one each (20 projects) | pass |
+| AC-16 | `project-storage`: are moved with identical bytes and open, also without a preview or unreadable (Blob records are skipped on WebKit, which cannot store them in a test profile) | pass |
+| AC-17 | `earlier-builds` with the real builds of all five commits. WebKit with `31e7896` **not run**: that build stores Blobs, which WebKit refuses in a test profile | pass, as in the matrix of design §7.4 |
+| AC-18 | `project-storage`: an aborted save keeps the last version and never reports success | pass |
+| AC-19 | `project-storage`: the second of two saves is refused (with a clock moved back); different projects in two tabs are both stored | pass |
+| AC-20 | `project-storage`: a project deleted elsewhere stays deleted; `document-binding.test`: a deleted project does not come back | pass |
+| AC-21 | `project-storage`: the second of two saves…; the other version can be opened instead; a failed copy changes nothing; a copy that storage confirms late; `save-as-copy.test` | pass |
+| AC-22 | `project-storage`: leaving a refused document asks first, on every way out; reloading asks first while a write has no answer; closing a document by keeping a copy; `leave-document.test` | pass |
+| AC-23 | `project-storage`: overlapping changes; Rename asks again about a project that another tab moved and changed; `project-files`: renaming keeps the information | pass |
+| AC-24 | `project-storage`: a blocked upgrade asks to close other tabs and then goes on | pass |
+| AC-25 | `project-storage`: without storage the user can draw and export, and Retry works; an aborted save…; `recovery`: storage failure keeps artwork available; `storage-errors.test` | pass |
+| AC-26 | The states are asserted across `project-storage`, `project-files` and `recovery`; "Autosave paused" in `stack/wasm` | pass |
+| AC-27 | `project-storage`: slow storage is explained…; without storage… Retry works; a move that stops half way…; local projects that are still unknown are not called empty | pass |
+| AC-28 | `project-storage`: exact list of marks after a slow and a failed start. The names are fixed text; normal starts are recorded by `perf/library-startup` | pass |
+| AC-29 | T10 below: 200 starts and four full suite runs in turn, no stall, cause unresolved | pass |
+| AC-30 | `project-dialogs`: every new dialog at 360 and 1440 px in both themes, by keyboard; the notice about an older tab moves nothing; `visual`; `stability`. The accessibility scan runs on Chromium only | pass |
+| AC-31 | `project-storage`: everything local works offline once the app is loaded | pass |
+| AC-32 | T12 below | pass locally; CI in T13 |
+| AC-33 | `project-storage`: an interrupted move…; two tabs moving at once…; an empty second run in "a start reads no project file and writes nothing" | pass |
+| AC-34 | `project-storage`: a late save of an earlier version is announced, never applied, and recovered once, also for a deleted project; `earlier-builds` | pass |
+| AC-35 | `project-storage`: nine pairs of overlapping save, rename and delete | pass |
+| AC-36 | `project-storage`: overlapping changes with delete second; Delete asks again about a project that another tab moved and changed | pass |
+| AC-37 | `document-binding.test`: a refusal drops every save still waiting; opening again revives none; a late answer does not touch the next document | pass |
+| AC-38 | `stack/wasm`: a document that was changed elsewhere and is damaged offers no copy (Chromium, real brush); `save-as-copy.test`: a warning that appears while the copy is stored survives | pass |
+| AC-39 | `archive-directory.test`: stops within one input piece; `project-reader.test`: one that … is refused; without a project or with two | pass |
+| AC-40 | `project-reader.test`: every broken image is refused; `project-files`: layer images that a browser would show incompletely are refused | pass |
+| AC-41 | `project-files`: a project over the limits is neither stored nor exported as a normal file; `project-dialogs` | pass |
+| AC-42 | `project-storage`: a save without an answer holds nothing up…; newer changes are saved once; `leave-document.test`; `document-binding.test` | pass |
+| AC-43 | `project-storage`: opening, renaming and deleting without an answer free the interface; a move that stops half way | pass |
+| AC-44 | `project-storage`: a newer database is never changed, also without a store this build expects | pass |
+| AC-45 | `project-storage`: a recovered copy lives under its own identity; a late save…, for the deleted original | pass |
+| AC-46 | `project-storage`: are moved with identical bytes… also unreadable; a late save… with unreadable bytes | pass |
+| AC-47 | `document-binding.test`: stops new saves but lets a captured snapshot finish; a save that waited while its document closed…; `stack/wasm`: leaving a damaged document asks and writes nothing | pass |
