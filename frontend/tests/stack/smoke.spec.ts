@@ -1,5 +1,4 @@
-// Opt-in full-stack smoke test. Runs only with PLAYWRIGHT_BASE_URL pointing at a running
-// `docker compose up` stack, e.g. PLAYWRIGHT_BASE_URL=http://127.0.0.1:5173.
+// Runs only when PLAYWRIGHT_BASE_URL points at a running Docker stack.
 import { test, expect } from '@playwright/test'
 
 test('the running stack is reachable and draws with the Rust / WASM brush', async ({

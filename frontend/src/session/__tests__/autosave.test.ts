@@ -14,8 +14,8 @@ import { wasmBrush } from '../../editor/brush/wasm-brush'
 import { AUTOSAVE_PAUSED, createAutosaver } from '../autosave'
 import { createSaveQueue } from '../save-queue'
 
-// A studio stand-in: dirty flag, revision and status as App.vue keeps them,
-// with storage writes recorded and optionally held back.
+// Keeps the save state as the studio does, records storage writes and can hold them
+// back.
 function studio(t: EngineSetup) {
   const writes: DrawingDocument[] = []
   const statuses: string[] = []
