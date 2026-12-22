@@ -1,0 +1,218 @@
+// Reads and prepares the project database without the app.
+import type { Page } from '@playwright/test'
+
+export type EntryRow = {
+  id: string
+  revision: string
+  title: string
+  updatedAt: number
+  preview?: string
+  width?: number
+  height?: number
+}
+export type EarlierRow = {
+  id: string
+  title: string
+  updatedAt: number
+  // Bytes, stored as a Blob when `blob` is set.
+  file: number[]
+  blob?: boolean
+  preview?: string
+  width?: number
+  height?: number
+}
+export interface DatabaseContent {
+  version: number
+  stores: string[]
+  entries: EntryRow[]
+  files: { id: string; file: number[] }[]
+  moved: string[]
+  projects: EarlierRow[]
+}
+
+export function databaseContent(p: Page): Promise<DatabaseContent> {
+  return p.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('inkspace-local')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const stores = [...db.objectStoreNames]
+    const all = async (name: string) => {
+      if (!stores.includes(name)) return []
+      const request = db.transaction(name).objectStore(name).getAll()
+      const rows = await new Promise<Record<string, unknown>[]>(
+        (resolve, reject) => {
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        },
+      )
+      for (const row of rows)
+        if (row.file)
+          row.file = Array.from(
+            new Uint8Array(
+              row.file instanceof Blob
+                ? await new Response(row.file).arrayBuffer()
+                : (row.file as ArrayBuffer),
+            ),
+          )
+      return rows
+    }
+    const content = {
+      version: db.version,
+      stores,
+      entries: await all('entries'),
+      files: await all('files'),
+      moved: (await all('moved')).map((row) => row.id),
+      projects: await all('projects'),
+    }
+    db.close()
+    return content as never
+  })
+}
+
+// Every stored project with its file, as one row each.
+export async function storedProjects(p: Page) {
+  const { entries, files } = await databaseContent(p)
+  return entries
+    .map((entry) => ({
+      ...entry,
+      file: files.find((f) => f.id === entry.id)!.file,
+    }))
+    .sort((a, b) => a.id.localeCompare(b.id))
+}
+
+// Creates the database as version 1 of the app did. Run it on a page of the same
+// origin that has not loaded the app.
+export function createEarlierDatabase(p: Page, rows: EarlierRow[]) {
+  return p.evaluate(
+    (rows) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('inkspace-local', 10)
+        request.onerror = () => reject(request.error)
+        request.onupgradeneeded = () =>
+          request.result
+            .createObjectStore('projects', { keyPath: 'id' })
+            .createIndex('updatedAt', 'updatedAt')
+        request.onsuccess = () => {
+          const db = request.result
+          const tx = db.transaction('projects', 'readwrite')
+          for (const { blob, file, ...row } of rows) {
+            const bytes = new Uint8Array(file)
+            tx.objectStore('projects').put({
+              ...row,
+              file: blob
+                ? new Blob([bytes], { type: 'application/zip' })
+                : bytes.buffer,
+            })
+          }
+          tx.oncomplete = () => {
+            db.close()
+            resolve()
+          }
+          tx.onerror = tx.onabort = () => reject(tx.error)
+        }
+      }),
+    rows,
+  )
+}
+
+// What a tab of an earlier version does when it saves: a plain write to its store.
+export function saveAsEarlierVersion(p: Page, row: EarlierRow) {
+  return p.evaluate(
+    ({ file, ...row }) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('inkspace-local')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const db = request.result
+          const tx = db.transaction('projects', 'readwrite')
+          tx.objectStore('projects').put({
+            ...row,
+            file: new Uint8Array(file).buffer,
+          })
+          tx.oncomplete = () => {
+            db.close()
+            resolve()
+          }
+          tx.onerror = () => reject(tx.error)
+        }
+      }),
+    row,
+  )
+}
+
+// Keeps every change to projects waiting until the returned function is called, so
+// a test decides the order without timers. Holding `entries` also holds reading;
+// holding `moved` does not.
+export async function holdProjectChanges(
+  p: Page,
+  store: 'entries' | 'moved' = 'entries',
+) {
+  await p.evaluate(
+    (store) =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open('inkspace-local')
+        open.onsuccess = () => {
+          const tx = open.result.transaction(store, 'readwrite')
+          let released = false
+          const ended = new Promise<void>((done) => {
+            tx.oncomplete = () => {
+              open.result.close()
+              done()
+            }
+          })
+          Object.assign(window, {
+            release: () => {
+              released = true
+              return ended
+            },
+          })
+          const next = () => {
+            if (!released) tx.objectStore(store).get('none').onsuccess = next
+          }
+          next()
+          resolve()
+        }
+      }),
+    store,
+  )
+  return () =>
+    p.evaluate(() =>
+      (window as unknown as { release: () => Promise<void> }).release(),
+    )
+}
+
+// Adds a project as this version stores it, with any file.
+export function storeProject(
+  p: Page,
+  entry: Partial<EntryRow> & { id: string; title: string },
+  file: Uint8Array,
+) {
+  return p.evaluate(
+    ({ entry, file }) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('inkspace-local')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const db = request.result
+          const tx = db.transaction(['entries', 'files'], 'readwrite')
+          tx.objectStore('entries').put({
+            revision: 'first',
+            updatedAt: 1,
+            ...entry,
+          })
+          tx.objectStore('files').put({
+            id: entry.id,
+            file: new Uint8Array(file).buffer,
+          })
+          tx.oncomplete = () => {
+            db.close()
+            resolve()
+          }
+          tx.onerror = () => reject(tx.error)
+        }
+      }),
+    { entry, file: [...file] },
+  )
+}

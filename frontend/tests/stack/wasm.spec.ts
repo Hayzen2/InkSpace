@@ -106,10 +106,7 @@ const stored = (p: Page) =>
         request.onerror = () => reject(request.error)
         request.onsuccess = () => {
           const db = request.result
-          const all = db
-            .transaction('projects')
-            .objectStore('projects')
-            .getAll()
+          const all = db.transaction('files').objectStore('files').getAll()
           all.onsuccess = () => {
             db.close()
             resolve(

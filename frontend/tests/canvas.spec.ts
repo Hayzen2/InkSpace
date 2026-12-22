@@ -468,8 +468,8 @@ test.describe('cancelled and failed creation', () => {
           const open = indexedDB.open('inkspace-local')
           open.onsuccess = () => {
             const all = open.result
-              .transaction('projects')
-              .objectStore('projects')
+              .transaction('entries')
+              .objectStore('entries')
               .getAll()
             all.onsuccess = () => {
               open.result.close()
@@ -485,7 +485,7 @@ test.describe('cancelled and failed creation', () => {
         new Promise<void>((resolve) => {
           const open = indexedDB.open('inkspace-local')
           open.onsuccess = () => {
-            const tx = open.result.transaction('projects', 'readwrite')
+            const tx = open.result.transaction('entries', 'readwrite')
             let released = false
             const ended = new Promise<void>((done) => {
               tx.oncomplete = () => {
@@ -501,7 +501,7 @@ test.describe('cancelled and failed creation', () => {
             })
             const next = () => {
               if (!released)
-                tx.objectStore('projects').get('none').onsuccess = next
+                tx.objectStore('entries').get('none').onsuccess = next
             }
             next()
             resolve()
@@ -643,7 +643,7 @@ test.describe('cancelled and failed creation', () => {
         repair: () => (IDBObjectStore.prototype.put = real),
       })
       IDBObjectStore.prototype.put = function (...args) {
-        if (this.name === 'projects')
+        if (this.name === 'entries')
           throw new DOMException('Demo storage full', 'QuotaExceededError')
         return real.apply(this, args)
       }

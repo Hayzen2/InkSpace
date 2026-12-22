@@ -3,6 +3,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { storedProjects } from './test-support/project-database'
 
 type Row = {
   id: string
@@ -105,33 +106,7 @@ const inked = (p: Page) =>
     return n
   })
 
-async function rows(p: Page): Promise<Row[]> {
-  return p.evaluate(
-    () =>
-      new Promise<Row[]>((resolve, reject) => {
-        const request = indexedDB.open('inkspace-local')
-        request.onerror = () => reject(request.error)
-        request.onsuccess = () => {
-          const db = request.result
-          const all = db
-            .transaction('projects')
-            .objectStore('projects')
-            .getAll()
-          all.onsuccess = () => {
-            const out = (
-              all.result as (Omit<Row, 'file'> & { file: ArrayBuffer })[]
-            ).map((r) => ({
-              ...r,
-              file: Array.from(new Uint8Array(r.file)),
-            }))
-            db.close()
-            resolve(out.sort((a, b) => a.id.localeCompare(b.id)))
-          }
-          all.onerror = () => reject(all.error)
-        }
-      }),
-  )
-}
+const rows = (p: Page): Promise<Row[]> => storedProjects(p)
 
 const unpack = (bytes: Uint8Array | number[]): Doc =>
   JSON.parse(strFromU8(unzipSync(new Uint8Array(bytes))['project.json']))
