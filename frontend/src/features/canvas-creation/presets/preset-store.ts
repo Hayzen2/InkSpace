@@ -1,29 +1,26 @@
-// Saved canvas presets in the browser's database. Every change reads the
-// list, checks for conflicts and writes inside one read-write transaction.
-// The browser runs such transactions one after another, whichever tab they
-// come from, so no change can be lost or based on an old list.
-//
-// Presets have a database of their own. Adding them to the project database
-// would raise its version, which disconnects tabs still running an earlier
-// version from their project storage.
 import Dexie, { type Table } from 'dexie'
-import type { Category, Preset, PresetSettings } from '../canvas-dimensions'
+import type { Category, Preset, PresetSettings } from './preset-catalog'
 import {
-  EARLIER_KEY,
   REFUSED,
-  earlierPresets,
   planChange,
   savedPresets,
   type PresetChange,
   type PresetRow,
   type Refusal,
 } from './preset-changes'
+import { EARLIER_KEY, earlierPresets } from './preset-validation'
 
-const NAME = 'inkspace-presets'
-const VERSION = 1
-const MOVED = 'moved'
-// The exact text of the earlier list, kept so damaged data can be recovered.
-type Moved = { key: typeof MOVED; text: string | null; damaged: boolean }
+const DATABASE_NAME = 'inkspace-presets'
+const DATABASE_VERSION = 1
+
+// The record that marks the earlier list as moved. It keeps the original text, so
+// damaged data can be recovered.
+const MIGRATED_KEY = 'moved'
+type MigrationRecord = {
+  key: typeof MIGRATED_KEY
+  text: string | null
+  damaged: boolean
+}
 
 const UNAVAILABLE =
   'Saved presets are not available right now. You can still create a canvas.'
@@ -56,19 +53,24 @@ export interface PresetStore {
   close(): Promise<void>
 }
 
+// Keep preset migrations separate from project storage: raising the project
+// database version would disconnect tabs that run an older version.
 class PresetDatabase extends Dexie {
   presets!: Table<PresetRow, number>
-  meta!: Table<Moved, string>
+  meta!: Table<MigrationRecord, string>
   constructor() {
-    super(NAME)
-    this.version(VERSION).stores({ presets: '++key, position', meta: 'key' })
+    super(DATABASE_NAME)
+    this.version(DATABASE_VERSION).stores({
+      presets: '++key, position',
+      meta: 'key',
+    })
   }
 }
 
 // Dexie wraps the browser's error, so the cause can be one level down.
-function caused(error: unknown, name: string): boolean {
+function hasCause(error: unknown, name: string): boolean {
   const e = error as { name?: string; inner?: unknown } | undefined
-  return !!e && (e.name === name || caused(e.inner, name))
+  return !!e && (e.name === name || hasCause(e.inner, name))
 }
 class OutdatedError extends Error {}
 
@@ -81,21 +83,21 @@ export function createPresetStore(hooks: {
   const db = new PresetDatabase()
   db.on('blocked', () => hooks.blocked())
   const channel =
-    typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(NAME)
+    typeof BroadcastChannel === 'undefined'
+      ? null
+      : new BroadcastChannel(DATABASE_NAME)
   if (channel) channel.onmessage = () => hooks.changed()
   const running = new Set<Promise<unknown>>()
 
-  // Moves presets of an earlier version, once. It is part of the calling
-  // transaction: entries and the mark are stored together or not at all, and
-  // a second tab waits and then finds the mark. The earlier list stays where
-  // it is, but once the mark exists nothing reads it again.
-  async function moveEarlier(): Promise<boolean> {
-    if (await db.meta.get(MOVED)) return false
+  // Runs inside the caller's transaction, so the presets and the record are stored
+  // together and a second tab cannot move them again.
+  async function migrateEarlierPresets(): Promise<boolean> {
+    if (await db.meta.get(MIGRATED_KEY)) return false
     let text: string | null
     try {
       text = localStorage.getItem(EARLIER_KEY)
     } catch {
-      // Not readable now. Without the mark, a later visit tries again.
+      // Without the record, a later visit tries again.
       return false
     }
     const { values, damaged } = earlierPresets(text)
@@ -103,21 +105,21 @@ export function createPresetStore(hooks: {
     const start = last ? last.position + 1 : 0
     for (const [i, value] of values.entries())
       await db.presets.add({ position: start + i, value })
-    await db.meta.add({ key: MOVED, text, damaged })
+    await db.meta.add({ key: MIGRATED_KEY, text, damaged })
     return damaged
   }
 
   const rows = () => db.presets.orderBy('position').toArray()
 
-  // Resolves only after the transaction has committed.
+  // Keep each preset update atomic across browser tabs. Resolves only after the
+  // transaction has committed.
   function transact<T>(work: () => Promise<T>): Promise<T> {
     const task = (async () => {
-      // After a failed open or a disconnect, this tries once more.
+      // Tries again after a failed open or a disconnect.
       if (!db.isOpen()) await db.open()
-      // Dexie also opens a database that a later version of the app has
-      // upgraded. This version must not write to a format it does not know.
-      // The browser counts ten versions for each of Dexie's.
-      if (db.backendDB().version > VERSION * 10) {
+      // Do not write to a format from a later version of the app. The browser
+      // counts ten versions for each Dexie version.
+      if (db.backendDB().version > DATABASE_VERSION * 10) {
         db.close()
         throw new OutdatedError()
       }
@@ -132,7 +134,7 @@ export function createPresetStore(hooks: {
   async function apply(change: PresetChange): Promise<ChangeResult> {
     try {
       const { plan, saved } = await transact(async () => {
-        await moveEarlier()
+        await migrateEarlierPresets()
         const plan = planChange(await rows(), change)
         if (plan.ok) {
           if (plan.preset) await db.presets.put(plan.put)
@@ -151,7 +153,7 @@ export function createPresetStore(hooks: {
       return { ok: true, saved, preset: plan.preset }
     } catch (error) {
       console.warn('Inkspace could not store a canvas preset.', error)
-      const message = caused(error, 'QuotaExceededError')
+      const message = hasCause(error, 'QuotaExceededError')
         ? FULL
         : db.isOpen()
           ? NOT_STORED
@@ -166,7 +168,7 @@ export function createPresetStore(hooks: {
     async read() {
       try {
         const { damaged, list } = await transact(async () => ({
-          damaged: await moveEarlier(),
+          damaged: await migrateEarlierPresets(),
           list: await rows(),
         }))
         return { saved: savedPresets(list), problem: damaged ? DAMAGED : '' }

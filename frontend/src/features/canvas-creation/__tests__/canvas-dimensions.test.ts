@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
   INCHES,
-  catalog,
   convert,
   sizeText,
   format,
@@ -10,6 +9,7 @@ import {
   resolutions,
   type Unit,
 } from '../canvas-dimensions'
+import { catalog } from '../presets/preset-catalog'
 import {
   MAX_DIMENSION,
   blankDocument,

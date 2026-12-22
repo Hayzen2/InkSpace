@@ -1,7 +1,3 @@
-// The rules behind the size, resolution and orientation fields of the New
-// canvas dialog. Each side keeps the value and unit it was entered in.
-// Everything shown in another unit is calculated from that value and never
-// replaces it, so looking at a size in another unit cannot change the canvas.
 import {
   DECIMALS,
   INCHES,
@@ -10,23 +6,23 @@ import {
   format,
   inspect,
   scaled,
-  type Preset,
-  type PresetSettings,
   type Unit,
 } from './canvas-dimensions'
+import type { Preset, PresetSettings } from './presets/preset-catalog'
 
 export type Axis = 'width' | 'height'
 export interface Side {
   value: number
   unit: Unit
 }
-// Exact proportions. `pixels` tells whether they came from whole pixels or
-// from the entered physical sizes.
 interface Ratio {
   width: bigint
   height: bigint
+  // Whether the proportions came from whole pixels, not from physical sizes.
   pixels: boolean
 }
+// Each side keeps the value and unit it was entered in, so looking at a size in
+// another unit cannot change the canvas.
 export interface CanvasDraft {
   width: Side
   height: Side
@@ -53,9 +49,8 @@ export function fromPreset(p: Preset): CanvasDraft {
   }
 }
 
-// The settings as they are stored in a preset: sizes as entered, plus the
-// unit being shown.
-export function settings(d: CanvasDraft): PresetSettings {
+// In the form a preset stores: sizes as entered, plus the unit being shown.
+export function draftSettings(d: CanvasDraft): PresetSettings {
   return {
     width: d.width.value,
     height: d.height.value,
@@ -78,26 +73,27 @@ export function sameSettings(a: PresetSettings, b: PresetSettings) {
     a.background.toLowerCase() === b.background.toLowerCase()
   )
 }
-export function edited(d: CanvasDraft) {
-  return !!d.base && !sameSettings(settings(d), d.base)
+
+export function isEdited(d: CanvasDraft) {
+  return !!d.base && !sameSettings(draftSettings(d), d.base)
 }
 
-export const check = (d: CanvasDraft) => inspect(settings(d))
+export const inspectDraft = (d: CanvasDraft) => inspect(draftSettings(d))
 
-export function shown(d: CanvasDraft, axis: Axis) {
+function shownValue(d: CanvasDraft, axis: Axis) {
   return convert(d[axis].value, d[axis].unit, d.unit, d.dpi)
 }
 // Text for a field: as entered in the entered unit, rounded when converted.
 export function shownText(d: CanvasDraft, axis: Axis) {
   const { value, unit } = d[axis]
-  if (unit !== d.unit) return format(shown(d, axis), d.unit)
+  if (unit !== d.unit) return format(shownValue(d, axis), d.unit)
   return Number.isFinite(value) ? String(value) : ''
 }
 export function printSize(d: CanvasDraft) {
   if (d.unit !== 'px')
     return `${shownText(d, 'width')} × ${shownText(d, 'height')} ${d.unit}`
   // In pixels, the print size follows from the whole pixels.
-  const { width, height } = check(d)
+  const { width, height } = inspectDraft(d)
   const mm = (px: number) => format(convert(px, 'px', 'mm', d.dpi), 'mm')
   return `${mm(width)} × ${mm(height)} mm`
 }
@@ -112,7 +108,7 @@ function length({ value, unit }: Side, density: bigint) {
 }
 function currentRatio(d: CanvasDraft): Ratio | null {
   if (d.unit === 'px') {
-    const { width, height } = check(d)
+    const { width, height } = inspectDraft(d)
     return width >= 1 && height >= 1
       ? { width: BigInt(width), height: BigInt(height), pixels: true }
       : null
@@ -131,8 +127,7 @@ export function setUnit(d: CanvasDraft, unit: Unit): CanvasDraft {
   return { ...d, unit }
 }
 
-// Changes one side. The other side stays exactly as it was entered, unless
-// the ratio is locked.
+// The other side stays as it was entered, unless the ratio is locked.
 export function setSide(
   d: CanvasDraft,
   axis: Axis,
@@ -164,7 +159,7 @@ export function setDpi(d: CanvasDraft, dpi: number): CanvasDraft {
   return { ...d, width: keep(d.width), height: keep(d.height), dpi }
 }
 
-export function swap(d: CanvasDraft): CanvasDraft {
+export function swapSides(d: CanvasDraft): CanvasDraft {
   return {
     ...d,
     width: d.height,
@@ -177,7 +172,7 @@ export function swap(d: CanvasDraft): CanvasDraft {
   }
 }
 export function orientation(d: CanvasDraft) {
-  const { width, height } = check(d)
+  const { width, height } = inspectDraft(d)
   return width > height ? 'landscape' : height > width ? 'portrait' : null
 }
 export function orient(
@@ -185,5 +180,5 @@ export function orient(
   to: 'portrait' | 'landscape',
 ): CanvasDraft {
   const now = orientation(d)
-  return now && now !== to ? swap(d) : d
+  return now && now !== to ? swapSides(d) : d
 }

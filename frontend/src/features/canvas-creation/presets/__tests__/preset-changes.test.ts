@@ -1,36 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import type { Preset, PresetSettings } from '../../canvas-dimensions'
+import type { Preset, PresetSettings } from '../preset-catalog'
 import {
   MAX_PRESETS,
-  earlierPresets,
   planChange,
-  readRecent,
-  rememberRecent,
-  removeRecent,
-  renameRecent,
   savedPresets,
   type PresetChange,
   type PresetRow,
 } from '../preset-changes'
+import { earlierPresets } from '../preset-validation'
+import { EARLIER_LIST, preset, size } from '../test-support/preset-samples'
 
-const size: PresetSettings = {
-  width: 606,
-  height: 800,
-  unit: 'px',
-  dpi: 96,
-  background: 'transparent',
-}
-const preset = (
-  id: string,
-  name = id,
-  change: Partial<Preset> = {},
-): Preset => ({
-  id,
-  name,
-  category: 'Illustration',
-  ...size,
-  ...change,
-})
 const stored = (...values: unknown[]): PresetRow[] =>
   values.map((value, i) => ({ key: i + 1, position: i, value }))
 const add = (name: string, id = 'new'): PresetChange => ({
@@ -53,15 +32,11 @@ function apply(rows: PresetRow[], change: PresetChange) {
 }
 const names = (rows: PresetRow[]) => savedPresets(rows).map((p) => p.name)
 
-// Exactly what the version before the preset database wrote.
-const EARLIER =
-  '[{"id":"0b6e1f0e-6a4f-4c43-9d0a-0d6f5c0a7a11","name":"Ink page","category":"Illustration","width":606,"height":800,"unit":"px","dpi":96,"background":"transparent"},{"id":"5a7be1c2-52cc-4f0c-8f6d-61c2e4b1f001","name":"Big print","category":"Print","width":297,"height":420,"unit":"mm","dpi":600,"background":"#ffffff"}]'
-
 describe('reading presets', () => {
   it('reads presets of the earlier version, oversized ones included', () => {
-    const { values, damaged } = earlierPresets(EARLIER)
+    const { values, damaged } = earlierPresets(EARLIER_LIST)
     expect(damaged).toBe(false)
-    expect(savedPresets(stored(...values))).toEqual(JSON.parse(EARLIER))
+    expect(savedPresets(stored(...values))).toEqual(JSON.parse(EARLIER_LIST))
   })
 
   it('hides entries it cannot read and never writes them', () => {
@@ -227,76 +202,5 @@ describe('changing presets', () => {
       ok: false,
       reason: 'limit',
     })
-  })
-})
-
-describe('presets of an earlier version', () => {
-  it('keeps every entry of a list', () => {
-    expect(earlierPresets('[1,{"v":2},null]')).toEqual({
-      values: [1, { v: 2 }, null],
-      damaged: false,
-    })
-    expect(earlierPresets(null)).toEqual({ values: [], damaged: false })
-  })
-  it.each([EARLIER.slice(0, -5), '{"a":1}', 'null', ''])(
-    'reports %j as damaged',
-    (text) =>
-      expect(earlierPresets(text)).toEqual({ values: [], damaged: true }),
-  )
-})
-
-describe('recent canvases', () => {
-  function storage(text: string | null = null, fail = false) {
-    let value = text
-    return () => ({
-      getItem: () => value,
-      setItem: (_: string, next: string) => {
-        if (fail) throw new Error('full')
-        value = next
-      },
-    })
-  }
-
-  it('keeps the last eight distinct canvases', () => {
-    const s = storage()
-    for (let i = 0; i < 10; i++) rememberRecent(preset('p' + i), s)
-    rememberRecent(preset('p5'), s)
-    expect(readRecent(s).map((p) => p.id)).toEqual([
-      'p5',
-      'p9',
-      'p8',
-      'p7',
-      'p6',
-      'p4',
-      'p3',
-      'p2',
-    ])
-    rememberRecent(preset('p5', 'p5', { dpi: 72 }), s)
-    expect(readRecent(s).filter((p) => p.id === 'p5')).toHaveLength(2)
-  })
-
-  it('follows renamed and deleted presets', () => {
-    const s = storage()
-    rememberRecent(preset('a'), s)
-    rememberRecent(preset('b'), s)
-    expect(renameRecent('a', 'Z', s)).toBe(true)
-    expect(removeRecent('b', s)).toBe(true)
-    expect(readRecent(s).map((p) => p.name)).toEqual(['Z'])
-  })
-
-  it('reports a failed write and replaces a damaged list', () => {
-    const full = storage(JSON.stringify([preset('a')]), true)
-    expect(rememberRecent(preset('b'), full)).toBe(false)
-    expect(renameRecent('a', 'Z', full)).toBe(false)
-    expect(removeRecent('none', full)).toBe(true)
-    const damaged = storage('{')
-    expect(readRecent(damaged)).toEqual([])
-    expect(rememberRecent(preset('a'), damaged)).toBe(true)
-    expect(readRecent(damaged)).toHaveLength(1)
-    const blocked = () => {
-      throw new Error('blocked')
-    }
-    expect(readRecent(blocked)).toEqual([])
-    expect(rememberRecent(preset('a'), blocked)).toBe(false)
   })
 })
