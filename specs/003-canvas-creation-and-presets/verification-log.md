@@ -77,11 +77,38 @@ Unit test files are in `frontend/src`, browser specs in `frontend/tests`.
 ### Observations
 
 - Another project's server took port 4173 during the work. Playwright reused it and tested the wrong application. Those runs were discarded, and later runs used a server of their own on port 4273 through `PLAYWRIGHT_BASE_URL`.
-- One run of `canvas` and `presets` started all 129 tests without a failure, then hung while WebKit was closing. It was stopped and not counted. The same command passed when repeated, and so did the full suite after it.
+- One run of `canvas` and `presets` started all 129 tests without a failure, then hung while WebKit was closing. It was stopped and not counted. The same command passed when repeated, and so did the full suite after it. The cause is unknown and the issue stays open; it may be intermittent or specific to this machine.
 - With the cancel call removed on purpose, the four tests for closing the dialog failed, as they should.
 - The review found that Dexie reopens a database that a later version has upgraded. The store now refuses it, with a browser test that failed before the change.
 
 ### Not run
 
-- CI on GitHub and the full-stack job. Both need approval to push.
+- CI on GitHub and the full-stack job. They ran later; see T13.
 - Real touch devices, Safari on macOS or iOS, and devices with little physical memory. The memory limit was tested with an injected value.
+
+## T13 — CI and completion (2026-12-22)
+
+**Status: open.** The full-stack job fails, so F003 is not marked complete.
+
+All results are for the pushed commit `14a132630928342dee7354a7095851d48c12d648`.
+
+| Check | Result |
+|---|---|
+| Branch CI, push run `51001878320` | success |
+| — frontend, job `157456692771` | 19 files, 396 tests passed |
+| — e2e (Chromium), job `157456693291` | 109 passed |
+| — rust, job `157456693143` | 5 passed |
+| — backend, job `157456693178` | 78 unit and 27 integration tests passed |
+| Dispatched run `51001878462` | **failure**: the four jobs above pass again with the same counts; the full-stack job does not |
+| — stack, job `157456701580` | **failed** at `docker compose up --build --wait`; its tests did not run |
+| Full Playwright suite, local, three browsers | 309 passed, 2 skipped (the accessibility scan runs on Chromium only) |
+| `tests/presets.spec.ts`, local, three browsers | 45 passed |
+| Saved presets upgraded by a later version while the page is open (separate probe, three browsers) | the page asks for a reload, keeps asking on retry, leaves the stored data unchanged, and still creates canvases |
+
+### Full-stack failure
+
+- **Cause:** the health check of the `api` container calls `curl`, and the image `eclipse-temurin:25-jre` does not contain it. The API itself starts in about 5 seconds and answers `UP`, but Docker reports it as unhealthy and Compose stops.
+- **Origin:** `44f945b` on `main` changed the image from `21-jre`, which contains `curl`, to `25-jre`. Run `50981033905` on that commit fails with the same message; run `50976808840` on the commit before it passes. F003 does not touch these files.
+- **Reproduced locally:** with the unchanged Dockerfile, every health check reports `curl: not found`.
+- **Fix tried outside the repository:** installing `curl` in the runtime image made all containers start with the same `docker compose up --build --wait` command, and the 4 tests in `tests/stack` passed against this branch's frontend. This is local evidence; it does not replace the CI job.
+- **Not applied:** the backend and Docker files are outside the approved scope of F003.
