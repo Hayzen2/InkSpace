@@ -338,7 +338,9 @@ test.describe('stroke workloads', () => {
   test.describe.configure({ mode: 'serial' })
   for (const [name, w] of Object.entries(strokeWorkloads))
     for (const mode of ['timing', 'counting'] as Mode[])
-      for (const flag of name === 'W3' ? ['1', 'full'] : ['1'])
+      // Forced full frames give the same-build reference for the rendering
+      // work saved by redrawing only changed regions.
+      for (const flag of ['1', 'full'])
         test(`${name} ${mode} flag ${flag}`, async ({ page, browserName }) => {
           test.setTimeout(10 * 60000)
           // An import holds the starter document, the new layers, the
