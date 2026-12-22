@@ -11,10 +11,11 @@
 
 const MiB = 1024 * 1024
 
-// Development value of the raster budget. It is the evaluation ceiling of
-// the capacity measurement and has not been verified as a production limit;
-// the production value is set from measurements on supported browsers.
-export const RASTER_BUDGET_DEV = 1024 * MiB
+// Upper limit of the raster budget. 1 GiB is a provisional engineering
+// choice, not a limit measured to be safe in every browser; `budgetFor`
+// lowers it on devices that report less memory. Callers may inject any
+// other budget into the factory.
+export const RASTER_BUDGET_CEILING = 1024 * MiB
 
 export const ALLOCATION_MESSAGE =
   'Not enough memory for this canvas. Close other tabs or use fewer or smaller layers.'

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   ALLOCATION_MESSAGE,
-  RASTER_BUDGET_DEV,
+  RASTER_BUDGET_CEILING,
   RasterAllocationError,
   RasterBudgetError,
   budgetFor,
@@ -161,7 +161,7 @@ describe('capacity estimates', () => {
 
 describe('budget', () => {
   it('keeps the development ceiling at 1 GiB', () => {
-    expect(RASTER_BUDGET_DEV).toBe(GiB)
+    expect(RASTER_BUDGET_CEILING).toBe(GiB)
   })
 
   it('lowers the budget to a quarter of device memory and never raises it', () => {

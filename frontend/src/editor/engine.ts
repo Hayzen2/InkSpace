@@ -35,7 +35,7 @@ import {
 } from './model'
 import { withDensity } from './png'
 import {
-  RASTER_BUDGET_DEV,
+  RASTER_BUDGET_CEILING,
   RasterBudgetError,
   budgetFor,
   createCanvasRasterFactory,
@@ -166,7 +166,7 @@ function readFlag(): 'off' | '1' | 'full' {
 function defaultFactory() {
   const memory = (globalThis.navigator as { deviceMemory?: number } | undefined)
     ?.deviceMemory
-  return createCanvasRasterFactory(budgetFor(RASTER_BUDGET_DEV, memory))
+  return createCanvasRasterFactory(budgetFor(RASTER_BUDGET_CEILING, memory))
 }
 
 export class DrawingEngine {
