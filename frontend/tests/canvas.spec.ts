@@ -653,3 +653,65 @@ test.describe('cancelled and failed creation', () => {
     await expect(tabs(p)).toContainText('Second')
   })
 })
+
+test.describe('on a device with little memory', () => {
+  // A reported 0.25 GiB gives Inkspace a budget of 64 MiB.
+  test.beforeEach(async ({ page: p }) => {
+    await p.addInitScript(() =>
+      Object.defineProperty(navigator, 'deviceMemory', { value: 0.25 }),
+    )
+    await p.reload()
+    await expect(p.getByText('Red Fuji')).toBeVisible()
+    await button(p, 'New canvas').click()
+  })
+
+  test('a canvas over the limit is explained before it is created', async ({
+    page: p,
+  }) => {
+    const alert = p.getByRole('dialog').getByRole('alert')
+    await button(p, 'Large square').click()
+    await expect(alert).toHaveText(
+      'Needs about 192 MiB. The limit here is 64 MiB. Choose a smaller size.',
+    )
+    await expect(create(p)).toBeDisabled()
+    // The settings can still be kept for another device.
+    await button(p, 'Save preset').click()
+    await field(p, 'Preset name').fill('Later')
+    await button(p, 'Save').click()
+    await expect(button(p, 'Later')).toBeVisible()
+    // An invalid value matters more than memory.
+    await field(p, 'Width').fill('5000')
+    await expect(alert).toContainText('4096 px')
+    await field(p, 'Width').fill('4000')
+    await expect(alert).toContainText('Needs about')
+    await field(p, 'Width').fill('1000')
+    await expect(alert).toHaveCount(0)
+    await create(p).click()
+    await expect(p.locator('canvas')).toHaveAttribute('width', '1000')
+  })
+
+  test('the limit follows memory while the dialog is open', async ({
+    page: p,
+  }) => {
+    const alert = p.getByRole('dialog').getByRole('alert')
+    await create(p).click()
+    await expect(p.getByText('Saved locally')).toBeVisible()
+    await p.getByTitle('Add layer').click()
+    await button(p, 'New canvas').click()
+    // Fits next to a project with one layer, not with two.
+    await field(p, 'Width').fill('2200')
+    await field(p, 'Height').fill('2150')
+    await expect(alert).toContainText('with the open project loaded')
+    await expect(create(p)).toBeDisabled()
+    // The dialog covers the panel, so its button is pressed from script.
+    const press = (title: string) =>
+      p.getByTitle(title).evaluate((b: HTMLElement) => b.click())
+    p.once('dialog', (question) => question.accept())
+    await press('Delete layer')
+    await expect(alert).toHaveCount(0)
+    await expect(create(p)).toBeEnabled()
+    await press('Add layer')
+    await expect(alert).toContainText('with the open project loaded')
+    await expect(create(p)).toBeDisabled()
+  })
+})

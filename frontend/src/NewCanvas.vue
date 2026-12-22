@@ -70,7 +70,7 @@ import {
   type ChangeResult,
 } from './lib/preset-store'
 import type { OpenRequest } from './lib/open-requests'
-import { busy, tell } from './lib/studio'
+import { busy, engine, memoryChanges, tell } from './lib/studio'
 import './creation.css'
 
 const props = defineProps<{
@@ -109,8 +109,21 @@ const invalid = computed(
     metrics.value.error || (!name.value.trim() ? 'Enter a project name.' : ''),
 )
 // Links the field at fault to the message in the footer.
+// Whether this device has room for the canvas next to the open project. Only
+// a forecast: the engine checks again before it creates anything.
+const memoryLimit = computed(() => {
+  void memoryChanges.value
+  const e = engine.value
+  if (!e || metrics.value.error) return ''
+  const { peak, budget, over } = e.estimateNew(metrics.value)
+  if (!over) return ''
+  const mib = 1024 ** 2
+  return `Needs about ${Math.ceil(peak / mib)} MiB${e.meta() ? ' with the open project loaded' : ''}. The limit here is ${Math.floor(budget / mib)} MiB. Choose a smaller size.`
+})
 // One message at a time, the most pressing first.
-const alert = computed(() => invalid.value || failure.value || problem.value)
+const alert = computed(
+  () => invalid.value || memoryLimit.value || failure.value || problem.value,
+)
 const fault = (field: 'name' | 'width' | 'height' | 'dpi') =>
   (metrics.value.error ? metrics.value.field : 'name') === field &&
   invalid.value
@@ -355,7 +368,8 @@ let closing = false
 const failure = ref('')
 watch([draft, name], () => (failure.value = ''), { flush: 'sync' })
 async function submit() {
-  if (invalid.value || busy.value || operation.value || closing) return
+  if (invalid.value || memoryLimit.value || busy.value) return
+  if (operation.value || closing) return
   failure.value = ''
   const preset = current()
   const { width, height } = metrics.value
@@ -712,7 +726,7 @@ onUnmounted(() => {
         ><button
           class="primary"
           form="canvas-create"
-          :disabled="!!invalid || busy"
+          :disabled="!!invalid || !!memoryLimit || busy"
         >
           Create canvas
         </button>
