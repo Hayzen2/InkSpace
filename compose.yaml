@@ -1,10 +1,7 @@
-# Local development stack. Copy .env.example to .env first; Compose refuses to start without the required values.
-# All host ports are bound to 127.0.0.1. Data lives in the named volumes pg_data and minio_data:
-# `docker compose down -v` deletes it.
+# For local development. Copy .env.example to .env first.
+# Warning: `docker compose down -v` deletes all stored data.
 name: inkspace
 services:
-  # SPA (Vue + Rust/WASM) served by nginx, which proxies /api/ to `api` and resolves it per request,
-  # so the frontend starts and serves drawing without the API (/api/ then returns 502).
   frontend:
     build:
       context: .
@@ -12,7 +9,6 @@ services:
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-5173}:80"
 
-  # Spring Boot API: Flyway migrations at startup, then REST, health and storage access.
   api:
     build:
       context: ./backend
@@ -28,8 +24,7 @@ services:
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env (copy .env.example)}
       MINIO_BUCKET: ${MINIO_BUCKET:?Set MINIO_BUCKET in .env (copy .env.example)}
       CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:-http://localhost:5173}
-    # Liveness, not readiness: the container is healthy once the app has started, migrated and is serving.
-    # Storage outages show in /api/health/readiness and do not mark the container unhealthy.
+    # Checks liveness, so a storage outage does not mark the container unhealthy.
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/api/health/liveness >/dev/null || exit 1"]
       interval: 10s
@@ -37,10 +32,10 @@ services:
       retries: 12
       start_period: 60s
     depends_on:
-      # Required: Flyway and schema validation run at startup.
+      # Database migrations run at startup.
       postgres:
         condition: service_healthy
-      # minio is deliberately not a dependency: the API starts with storage unavailable and recovers on its own.
+      # MinIO is left out on purpose: the API starts without it and recovers on its own.
 
   postgres:
     image: postgres:17-alpine
@@ -58,7 +53,7 @@ services:
       timeout: 3s
       retries: 20
 
-  # Unofficial community build of MinIO, pinned by tag. Local development and tests only (see README).
+  # An unofficial MinIO build, only for local development and tests.
   minio:
     image: ghcr.io/intikhab49/minio-from-source:RELEASE.2025-10-15T17-29-55Z
     command: server /data --console-address ":9001"
