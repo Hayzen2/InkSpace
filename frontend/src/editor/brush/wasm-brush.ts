@@ -1,22 +1,14 @@
-// Browser-side adapter for the Rust brush: only the pixels of the region a
-// segment can touch cross the JavaScript/WASM boundary.
 import type { Rect } from '../geometry'
+import type { BrushSample, BrushSettings } from './brush-settings'
 
-export interface BrushSample {
-  x: number
-  y: number
-  pressure: number
-}
-export interface BrushOptions {
-  size: number
-  opacity: number
-  color: string
-  eraser: boolean
-}
+export type BrushOptions = Pick<
+  BrushSettings,
+  'size' | 'opacity' | 'color' | 'eraser'
+>
 export interface RasterBrush {
-  // Paints one segment inside `region`, which the engine has already
-  // clipped to the canvas. Throws `BrushComputeError` when nothing was
-  // written and `BrushCommitError` when writing the result failed.
+  // Paints one segment inside `region`, which must lie within the canvas. Throws
+  // `BrushComputeError` when nothing was written and `BrushCommitError` when
+  // writing the result failed.
   paint(
     ctx: CanvasRenderingContext2D,
     start: BrushSample,
@@ -67,10 +59,8 @@ type WasmModule = {
   paint_patch?: PaintPatch
 }
 
-// Wraps the kernel in two phases. The kernel works on a copy of the region,
-// and the layer is written once, only after the kernel returned normally.
-// This does not depend on what wasm-bindgen copies back after a trap, so a
-// failed kernel can never leave half a segment on the layer.
+// The Rust code works on a copy of the region. The layer is written once, after
+// it returned normally, so a failure cannot leave half a segment on the layer.
 export function wasmBrush(paintPatch: PaintPatch): RasterBrush {
   return {
     paint(ctx, start, end, options, region) {
@@ -132,7 +122,8 @@ export async function loadWasmBrush(
 ): Promise<RasterBrush | null> {
   const uri = `${import.meta.env.BASE_URL}wasm/ink_brush.js`
   try {
-    // npm dev works before wasm-pack is installed; Docker always builds the module.
+    // A development build can lack the module, and the server may then answer with
+    // an HTML page.
     const probe = await loader.fetch(uri, { method: 'HEAD' })
     if (!probe.ok || !probe.headers.get('content-type')?.includes('javascript'))
       return null

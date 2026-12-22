@@ -1,12 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import {
   ALLOCATION_MESSAGE,
-  RASTER_BUDGET_CEILING,
   RasterAllocationError,
-  RasterBudgetError,
-  budgetFor,
   createRasterFactory,
 } from '../raster-factory'
+import {
+  RASTER_BUDGET_CEILING,
+  RasterBudgetError,
+  budgetFor,
+} from '../memory-budget'
 import {
   compositePixel,
   normalOver,

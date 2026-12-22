@@ -1,27 +1,18 @@
-// Raster storage: every pixel buffer the engine creates (layers, merge
-// results, restore buffers, export and preview canvases) comes from one
-// factory, which counts them and estimates how much memory an operation
-// will need before it starts.
-//
-// The estimates count pixel buffers only (4 bytes per pixel). They are not
-// a measurement of browser memory: browsers may also keep GPU copies,
-// decoded images and their own overhead, and a browser can close a tab
-// before any check here runs. The budget lowers the risk; it cannot
-// guarantee safety.
-
-const MiB = 1024 * 1024
-
-// Upper limit of the raster budget. 1 GiB is a provisional engineering
-// choice, not a limit measured to be safe in every browser; `budgetFor`
-// lowers it on devices that report less memory. Callers may inject any
-// other budget into the factory.
-export const RASTER_BUDGET_CEILING = 1024 * MiB
+import {
+  RasterBudgetError,
+  estimateCapacity,
+  rasterBytes,
+  type CapacityEstimate,
+  type CapacityRequest,
+} from './memory-budget'
 
 export const ALLOCATION_MESSAGE =
   'Not enough memory for this canvas. Close other tabs or use fewer or smaller layers.'
 
 export type RasterPurpose = 'layer' | 'temp'
 
+// A pixel buffer. Its owner must release it when it is no longer needed; using
+// it afterwards throws.
 export interface RasterSurface {
   readonly width: number
   readonly height: number
@@ -33,38 +24,10 @@ export interface RasterSurface {
   release(): void
 }
 
-export type DocSize = { width: number; height: number; layers: number }
-export type CapacityRequest =
-  | { kind: 'open' | 'new'; next: DocSize }
-  | { kind: 'resize'; current: DocSize; next: DocSize }
-  | { kind: 'grow' | 'restore' | 'export'; current: DocSize }
-
-export interface CapacityEstimate {
-  // Estimated bytes alive now: every unreleased raster plus the display.
-  live: number
-  // Estimated bytes of the document after the operation, display included.
-  steady: number
-  // Estimated bytes at the operation's worst moment.
-  peak: number
-  budget: number
-  over: boolean
-}
-
 export class RasterAllocationError extends Error {
   constructor() {
     super(ALLOCATION_MESSAGE)
     this.name = 'RasterAllocationError'
-  }
-}
-
-const mib = (bytes: number) => Math.max(1, Math.round(bytes / MiB))
-
-export class RasterBudgetError extends Error {
-  constructor(readonly estimate: CapacityEstimate) {
-    super(
-      `This needs about ${mib(estimate.peak)} MiB of canvas memory, more than the ${mib(estimate.budget)} MiB this browser allows Inkspace. Use fewer or smaller layers.`,
-    )
-    this.name = 'RasterBudgetError'
   }
 }
 
@@ -73,18 +36,16 @@ export type CanvasSource = (
   height: number,
 ) => { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null
 
+// Every engine pixel buffer comes from one factory, so memory use stays counted.
 export interface RasterFactory {
   create(width: number, height: number, purpose?: RasterPurpose): RasterSurface
   estimate(request: CapacityRequest): CapacityEstimate
-  // Like estimate, but throws RasterBudgetError when over the budget unless
-  // the caller explicitly allows it (an existing project the user chose to
-  // open after a warning).
+  // Throws RasterBudgetError when over the budget, unless the caller allows it.
   check(
     request: CapacityRequest,
     options?: { allowOver?: boolean },
   ): CapacityEstimate
-  // The display canvas belongs to the renderer, not the factory, but it
-  // takes memory too, so the renderer reports its size here.
+  // The renderer owns the display canvas and reports its size here.
   setDisplayBytes(bytes: number): void
   // Called whenever live or display bytes change.
   onChange: (() => void) | null
@@ -94,21 +55,34 @@ export interface RasterFactory {
   readonly budget: number
 }
 
-// `navigator.deviceMemory` is a rough, rounded and capped indicator of the
-// memory installed in the device, not of the memory free right now. It may
-// only lower the budget, never raise it.
-export function budgetFor(maxBytes: number, deviceMemoryGiB?: number): number {
-  if (
-    deviceMemoryGiB === undefined ||
-    !Number.isFinite(deviceMemoryGiB) ||
-    deviceMemoryGiB <= 0
-  )
-    return maxBytes
-  return Math.min(maxBytes, (deviceMemoryGiB * 1024 * MiB) / 4)
+// Browsers can return a context without memory behind it. Writing and reading
+// back one pixel reveals that.
+function hasBackingStore(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+) {
+  ctx.save()
+  try {
+    ctx.globalAlpha = 1
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.fillStyle = '#ff0000'
+    ctx.fillRect(width - 1, height - 1, 1, 1)
+    const pixel = ctx.getImageData(width - 1, height - 1, 1, 1).data
+    ctx.clearRect(width - 1, height - 1, 1, 1)
+    return pixel[0] === 255 && pixel[3] === 255
+  } catch {
+    return false
+  } finally {
+    ctx.restore()
+  }
 }
 
-const bytesOf = (width: number, height: number) => width * height * 4
-const steadyOf = (d: DocSize) => (d.layers + 1) * bytesOf(d.width, d.height)
+// Setting a canvas to 0 × 0 frees its pixels without waiting for garbage
+// collection.
+function freeCanvas(canvas: HTMLCanvasElement) {
+  canvas.width = canvas.height = 0
+}
 
 export function createRasterFactory(options: {
   budget: number
@@ -117,25 +91,6 @@ export function createRasterFactory(options: {
   let live = 0
   let liveBytes = 0
   let displayBytes = 0
-
-  function probe(ctx: CanvasRenderingContext2D, width: number, height: number) {
-    // Browsers can return a context whose backing store was never
-    // allocated. Writing and reading back one pixel finds that out cheaply.
-    ctx.save()
-    try {
-      ctx.globalAlpha = 1
-      ctx.globalCompositeOperation = 'source-over'
-      ctx.fillStyle = '#ff0000'
-      ctx.fillRect(width - 1, height - 1, 1, 1)
-      const px = ctx.getImageData(width - 1, height - 1, 1, 1).data
-      ctx.clearRect(width - 1, height - 1, 1, 1)
-      return px[0] === 255 && px[3] === 255
-    } catch {
-      return false
-    } finally {
-      ctx.restore()
-    }
-  }
 
   function create(
     width: number,
@@ -155,17 +110,17 @@ export function createRasterFactory(options: {
     if (
       canvas.width !== width ||
       canvas.height !== height ||
-      !probe(ctx, width, height)
+      !hasBackingStore(ctx, width, height)
     ) {
-      canvas.width = canvas.height = 0
+      freeCanvas(canvas)
       throw new RasterAllocationError()
     }
-    const bytes = bytesOf(width, height)
+    const bytes = rasterBytes(width, height)
     live++
     liveBytes += bytes
     factory.onChange?.()
     let released = false
-    const guard = () => {
+    const assertUsable = () => {
       if (released) throw new Error('This raster was released')
     }
     return {
@@ -174,11 +129,11 @@ export function createRasterFactory(options: {
       bytes,
       purpose,
       get canvas() {
-        guard()
+        assertUsable()
         return canvas
       },
       get ctx() {
-        guard()
+        assertUsable()
         return ctx
       },
       get released() {
@@ -189,77 +144,23 @@ export function createRasterFactory(options: {
         released = true
         live--
         liveBytes -= bytes
-        canvas.width = canvas.height = 0
+        freeCanvas(canvas)
         factory.onChange?.()
       },
     }
   }
 
-  function estimate(request: CapacityRequest): CapacityEstimate {
-    const now = liveBytes + displayBytes
-    let steady: number
-    let peak: number
-    switch (request.kind) {
-      case 'open': {
-        const b = bytesOf(request.next.width, request.next.height)
-        // New layers, a resized display and one decoded image at a time.
-        steady = steadyOf(request.next)
-        peak = now + request.next.layers * b + b + b
-        break
-      }
-      case 'new': {
-        const b = bytesOf(request.next.width, request.next.height)
-        steady = steadyOf(request.next)
-        peak = now + steady + b
-        break
-      }
-      case 'resize': {
-        const b = bytesOf(request.next.width, request.next.height)
-        // Preparing a resize reads each current layer back once to encode it.
-        steady = steadyOf(request.next)
-        peak =
-          now +
-          bytesOf(request.current.width, request.current.height) +
-          steady +
-          b
-        break
-      }
-      case 'grow': {
-        const b = bytesOf(request.current.width, request.current.height)
-        steady = steadyOf(request.current) + b
-        peak = now + b
-        break
-      }
-      case 'restore': {
-        const b = bytesOf(request.current.width, request.current.height)
-        // A temporary raster and the decoded image.
-        steady = steadyOf(request.current)
-        peak = now + 2 * b
-        break
-      }
-      case 'export': {
-        const b = bytesOf(request.current.width, request.current.height)
-        steady = steadyOf(request.current)
-        peak = now + b
-        break
-      }
-    }
-    return {
-      live: now,
-      steady,
-      peak,
-      budget: options.budget,
-      over: peak > options.budget,
-    }
-  }
+  const estimate = (request: CapacityRequest) =>
+    estimateCapacity(request, liveBytes + displayBytes, options.budget)
 
   const factory: RasterFactory = {
     create,
     estimate,
-    check(request, opts = {}) {
-      const e = estimate(request)
-      if (e.over && !opts.allowOver) throw new RasterBudgetError(e)
-      return e
+    check(request, checkOptions = {}) {
+      const result = estimate(request)
+      if (result.over && !checkOptions.allowOver)
+        throw new RasterBudgetError(result)
+      return result
     },
     setDisplayBytes(bytes: number) {
       if (displayBytes === bytes) return

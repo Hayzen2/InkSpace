@@ -1,10 +1,9 @@
-// Geometry in document pixels. Pixel (i, j) covers [i, i + 1) × [j, j + 1),
-// so every rectangle used for painting or redrawing has integer edges.
-
 export interface Point {
   x: number
   y: number
 }
+// In document pixels. Rectangles for painting and redrawing have whole-number
+// edges, because pixel i covers the range from i to i + 1.
 export interface Rect {
   x: number
   y: number
@@ -15,7 +14,7 @@ export interface Size {
   width: number
   height: number
 }
-// The subset of DOMRect the conversion needs, so it can be tested without a DOM.
+// The part of DOMRect that is needed, so tests can run without a DOM.
 export interface BoxLike {
   left: number
   top: number
@@ -27,11 +26,8 @@ export function isEmptyRect(r: Rect): boolean {
   return !(r.width > 0 && r.height > 0)
 }
 
-// Bounds of everything a brush segment can touch. The padding covers the
-// brush radius plus antialiasing and soft-edge gradients; pressure never
-// makes the radius larger than half the diameter. Bounds come from the
-// footprint, not the centre line, so a stroke just outside the canvas still
-// paints the part of its footprint that overlaps it.
+// Bounds of everything a brush segment can touch: the brush radius plus two
+// pixels for soft and smoothed edges.
 export function footprintBounds(
   from: Point,
   to: Point,
@@ -46,7 +42,7 @@ export function footprintBounds(
 }
 
 // Clips to the document and snaps outward to whole pixels. Returns null when
-// nothing is left, which callers treat as "nothing to paint or redraw".
+// nothing is left.
 export function clipRect(r: Rect, width: number, height: number): Rect | null {
   const x = Math.max(0, Math.floor(r.x))
   const y = Math.max(0, Math.floor(r.y))
@@ -66,10 +62,8 @@ export function unionRect(a: Rect | null, b: Rect): Rect {
   return { x, y, width: right - x, height: bottom - y }
 }
 
-// Converts a pointer position to document pixels using the canvas's current
-// on-screen box, which already includes CSS zoom and pan. Returns null while
-// the box has no usable size (studio hidden, canvas detached), so the sample
-// is ignored instead of painting at a wrong position.
+// `box` is the canvas on screen, so it already includes zoom and pan. Returns
+// null while the canvas is hidden, so nothing is painted at a wrong position.
 export function clientToDocument(
   client: Point,
   box: BoxLike,

@@ -11,10 +11,8 @@ import {
   setup,
   stroke,
 } from '../../test-support/engine-test-kit'
-import {
-  RasterAllocationError,
-  RasterBudgetError,
-} from '../../raster/raster-factory'
+import { RasterAllocationError } from '../../raster/raster-factory'
+import { RasterBudgetError } from '../../raster/memory-budget'
 import { flushPromises } from '../../test-support/scheduling'
 import { registerImage } from '../../test-support/fake-decoder'
 import { validateBaselineDocument } from '../../fixtures/baseline-validate'
