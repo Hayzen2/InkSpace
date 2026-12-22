@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import Dropdown from './Dropdown.vue'
-import { computed, ref, reactive, nextTick, onMounted, onUnmounted } from 'vue'
+import {
+  computed,
+  ref,
+  reactive,
+  shallowRef,
+  watch,
+  nextTick,
+  onMounted,
+  onUnmounted,
+} from 'vue'
 import {
   Search,
   Check,
@@ -15,44 +24,73 @@ import {
   Trash2,
   ChevronDown,
 } from 'lucide-vue-next'
-import { MAX_DIMENSION } from './editor/model'
+import { MAX_DIMENSION, type NewCanvasRequest } from './editor/model'
 import {
   catalog,
   categories,
   resolutions,
   units,
-  convert,
   inspect,
   ratio,
-  type Unit,
+  sizeText,
   type Category,
   type Preset,
-  type CanvasSetup,
 } from './editor/canvas'
-import { busy, tell } from './lib/studio'
+import {
+  canLock,
+  check,
+  edited,
+  fromPreset,
+  orient,
+  orientation,
+  printSize,
+  sameSettings,
+  setDpi,
+  setSide,
+  setUnit,
+  settings,
+  shownText,
+  swap,
+  toggleLock,
+  type Axis,
+  type CanvasDraft,
+} from './editor/canvas-draft'
+import {
+  MAX_NAME,
+  cleanName,
+  nameTaken,
+  readRecent,
+  rememberRecent,
+  removeRecent,
+  renameRecent,
+} from './lib/canvas-presets'
+import {
+  BLOCKED,
+  createPresetStore,
+  type ChangeResult,
+} from './lib/preset-store'
+import type { OpenRequest } from './lib/open-requests'
+import { busy, engine, memoryChanges, tell } from './lib/studio'
 import './creation.css'
 
-const emit = defineEmits<{
-  submit: [
-    title: string,
-    width: number,
-    height: number,
-    setup: CanvasSetup,
-    used: () => void,
-  ]
-  close: []
+const props = defineProps<{
+  create: (settings: NewCanvasRequest) => OpenRequest
 }>()
+const emit = defineEmits<{ close: [] }>()
 const name = ref('Untitled illustration'),
   category = ref<Category>('Illustration'),
   query = ref('')
-const draft = reactive({ ...catalog[0] }),
-  selected = ref(draft.id),
-  lock = ref(0)
+const draft = shallowRef(fromPreset(catalog[0]))
+// What the number fields contain. While someone types, their text is left
+// alone: writing the parsed number back would turn "1.0" into "1" before
+// they reach "1.05".
+const text = reactive({ width: '', height: '', dpi: '' })
 const projectName = ref<HTMLInputElement>(),
   search = ref<HTMLInputElement>(),
   presetName = ref<HTMLInputElement>()
 const expanded = ref(false),
-  picker = ref<HTMLButtonElement>()
+  picker = ref<HTMLButtonElement>(),
+  saver = ref<HTMLButtonElement>()
 const mode = ref<'White' | 'Transparent' | 'Custom'>('White'),
   color = ref('#f7f4ee')
 const bg = computed(() =>
@@ -62,46 +100,53 @@ const bg = computed(() =>
       ? 'transparent'
       : color.value,
 )
-const metrics = computed(() => inspect(draft))
+watch(bg, (background) => (draft.value = { ...draft.value, background }), {
+  flush: 'sync',
+})
+const metrics = computed(() => check(draft.value))
 const invalid = computed(
   () =>
     metrics.value.error || (!name.value.trim() ? 'Enter a project name.' : ''),
 )
+// Whether this device has room for the canvas next to the open project. Only
+// a forecast: the engine checks again before it creates anything.
+const memoryLimit = computed(() => {
+  void memoryChanges.value
+  const e = engine.value
+  if (!e || metrics.value.error) return ''
+  const { peak, budget, over } = e.estimateNew(metrics.value)
+  if (!over) return ''
+  const mib = 1024 ** 2
+  return `Needs about ${Math.ceil(peak / mib)} MiB${e.meta() ? ' with the open project loaded' : ''}. The limit here is ${Math.floor(budget / mib)} MiB. Choose a smaller size.`
+})
+// One message at a time, the most pressing first.
+const alert = computed(
+  () => invalid.value || memoryLimit.value || failure.value || problem.value,
+)
+// Links the field at fault to the message in the footer.
+const fault = (field: 'name' | 'width' | 'height' | 'dpi') =>
+  (metrics.value.error ? metrics.value.field : 'name') === field &&
+  invalid.value
+    ? { 'aria-invalid': true, 'aria-describedby': 'canvas-problem' }
+    : {}
+const facing = computed(() => orientation(draft.value))
 const customDpi = ref(false)
 const inputDpi = ref<HTMLInputElement>()
+// About presets as a whole, shown in the footer.
 const problem = ref('')
-function read(key: string): Preset[] {
-  try {
-    const list = JSON.parse(localStorage.getItem(key) || '[]')
-    if (Array.isArray(list))
-      return list.filter(
-        (p) =>
-          p &&
-          typeof p.id === 'string' &&
-          typeof p.name === 'string' &&
-          units.includes(p.unit) &&
-          typeof p.background === 'string' &&
-          /^(transparent|#[0-9a-f]{6})$/i.test(p.background) &&
-          [p.width, p.height, p.dpi].every(Number.isFinite),
-      )
-  } catch {
-    problem.value = 'Could not load presets from this browser.'
-  }
-  return []
-}
-const savedKey = 'ink-saved-presets',
-  recentKey = 'ink-recent-presets'
-const saved = ref(read(savedKey)),
-  recent = ref(read(recentKey))
-function store(key: string, items: Preset[]) {
-  try {
-    localStorage.setItem(key, JSON.stringify(items))
-    return true
-  } catch {
-    problem.value =
-      'Browser storage is unavailable. Preset changes were not saved.'
-    return false
-  }
+// Null until the first read has finished, so the dialog never claims that
+// there are no presets while they are still loading.
+const saved = shallowRef<Preset[] | null>(null)
+const recent = shallowRef(readRecent())
+const presets = createPresetStore({
+  changed: () => void load(),
+  blocked: () => (problem.value = BLOCKED),
+})
+async function load() {
+  const result = await presets.read()
+  if (result.saved) saved.value = result.saved
+  if (result.problem || problem.value === BLOCKED)
+    problem.value = result.problem
 }
 const list = computed(() => {
   const term = query.value.trim().toLowerCase()
@@ -109,82 +154,99 @@ const list = computed(() => {
     return category.value === 'Recent'
       ? recent.value
       : category.value === 'Saved Presets'
-        ? saved.value
+        ? (saved.value ?? [])
         : catalog.filter((p) => p.category === category.value)
-  return [...catalog, ...saved.value].filter((p) =>
+  return [...catalog, ...(saved.value ?? [])].filter((p) =>
     [
       p.name,
       p.category,
-      p.width + ' × ' + p.height,
-      p.unit,
-      ratio(p.width, p.height),
+      sizeText(p),
+      p.heightUnit ? '' : ratio(p.width, p.height),
     ]
       .join(' ')
       .toLowerCase()
       .includes(term),
   )
 })
+const rows = computed(() =>
+  list.value.map((p, i) => ({
+    p,
+    i,
+    size: inspect(p),
+    own: !!saved.value?.includes(p),
+  })),
+)
 const editor = ref<HTMLDialogElement>()
 const operation = ref<'Save' | 'Rename' | 'Delete' | ''>(''),
   target = ref<Preset>(),
   label = ref('')
+// Why the last change was not made, shown where it was asked for.
+const refusal = ref('')
+const pending = ref(false)
 const labelError = computed(() =>
-  saved.value.some(
-    (p) =>
-      p.id !== target.value?.id &&
-      p.name.toLowerCase() === label.value.trim().toLowerCase(),
+  operation.value !== 'Delete' &&
+  nameTaken(
+    saved.value ?? [],
+    label.value,
+    operation.value === 'Rename' ? target.value?.id : undefined,
   )
     ? 'This name is already in use.'
     : '',
 )
-const match = computed(() =>
-  [...catalog, ...saved.value, ...recent.value].find(
-    (p) => p.id === selected.value,
-  ),
+const editorProblem = computed(
+  () =>
+    labelError.value || refusal.value || (pending.value ? problem.value : ''),
 )
-function active(p: Preset) {
-  return (
-    selected.value === p.id &&
-    draft.width === p.width &&
-    draft.height === p.height &&
-    draft.dpi === p.dpi &&
-    draft.unit === p.unit &&
-    bg.value === p.background
-  )
+const base = computed(() => draft.value.base)
+const changed = computed(() => edited(draft.value))
+// Entries of the recent list can share an id, so the settings count too.
+const active = (p: Preset) =>
+  !changed.value && base.value?.id === p.id && sameSettings(p, base.value)
+const CUSTOM = 'Custom size'
+const displayName = computed(() => {
+  const from = base.value?.name ?? CUSTOM
+  return changed.value && from !== CUSTOM ? from + ', edited' : from
+})
+const guidance = computed(() =>
+  base.value?.note && !changed.value
+    ? base.value.note
+    : base.value?.category === 'Comic & Manga'
+      ? 'Print-safe areas, trim and bleed guides are planned.'
+      : '',
+)
+function show(axis?: Axis) {
+  for (const a of axis ? [axis] : (['width', 'height'] as const))
+    text[a] = shownText(draft.value, a)
 }
-const displayName = computed(() => match.value?.name || 'Custom size')
-const comic = computed(() => draft.category === 'Comic & Manga')
+function change(next: CanvasDraft) {
+  draft.value = next
+  show()
+}
 function choose(p: Preset) {
-  Object.assign(draft, p)
-  selected.value = p.id
-  lock.value = 0
-  mode.value =
-    p.background === 'transparent'
-      ? 'Transparent'
-      : p.background === '#ffffff'
-        ? 'White'
-        : 'Custom'
-  if (mode.value === 'Custom') color.value = p.background
+  change(fromPreset(p))
+  text.dpi = String(p.dpi)
+  if (p.background === 'transparent') mode.value = 'Transparent'
+  else if (p.background.toLowerCase() === '#ffffff') mode.value = 'White'
+  else {
+    color.value = p.background
+    mode.value = 'Custom'
+  }
   customDpi.value = !resolutions.includes(p.dpi)
   if (expanded.value) {
     expanded.value = false
     nextTick(() => picker.value?.focus())
   }
 }
-function edit(axis: 'width' | 'height', e: Event) {
-  const value = (e.target as HTMLInputElement).valueAsNumber
-  draft[axis] = value
-  selected.value = ''
-  if (lock.value && value > 0) {
-    const other = axis === 'width' ? value / lock.value : value * lock.value
-    draft[axis === 'width' ? 'height' : 'width'] =
-      draft.unit === 'px' ? Math.round(other) : Number(other.toFixed(8))
-  }
+function edit(axis: Axis, e: Event) {
+  const input = e.target as HTMLInputElement
+  text[axis] = input.value
+  draft.value = setSide(draft.value, axis, input.valueAsNumber)
+  show(axis === 'width' ? 'height' : 'width')
 }
-function changeUnit(unit: Unit) {
-  for (const k of ['width', 'height'] as const)
-    draft[k] = convert(draft[k], draft.unit, unit, draft.dpi)
-  draft.unit = unit
+function editDpi(e: Event) {
+  const input = e.target as HTMLInputElement
+  text.dpi = input.value
+  change(setDpi(draft.value, input.valueAsNumber))
 }
 const dpiOptions = [...resolutions.map(String), 'custom']
 const dpiLabels = Object.fromEntries(
@@ -192,110 +254,150 @@ const dpiLabels = Object.fromEntries(
 )
 function resolution(value: string) {
   customDpi.value = value === 'custom'
-  if (!customDpi.value) draft.dpi = Number(value)
-  else nextTick(() => inputDpi.value?.select())
-}
-function swap() {
-  const { width, height } = draft
-  draft.width = height
-  draft.height = width
-  if (lock.value) lock.value = 1 / lock.value
-  selected.value = ''
+  if (!customDpi.value) {
+    text.dpi = value
+    change(setDpi(draft.value, Number(value)))
+  } else nextTick(() => inputDpi.value?.select())
 }
 function manage(action: typeof operation.value, p?: Preset) {
   operation.value = action
   target.value = p
-  label.value = p?.name || ''
-  problem.value = ''
+  label.value = action === 'Save' ? '' : p?.name || ''
+  refusal.value = ''
   nextTick(() => {
     editor.value?.showModal()
     presetName.value?.focus()
   })
+}
+function savePreset() {
+  const from = base.value
+  const own = changed.value && saved.value?.some((p) => p.id === from?.id)
+  manage('Save', own ? from! : undefined)
 }
 function closeEditor() {
   editor.value?.close()
   operation.value = ''
 }
 function current(): Preset {
+  const from = changed.value ? null : base.value
   return {
-    ...draft,
-    name: displayName.value,
-    background: bg.value,
-    id: selected.value || 'custom',
+    ...settings(draft.value),
+    id: from?.id ?? 'custom',
+    name: from?.name ?? CUSTOM,
+    category: base.value?.category ?? 'Custom',
   }
 }
-function update() {
-  const old = target.value
-  if (operation.value === 'Delete' && old) {
-    if (
-      !store(
-        savedKey,
-        saved.value.filter((p) => p.id !== old.id),
-      )
-    )
-      return
-    saved.value = saved.value.filter((p) => p.id !== old.id)
-    if (selected.value === old.id) selected.value = ''
-  } else {
-    if (!label.value.trim() || labelError.value) return
-    const preset = {
-      ...(old || current()),
-      id: old?.id || crypto.randomUUID(),
-      name: label.value.trim(),
+function setBase(preset: Preset | null) {
+  draft.value = { ...draft.value, base: preset }
+}
+// Runs one preset change. The store reports success only once the change is
+// stored, so nothing here is shown early.
+async function apply(
+  request: Promise<ChangeResult>,
+  updateRecent: () => boolean = () => true,
+) {
+  const asked = operation.value
+  const seen = target.value
+  pending.value = true
+  const result = await request
+  pending.value = false
+  if (result.saved) saved.value = result.saved
+  const own = !!seen && base.value?.id === seen.id
+  if (!result.ok) {
+    if (operation.value === asked) refusal.value = result.message
+    else problem.value = result.message
+    // Show the preset as it is now, so the change can be repeated knowingly.
+    const now = result.saved?.find((p) => p.id === seen?.id)
+    if (result.reason === 'missing') {
+      target.value = undefined
+      if (own) setBase(null)
+    } else if (now) {
+      target.value = now
+      if (own && asked === 'Save') setBase(now)
     }
-    const updated = old
-      ? saved.value.map((p) => (p.id === old.id ? preset : p))
-      : [preset, ...saved.value]
-    if (!store(savedKey, updated)) return
-    saved.value = updated
-    if (!old) selected.value = preset.id
+    return
   }
-  if (old) {
-    const updated =
-      operation.value === 'Delete'
-        ? recent.value.filter((p) => p.id !== old.id)
-        : recent.value.map((p) =>
-            p.id === old.id ? { ...p, name: label.value.trim() } : p,
-          )
-    if (store(recentKey, updated)) recent.value = updated
-  }
+  if (asked === 'Save') setBase(result.preset)
+  else if (own)
+    // Only the name: the settings may have changed in another tab.
+    setBase(result.preset ? { ...base.value!, name: result.preset.name } : null)
+  problem.value = updateRecent()
+    ? ''
+    : `Preset ${asked === 'Delete' ? 'deleted' : 'saved'}. The recent list could not be updated.`
+  recent.value = readRecent()
+  if (operation.value !== asked) return
   closeEditor()
   category.value = 'Saved Presets'
   query.value = ''
   expanded.value = !!picker.value?.offsetWidth
-  nextTick(() => {
-    if (expanded.value) picker.value?.scrollIntoView({ block: 'nearest' })
-  })
+  await nextTick()
+  if (expanded.value) {
+    picker.value?.focus()
+    picker.value?.scrollIntoView({ block: 'nearest' })
+  } else if (saver.value?.disabled) search.value?.focus()
+  else saver.value?.focus()
 }
-function submit() {
-  if (invalid.value || busy.value || operation.value) return
+function confirmChange() {
+  const seen = target.value
+  const title = cleanName(label.value)
+  if (pending.value) return
+  if (operation.value === 'Delete') {
+    if (seen) void apply(presets.remove(seen), () => removeRecent(seen.id))
+    return
+  }
+  if (!title || labelError.value) return
+  if (operation.value === 'Save')
+    void apply(
+      presets.add(
+        title,
+        settings(draft.value),
+        base.value?.category ?? 'Custom',
+      ),
+    )
+  else if (seen)
+    void apply(presets.rename(seen, title), () => renameRecent(seen.id, title))
+}
+function updatePreset() {
+  if (target.value && !pending.value)
+    void apply(presets.update(target.value, settings(draft.value)))
+}
+// The creation this dialog started, if it is still running. Keeping its own
+// handle means a dialog can never cancel or report another one's creation.
+let creation: OpenRequest | null = null
+let closing = false
+const failure = ref('')
+watch([draft, name], () => (failure.value = ''), { flush: 'sync' })
+async function submit() {
+  if (invalid.value || memoryLimit.value || busy.value) return
+  if (operation.value || closing) return
+  failure.value = ''
   const preset = current()
   const { width, height } = metrics.value
-  emit(
-    'submit',
-    name.value.trim(),
+  const mine = props.create({
+    title: name.value.trim(),
     width,
     height,
-    { dpi: draft.dpi, background: bg.value },
-    () => {
-      const items = [
-        preset,
-        ...recent.value.filter(
-          (p) =>
-            !(
-              p.id === preset.id &&
-              p.width === preset.width &&
-              p.height === preset.height &&
-              p.unit === preset.unit &&
-              p.dpi === preset.dpi &&
-              p.background === preset.background
-            ),
-        ),
-      ].slice(0, 8)
-      if (!store(recentKey, items)) tell(problem.value)
-    },
-  )
+    dpi: draft.value.dpi,
+    background: bg.value,
+  })
+  creation = mine
+  const outcome = await mine.done
+  creation = null
+  if (outcome.kind === 'opened') {
+    if (!rememberRecent(preset))
+      tell('Canvas created. The recent list could not be updated.')
+  } else if (outcome.kind === 'failed') {
+    const { error } = outcome
+    failure.value = error instanceof Error ? error.message : String(error)
+  }
 }
+// Called as soon as the dialog starts to close. Does nothing once the new
+// canvas is open.
+function cancel() {
+  closing = true
+  creation?.cancel()
+}
+defineExpose({ cancel })
 function toggleList() {
   expanded.value = !expanded.value
   if (expanded.value) nextTick(() => search.value?.focus())
@@ -316,14 +418,19 @@ function fitKeyboard() {
   if (!host || !viewport || viewport.scale !== 1) return
   host.style.setProperty('--visible-height', viewport.height + 'px')
 }
+choose(catalog[0])
+void load()
 onMounted(() => {
   if (!touch) projectName.value?.select()
   fitKeyboard()
   window.visualViewport?.addEventListener('resize', fitKeyboard)
 })
-onUnmounted(() =>
-  window.visualViewport?.removeEventListener('resize', fitKeyboard),
-)
+onUnmounted(() => {
+  cancel()
+  window.visualViewport?.removeEventListener('resize', fitKeyboard)
+  // Lets a change that is still running finish.
+  void presets.close()
+})
 </script>
 <template>
   <div class="maker">
@@ -352,8 +459,15 @@ onUnmounted(() =>
           v-model="category"
           @update:model-value="query = ''"
         />
+        <p class="found" role="status">
+          {{ query.trim() ? `Presets found: ${list.length}` : '' }}
+        </p>
         <div class="preset-rows" role="group" aria-label="Canvas presets">
-          <div v-for="(p, i) in list" :key="p.id + i" class="preset-line">
+          <div
+            v-for="{ p, i, size, own } in rows"
+            :key="p.id + i"
+            class="preset-line"
+          >
             <button
               type="button"
               :aria-label="p.name"
@@ -364,33 +478,34 @@ onUnmounted(() =>
               <span class="shape"
                 ><i
                   :style="{
-                    aspectRatio: p.width + '/' + p.height,
-                    width: p.width >= p.height ? '100%' : 'auto',
-                    height: p.width < p.height ? '100%' : 'auto',
+                    aspectRatio: size.width + '/' + size.height,
+                    width: size.width >= size.height ? '100%' : 'auto',
+                    height: size.width < size.height ? '100%' : 'auto',
                   }"
               /></span>
               <span
                 ><strong>{{ p.name }}</strong
                 ><small :id="'dimensions-' + i"
-                  >{{ p.width }} × {{ p.height }} {{ p.unit }} ·
-                  {{ p.dpi }} DPI</small
+                  >{{ sizeText(p) }} · {{ p.dpi }} DPI</small
                 >
-                <small v-if="inspect(p).error" class="warn"
+                <small v-if="size.error" class="warn"
                   >Over size limit</small
                 ></span
               >
-              <TriangleAlert v-if="inspect(p).error" class="warn" /><Check
+              <TriangleAlert v-if="size.error" class="warn" /><Check
                 v-else-if="active(p)"
               />
             </button>
-            <template v-if="saved.includes(p)"
+            <template v-if="own"
               ><button
                 :aria-label="'Rename ' + p.name"
+                :disabled="pending"
                 @click="manage('Rename', p)"
               >
                 <Pencil /></button
               ><button
                 :aria-label="'Delete ' + p.name"
+                :disabled="pending"
                 @click="manage('Delete', p)"
               >
                 <Trash2 /></button
@@ -402,7 +517,9 @@ onUnmounted(() =>
                 ? 'No matching presets.'
                 : category === 'Recent'
                   ? 'Create a canvas to see recent settings here.'
-                  : 'Use Save preset to keep your settings on this device.'
+                  : saved
+                    ? 'Use Save preset to keep your settings on this device.'
+                    : ''
             }}
           </p>
         </div>
@@ -421,6 +538,7 @@ onUnmounted(() =>
             maxlength="100"
             v-model="name"
             aria-label="Project name"
+            v-bind="fault('name')"
         /></label>
         <div class="proof">
           <div class="proof-stage">
@@ -451,6 +569,7 @@ onUnmounted(() =>
                 >{{ metrics.mib < 0.01 ? '<0.01' : metrics.mib.toFixed(2) }} MiB
                 / layer</span
               >
+              <span>{{ printSize(draft) }} at {{ draft.dpi }} DPI</span>
             </template>
             <strong v-else>Check canvas size</strong>
           </div>
@@ -462,17 +581,19 @@ onUnmounted(() =>
               min="0"
               step="any"
               inputmode="decimal"
-              :value="Number.isFinite(draft.width) ? draft.width : ''"
+              :value="text.width"
+              v-bind="fault('width')"
               @input="edit('width', $event)"
+              @blur="show('width')"
           /></label>
           <button
             type="button"
             title="Lock aspect ratio"
-            :aria-pressed="!!lock"
-            :disabled="!(draft.width > 0 && draft.height > 0)"
-            @click="lock = lock ? 0 : draft.width / draft.height"
+            :aria-pressed="!!draft.ratio"
+            :disabled="!canLock(draft)"
+            @click="draft = toggleLock(draft)"
           >
-            <Link2 v-if="lock" /><Unlink2 v-else />
+            <Link2 v-if="draft.ratio" /><Unlink2 v-else />
           </button>
           <label
             >Height<input
@@ -480,8 +601,10 @@ onUnmounted(() =>
               min="0"
               step="any"
               inputmode="decimal"
-              :value="Number.isFinite(draft.height) ? draft.height : ''"
+              :value="text.height"
+              v-bind="fault('height')"
               @input="edit('height', $event)"
+              @blur="show('height')"
           /></label>
           <label
             >Units<Dropdown
@@ -490,7 +613,7 @@ onUnmounted(() =>
               :labels="{ in: 'inches' }"
               :model-value="draft.unit"
               :disabled="!(draft.dpi > 0)"
-              @update:model-value="changeUnit"
+              @update:model-value="(unit) => change(setUnit(draft, unit))"
           /></label>
         </div>
         <div class="resolution">
@@ -508,8 +631,10 @@ onUnmounted(() =>
               type="number"
               step="any"
               min="0"
-              v-model.number="draft.dpi"
+              :value="text.dpi"
               aria-label="Custom DPI"
+              v-bind="fault('dpi')"
+              @input="editDpi"
           /></label>
           <div>
             <b>Orientation</b>
@@ -517,20 +642,24 @@ onUnmounted(() =>
               <button
                 type="button"
                 title="Portrait orientation"
-                :aria-pressed="draft.height > draft.width"
-                @click="draft.width > draft.height && swap()"
+                :aria-pressed="facing === 'portrait'"
+                @click="change(orient(draft, 'portrait'))"
               >
                 <RectangleVertical />
               </button>
               <button
                 type="button"
                 title="Landscape orientation"
-                :aria-pressed="draft.width > draft.height"
-                @click="draft.height > draft.width && swap()"
+                :aria-pressed="facing === 'landscape'"
+                @click="change(orient(draft, 'landscape'))"
               >
                 <RectangleHorizontal />
               </button>
-              <button type="button" title="Swap width and height" @click="swap">
+              <button
+                type="button"
+                title="Swap width and height"
+                @click="change(swap(draft))"
+              >
                 <ArrowLeftRight />
               </button>
             </div>
@@ -572,12 +701,12 @@ onUnmounted(() =>
             />
           </div>
         </div>
-        <p v-if="comic">Print-safe areas, trim and bleed guides are planned.</p>
+        <p v-if="guidance">{{ guidance }}</p>
       </form>
     </div>
     <div class="maker-bottom">
-      <p role="alert" v-if="invalid || problem" class="problem">
-        {{ invalid || problem }}
+      <p id="canvas-problem" role="alert" v-if="alert" class="problem">
+        {{ alert }}
       </p>
       <p v-else-if="metrics.mib >= 32" class="warn" role="status">
         High memory use. Extra layers and undo history need more memory.
@@ -587,13 +716,17 @@ onUnmounted(() =>
         layer
       </p>
       <footer>
-        <button :disabled="!!metrics.error" @click="manage('Save')">
+        <button
+          ref="saver"
+          :disabled="!!metrics.error || pending"
+          @click="savePreset"
+        >
           <BookmarkPlus />Save preset</button
         ><button class="end cancel" @click="emit('close')">Cancel</button
         ><button
           class="primary"
           form="canvas-create"
-          :disabled="!!invalid || busy"
+          :disabled="!!invalid || !!memoryLimit || busy"
         >
           Create canvas
         </button>
@@ -605,30 +738,51 @@ onUnmounted(() =>
       aria-labelledby="preset-action"
       @cancel.prevent="closeEditor"
     >
-      <form @submit.prevent="update">
+      <form @submit.prevent="confirmChange">
         <h3 id="preset-action">{{ operation }} preset</h3>
         <p v-if="operation === 'Delete'">
-          Delete “{{ label }}” from this browser?
+          Delete “{{ target?.name ?? label }}” from this browser?
         </p>
-        <label v-else
+        <div v-if="target" class="preset-now">
+          <button
+            v-if="operation === 'Save'"
+            type="button"
+            :disabled="pending"
+            @click="updatePreset"
+          >
+            Update “{{ target.name }}”
+          </button>
+          <p>
+            <template v-if="operation === 'Rename'"
+              >“{{ target.name }}” · </template
+            ><template v-else-if="operation === 'Save'">Saved as </template
+            >{{ sizeText(target) }} · {{ target.dpi }} DPI
+          </p>
+        </div>
+        <label v-if="operation !== 'Delete'"
           >Preset name<input
             required
-            maxlength="48"
+            :maxlength="MAX_NAME"
             ref="presetName"
             v-model="label"
         /></label>
-        <p role="alert" v-if="labelError || problem">
-          {{ labelError || problem }}
+        <p role="alert" v-if="editorProblem" class="problem">
+          {{ editorProblem }}
         </p>
         <footer>
           <button type="button" @click="closeEditor">Cancel</button
           ><button
             class="primary"
             :disabled="
-              operation !== 'Delete' && (!label.trim() || !!labelError)
+              pending ||
+              (operation === 'Save'
+                ? !cleanName(label) || !!labelError
+                : !target ||
+                  (operation === 'Rename' &&
+                    (!cleanName(label) || !!labelError)))
             "
           >
-            {{ operation }}
+            {{ operation === 'Save' && target ? 'Save as new' : operation }}
           </button>
         </footer>
       </form>

@@ -4,11 +4,15 @@ Run `npm ci` in this directory, then `npm run dev`. The browser uses Canvas 2D w
 
 ## Creating a canvas
 
-Search across all formats or choose a category. On a phone, open Presets at the top of the sheet. Save preset keeps the dimensions, units, resolution and background in this browser. Recent holds the last eight distinct configurations used to create a document. Removing a preset leaves existing artwork intact.
+Search across all formats or choose a category. On a phone, open Presets at the top of the sheet. Save preset keeps the dimensions, units, resolution and background in this browser. After changing the settings of a saved preset, Save preset offers to update it or to save a new one. Up to 100 presets are kept. Recent holds the last eight distinct configurations used to create a document. Removing a preset leaves existing artwork intact.
 
-With pixel units selected, changing DPI keeps pixel dimensions fixed. With mm, cm or inches selected, changing DPI keeps the physical size fixed. Inkspace rounds each axis to the nearest whole pixel when converting to pixels. For example, A4 at 300 DPI becomes 2480 × 3508 px. At 600 DPI it exceeds the current 4096 px limit. The catalog keeps these larger formats visible so they can be adjusted. Trim, print-safe areas and bleed guides are planned.
+Saved presets live in the IndexedDB database `inkspace-presets`. Every change is one transaction, so changes made in several tabs are all kept, and a change based on an outdated list is refused with an explanation. Presets from earlier versions are moved there once from the `ink-saved-presets` key in local storage. That key is left as it was and not read again. Recent stays in local storage.
+
+With pixel units selected, changing DPI keeps pixel dimensions fixed. With mm, cm or inches selected, changing DPI keeps the physical size fixed. Each side keeps the value and unit it was entered in, so switching units never changes the canvas. Inkspace rounds each axis once, to the nearest whole pixel, with exact halves rounded up. For example, A4 at 300 DPI becomes 2480 × 3508 px. At 600 DPI it exceeds the current 4096 px limit. Every built-in preset fits this limit. A3, US Legal, Tabloid and the B4 manga draft use 240 DPI for that reason. A production B4 manuscript at 600 DPI needs a larger canvas. The preview shows the print size next to the pixels. Trim, print-safe areas and bleed guides are planned.
 
 The estimate covers one uncompressed RGBA layer at four bytes per pixel. A 4096 × 4096 layer costs 64 MiB. A warning appears at 32 MiB per layer, before adding memory for the viewport, history and other layers. The estimate does not measure device memory.
+
+Before creating, the dialog also compares the memory needed next to the open project with the limit for this device. Over the limit, it explains why and Create canvas is unavailable, but the settings can still be saved as a preset. Closing the dialog cancels a creation that has not opened yet. If creation fails, the dialog stays open with its values and the reason.
 
 An .inkproj file stores the raster dimensions, background and resolution. Legacy projects default to white at 96 DPI. Transparent areas show a checkerboard in the editor. PNG exports keep transparency and encode the selected DPI rounded to whole pixels per metre. Individual image viewers may ignore print metadata.
 

@@ -18,6 +18,9 @@ export const revision = ref(0),
   dirty = ref(false),
   status = ref('Unsaved'),
   cloudStatus = ref('Local only')
+// Counts changes in canvas memory. Only the New canvas dialog may read it: a
+// panel that did would create previews, which change memory again.
+export const memoryChanges = ref(0)
 export const notice = ref(''),
   modal = ref(''),
   busy = ref(false)

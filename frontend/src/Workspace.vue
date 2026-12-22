@@ -43,6 +43,7 @@ import {
   revision,
   tell,
   busy,
+  memoryChanges,
 } from './lib/studio'
 import BrushPanel from './BrushPanel.vue'
 import Layers from './Layers.vue'
@@ -132,6 +133,7 @@ onMounted(() => {
       mode.value = e.brushMode() === 'wasm' ? 'Rust / WASM' : 'Canvas 2D'
   }
   e.onNotice = tell
+  e.onMemoryChange = () => memoryChanges.value++
   void loadWasmBrush().then((brush) => {
     if (!e.disposed) e.setRasterBrush(brush)
   })

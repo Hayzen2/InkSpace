@@ -14,7 +14,7 @@ import {
 import { RasterAllocationError, RasterBudgetError } from './raster'
 import { flushPromises, registerImage } from './test-support'
 import { validateBaselineDocument } from './fixtures/baseline-validate'
-import type { DrawingDocument } from './model'
+import { blankDocument, type DrawingDocument } from './model'
 import { readFileSync } from 'node:fs'
 import { strFromU8, unzipSync } from 'fflate'
 
@@ -690,4 +690,98 @@ describe('DrawingEngine lifecycle table', () => {
       expect(t.engine.state()).toBe('idle')
     }
   })
+})
+
+describe('new canvases', () => {
+  const B = W * H * 4
+
+  it('estimates a new canvas with the open project, allocating nothing', async () => {
+    const t = setup({ budget: 5 * B })
+    await openNow(t, project('a', ['']))
+    const made = t.rasters.fake.count()
+    // The open layer and display, plus a layer, display and one spare.
+    const fits = t.engine.estimateNew({ width: W, height: H })
+    expect(fits).toMatchObject({ peak: 5 * B, over: false })
+    expect(fits).toEqual(
+      t.rasters.estimate({
+        kind: 'new',
+        next: { width: W, height: H, layers: 1 },
+      }),
+    )
+    expect(t.engine.estimateNew({ width: W + 1, height: H }).over).toBe(true)
+    expect(t.rasters.fake.count()).toBe(made)
+  })
+
+  it('reports the swap once, and only for an open that happened', async () => {
+    const t = setup({ budget: 8 * B })
+    await openNow(t, project('a', ['']))
+    const seen: (string | undefined)[] = []
+    const onCommitted = () => void seen.push(t.engine.meta()?.id)
+    const older = t.engine.open(project('b', ['#ff0000']), { onCommitted })
+    t.engine.cancelPendingOpen()
+    await t.decoder.drain()
+    await expect(older).resolves.toBe('superseded')
+    t.failAllocation()
+    await expect(
+      t.engine.open(project('c', ['']), { onCommitted }),
+    ).rejects.toThrow(RasterAllocationError)
+    expect(seen).toEqual([])
+    await t.engine.open(project('d', ['']), { onCommitted })
+    expect(seen).toEqual(['d'])
+  })
+
+  it('reports memory changes once per step, and none for a preview', async () => {
+    const t = setup()
+    let reports = 0
+    t.engine.onMemoryChange = () => reports++
+    await openNow(t, project('a', ['', '']))
+    await flushPromises()
+    const opened = reports
+    expect(opened).toBeGreaterThan(0)
+    const before = t.engine.estimateNew({ width: W, height: H })
+    t.engine.preview(undefined, 4)
+    await flushPromises()
+    expect(reports).toBe(opened)
+    expect(t.engine.estimateNew({ width: W, height: H })).toEqual(before)
+    t.engine.removeLayer(t.engine.activeLayerId())
+    await flushPromises()
+    expect(reports).toBe(opened + 1)
+    expect(t.engine.estimateNew({ width: W, height: H }).peak).toBe(
+      before.peak - B,
+    )
+    t.engine.dispose()
+    await flushPromises()
+    expect(reports).toBe(opened + 1)
+  })
+
+  it('is refused by the engine alone, keeping the open document and history', async () => {
+    const t = setup({ budget: 6 * B })
+    await openNow(t, project('a', ['']))
+    stroke(t)
+    const live = t.rasters.live
+    await expect(
+      t.engine.open(blankDocument({ width: W * 2, height: H }), {
+        growth: true,
+        allowOverBudget: true,
+      }),
+    ).rejects.toThrow(RasterBudgetError)
+    t.failAllocation()
+    await expect(
+      t.engine.open(blankDocument({ width: W, height: H }), { growth: true }),
+    ).rejects.toThrow(RasterAllocationError)
+    expect(t.engine.meta()?.id).toBe('a')
+    expect(t.engine.canUndo()).toBe(true)
+    expect(t.rasters.live).toBe(live)
+  })
+
+  it.each(['#ffffff', '#123456', 'transparent'])(
+    'start with a transparent layer on a %s background',
+    async (background) => {
+      const t = setup()
+      await t.engine.open(blankDocument({ width: W, height: H, background }))
+      expect(t.engine.meta()?.background).toBe(background)
+      const [layer] = t.rasters.fake.created
+      expect(layer.data.every((v) => v === 0)).toBe(true)
+    },
+  )
 })

@@ -24,8 +24,11 @@ import Modal from './Modal.vue'
 import Preferences from './Preferences.vue'
 import CanvasForm from './CanvasForm.vue'
 import NewCanvas from './NewCanvas.vue'
-import type { CanvasSetup } from './editor/canvas'
-import { blankDocument, type DrawingDocument } from './editor/model'
+import {
+  blankDocument,
+  type DrawingDocument,
+  type NewCanvasRequest,
+} from './editor/model'
 import { storage, packDocument, unpackDocument } from './lib/projects'
 import { services, type BackendStatus, type Item } from './lib/services'
 import { download } from './lib/download'
@@ -52,6 +55,7 @@ import {
   ENGINE_MISSING_MESSAGE,
   openInEditor,
   type Current,
+  type OpenRequest,
 } from './lib/open-requests'
 const page = ref('Home'),
   account = ref(''),
@@ -63,7 +67,8 @@ const items = ref<Item[]>([]),
   name = ref('')
 const loading = ref(true),
   error = ref(''),
-  workspace = ref<InstanceType<typeof Workspace>>()
+  workspace = ref<InstanceType<typeof Workspace>>(),
+  maker = ref<InstanceType<typeof NewCanvas>>()
 let refreshId = 0
 async function refresh() {
   const id = ++refreshId
@@ -148,40 +153,55 @@ async function open(
     options,
   )
 }
-function create(
-  title = 'Untitled illustration',
-  width = 1280,
-  height = 800,
-  setup?: CanvasSetup,
-  used?: () => void,
-) {
-  const resizing = modal.value === 'Resize canvas'
+// Creates a canvas for whoever asked. The caller gets the request, so it can
+// cancel exactly this creation and show its failure in the right place.
+function create(settings: NewCanvasRequest): OpenRequest {
+  return openRequests.start(async (current) => {
+    const e = engine.value
+    if (!e) throw new Error(ENGINE_MISSING_MESSAGE)
+    workspace.value?.finish()
+    await e.whenIdle()
+    if (!current()) return
+    // Refuse before the document is built.
+    const { width, height } = settings
+    e.checkCapacity({ kind: 'new', next: { width, height, layers: 1 } })
+    await open(blankDocument(settings), false, current, { growth: true })
+  })
+}
+async function startDrawing() {
+  const outcome = await create({
+    title: 'Untitled illustration',
+    width: 1280,
+    height: 800,
+    dpi: 96,
+    background: '#ffffff',
+  }).done
+  if (outcome.kind === 'failed') tell(outcome.error)
+}
+// Opens a resized copy of the current project.
+function resizeCopy(title: string, width: number, height: number) {
   void openRequests.run(async (current) => {
     const e = engine.value
     if (!e) throw new Error(ENGINE_MISSING_MESSAGE)
     workspace.value?.finish()
     await e.whenIdle()
     if (!current()) return
-    // Refuse before anything is prepared: for a resize, before the current
-    // layers are serialized; for a new canvas, before it is built.
-    if (resizing) {
-      const layers = e.list().length
-      e.checkCapacity({
-        kind: 'resize',
-        current: { width: e.width, height: e.height, layers },
-        next: { width, height, layers },
-      })
-    } else e.checkCapacity({ kind: 'new', next: { width, height, layers: 1 } })
-    const base = resizing
-      ? { ...snapshot(), id: crypto.randomUUID(), cloudId: undefined }
-      : blankDocument()
-    const outcome = await open(
-      { ...base, ...setup, title, width, height },
-      false,
-      current,
-      { growth: true },
-    )
-    if (outcome === 'opened') used?.()
+    // Refuse before the current layers are serialized.
+    const layers = e.list().length
+    e.checkCapacity({
+      kind: 'resize',
+      current: { width: e.width, height: e.height, layers },
+      next: { width, height, layers },
+    })
+    const copy = {
+      ...snapshot(),
+      id: crypto.randomUUID(),
+      cloudId: undefined,
+      title,
+      width,
+      height,
+    }
+    await open(copy, false, current, { growth: true })
   })
 }
 function load(item: Item) {
@@ -426,7 +446,7 @@ function menu(t: string) {
       :error="error"
       @retry="refresh"
       @login="menu('Account')"
-      @start="create()"
+      @start="startDrawing"
       @create="modal = 'New canvas'"
       @import="modal = 'Import project'"
       @library="go('Library')"
@@ -456,16 +476,23 @@ function menu(t: string) {
     @close="close"
     @export="file()"
   />
-  <Modal v-if="modal" :title="modal" @close="modal = ''" v-slot="{ dismiss }">
+  <Modal
+    v-if="modal"
+    :title="modal"
+    @dismiss="maker?.cancel()"
+    @close="modal = ''"
+    v-slot="{ dismiss }"
+  >
     <NewCanvas
       v-if="modal === 'New canvas'"
-      @submit="create"
+      ref="maker"
+      :create="create"
       @close="dismiss"
     />
     <CanvasForm
       v-else-if="modal === 'Resize canvas'"
       :doc="doc"
-      @submit="create"
+      @submit="resizeCopy"
     />
     <template v-else-if="modal === 'Studio menu'">
       <label class="document-name">
