@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Writes the 401 and 403 responses, because security failures never reach {@link GlobalExceptionHandler}.
- * The bearer delegates add the {@code WWW-Authenticate} header.
+ * The bearer delegates add the {@code WWW-Authenticate} header. The body never repeats the submitted token.
  */
 @Component
 public class ProblemResponseWriter implements AuthenticationEntryPoint, AccessDeniedHandler {
