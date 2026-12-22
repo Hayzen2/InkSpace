@@ -67,7 +67,7 @@ export function useInput(area: Ref<HTMLElement | undefined>) {
     if (s.tool === 'hand' || !(ev.target instanceof HTMLCanvasElement)) return
     const e = engine.value!
     if (s.tool === 'picker') {
-      s.color = e.pick(ev)
+      s.color = e.pick(ev) ?? s.color
       s.tool = 'brush'
       return
     }

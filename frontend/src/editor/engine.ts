@@ -474,7 +474,10 @@ export class DrawingEngine {
     return this.renderer.preview(id, width, busy)
   }
 
-  pick(event: PointerEvent) {
+  pick(event: PointerEvent): string | undefined {
+    if (this._state === 'disposed') throw new Error(DISPOSED_MESSAGE)
+    // With no document the screen shows only the empty background.
+    if (!this.doc) return undefined
     this.renderer.flush()
     const point = this.toDocument(event) ?? { x: 0, y: 0 }
     const x = Math.min(this.width - 1, Math.max(0, Math.floor(point.x)))

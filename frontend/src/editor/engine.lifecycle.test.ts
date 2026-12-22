@@ -563,3 +563,131 @@ describe('baseline project compatibility', () => {
     )
   })
 })
+
+describe('DrawingEngine lifecycle table', () => {
+  type State =
+    'empty' | 'idle' | 'opening' | 'drawing' | 'restoring' | 'disposed'
+  const states: State[] = [
+    'empty',
+    'idle',
+    'opening',
+    'drawing',
+    'restoring',
+    'disposed',
+  ]
+
+  // Puts a fresh engine in the given state. Every state with a document has
+  // project "a" open with one stroke on its painted layer, so undo has an
+  // image to decode.
+  async function enter(state: State) {
+    const t = setup()
+    if (state === 'empty') return t
+    await openNow(t, project('a', ['#ff0000', '']))
+    t.engine.setActive('a-L1')
+    stroke(t)
+    if (state === 'opening') void t.engine.open(project('b', ['#00ff00']))
+    if (state === 'drawing') t.engine.begin(pen(2, 2), brush)
+    if (state === 'restoring') void t.engine.undo()
+    if (state === 'disposed') t.engine.dispose()
+    expect(t.engine.state()).toBe(state)
+    return t
+  }
+
+  // What an operation did: ran, or was refused in one of the spec's ways.
+  type Outcome = 'run' | 'busy' | 'no document' | 'closed' | 'ignored'
+  async function outcome(run: () => unknown): Promise<Outcome | unknown> {
+    try {
+      return await run()
+    } catch (error) {
+      const message = (error as Error).message
+      if (message === BUSY_MESSAGE) return 'busy'
+      if (message === NO_DOCUMENT_MESSAGE) return 'no document'
+      if (message === 'The drawing engine was closed') return 'closed'
+      throw error
+    }
+  }
+
+  type Setup = Awaited<ReturnType<typeof enter>>
+  const table: Record<string, [(t: Setup) => Promise<unknown>, Outcome[]]> = {
+    // Columns: empty, idle, opening, drawing, restoring, disposed.
+    'stroke begin': [
+      async (t) => (t.engine.begin(pen(3, 3), brush) ? 'run' : 'ignored'),
+      ['ignored', 'run', 'ignored', 'ignored', 'ignored', 'closed'],
+    ],
+    'structural edit': [
+      async (t) => (t.engine.addLayer(), 'run'),
+      ['no document', 'run', 'busy', 'busy', 'busy', 'closed'],
+    ],
+    'property edit': [
+      async (t) => (t.engine.setOpacity('a-L1', 0.5), 'run'),
+      ['no document', 'run', 'busy', 'run', 'run', 'closed'],
+    ],
+    updateMeta: [
+      async (t) => (t.engine.updateMeta({ title: 'Renamed' }), 'run'),
+      ['no document', 'run', 'busy', 'run', 'run', 'closed'],
+    ],
+    setActive: [
+      async (t) => (t.engine.setActive('a-L2') ? 'run' : 'ignored'),
+      ['ignored', 'run', 'busy', 'run', 'run', 'closed'],
+    ],
+    undo: [
+      async (t) => {
+        // A restore that starts asks for one more decode.
+        const pending = t.decoder.pending
+        const undo = t.engine.undo()
+        const started = t.decoder.pending > pending
+        await t.decoder.drain()
+        await undo
+        return started ? 'run' : 'ignored'
+      },
+      ['ignored', 'run', 'ignored', 'ignored', 'ignored', 'closed'],
+    ],
+    serialize: [
+      async (t) => (t.engine.serialize().id === 'a' ? 'run' : 'wrong document'),
+      ['no document', 'run', 'run', 'busy', 'busy', 'closed'],
+    ],
+    exportPNG: [
+      async (t) =>
+        (await t.engine.exportPNG()).size > 0 ? 'run' : 'empty file',
+      ['no document', 'run', 'run', 'run', 'run', 'closed'],
+    ],
+    preview: [
+      async (t) => (t.engine.preview() === undefined ? 'ignored' : 'run'),
+      ['ignored', 'run', 'run', 'run', 'run', 'closed'],
+    ],
+    pick: [
+      async (t) => (t.engine.pick(pen(1, 1)) === undefined ? 'ignored' : 'run'),
+      ['ignored', 'run', 'run', 'run', 'run', 'closed'],
+    ],
+    dispose: [
+      async (t) => {
+        const was = t.engine.disposed
+        t.engine.dispose()
+        return was ? 'ignored' : 'run'
+      },
+      ['run', 'run', 'run', 'run', 'run', 'ignored'],
+    ],
+  }
+
+  for (const [name, [run, expected]] of Object.entries(table))
+    for (const [i, state] of states.entries())
+      it(`${name} while ${state}: ${expected[i]}`, async () => {
+        const t = await enter(state)
+        expect(await outcome(() => run(t))).toBe(expected[i])
+      })
+
+  it('open from each state', async () => {
+    for (const state of states) {
+      const t = await enter(state)
+      const result = t.engine.open(project('c', ['']))
+      if (state === 'disposed') {
+        await expect(result).rejects.toThrow('closed')
+        continue
+      }
+      await t.decoder.drain()
+      await expect(result).resolves.toBe('opened')
+      expect(t.engine.meta()?.id).toBe('c')
+      expect(t.engine.state()).toBe('idle')
+    }
+  })
+})

@@ -31,6 +31,7 @@ export interface PixelCanvas {
   // Counts encodes; the returned URL identifies the pixels it was made from.
   encodes: number
   toDataURL(type?: string): string
+  toBlob(callback: (blob: Blob | null) => void, type?: string): void
   classList: {
     contains(name: string): boolean
     toggle(name: string, on?: boolean): boolean
@@ -413,6 +414,13 @@ export function pixelCanvas(width: number, height: number): PixelCanvas {
     const url = `data:${type};fake,${w}x${h}:${hash}`
     encoded.set(url, { width: w, height: h, data: canvas.data.slice() })
     return url
+  }
+  // Not a real image: the 33 bytes a PNG signature and header take, then an
+  // empty IDAT chunk, which is all the export path reads to add its density.
+  canvas.toBlob = (callback, type = 'image/png') => {
+    const bytes = new Uint8Array(45)
+    new DataView(bytes.buffer).setUint32(37, 0x49444154)
+    callback(new Blob([bytes], { type }))
   }
   const classes = new Set<string>()
   canvas.classList = {
