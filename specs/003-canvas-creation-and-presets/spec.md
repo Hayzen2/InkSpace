@@ -31,17 +31,17 @@ Baseline checks on `44f945b`: `npm run build` passes; 298 of 298 unit tests pass
 
 | Area | Where | Status |
 |---|---|---|
-| Dialog layout, preset list, search, category dropdown, mobile sheet, themes, reduced motion | [`NewCanvas.vue`](../../frontend/src/NewCanvas.vue), [`creation.css`](../../frontend/src/creation.css), [`Modal.vue`](../../frontend/src/Modal.vue) | Works |
-| 39 built-in presets in six categories, plus Saved Presets and Recent (last eight) | [`canvas.ts`](../../frontend/src/editor/canvas.ts) | Works, except six entries (§2.2) |
+| Dialog layout, preset list, search, category dropdown, mobile sheet, themes, reduced motion | [`NewCanvas.vue`](../../frontend/src/features/canvas-creation/NewCanvasDialog.vue), [`creation.css`](../../frontend/src/features/canvas-creation/new-canvas-dialog.css), [`Modal.vue`](../../frontend/src/shared/Modal.vue) | Works |
+| 39 built-in presets in six categories, plus Saved Presets and Recent (last eight) | [`canvas.ts`](../../frontend/src/features/canvas-creation/canvas-dimensions.ts) | Works, except six entries (§2.2) |
 | px, mm, cm, in; 72, 96, 150, 300, 350, 600 and custom DPI | `canvas.ts`, `NewCanvas.vue` | Works |
 | Portrait, landscape, swap, aspect-ratio lock | `NewCanvas.vue` | Works |
-| White, transparent and custom colour, stored as document metadata and never painted into a layer | `NewCanvas.vue`, [`renderer.ts`](../../frontend/src/editor/renderer.ts) | Works |
+| White, transparent and custom colour, stored as document metadata and never painted into a layer | `NewCanvas.vue`, [`renderer.ts`](../../frontend/src/editor/rendering/renderer.ts) | Works |
 | CSS-only preview: editing the dialog allocates no canvas | `NewCanvas.vue` | Works |
 | Saving, renaming and deleting presets in `localStorage` | `NewCanvas.vue` | Works in the simple case; data-loss defects in §2.2 |
-| `dpi` and `background` in the project file; 96 and white assumed when absent | [`model.ts`](../../frontend/src/editor/model.ts), [`engine.ts`](../../frontend/src/editor/engine.ts) | Works |
-| PNG export with transparency and print density | [`png.ts`](../../frontend/src/editor/png.ts) | Works |
-| Memory check before a new document is built; atomic open; allocation probe; release on failure | [`raster.ts`](../../frontend/src/editor/raster.ts), `engine.ts`, [`App.vue`](../../frontend/src/App.vue) | Works |
-| Superseding an open request | [`open-requests.ts`](../../frontend/src/lib/open-requests.ts) | Works, but the dialog does not use it to cancel |
+| `dpi` and `background` in the project file; 96 and white assumed when absent | [`model.ts`](../../frontend/src/editor/document/drawing-document.ts), [`engine.ts`](../../frontend/src/editor/engine/drawing-engine.ts) | Works |
+| PNG export with transparency and print density | [`png.ts`](../../frontend/src/editor/raster/png-density.ts) | Works |
+| Memory check before a new document is built; atomic open; allocation probe; release on failure | [`raster.ts`](../../frontend/src/editor/raster/raster-factory.ts), `engine.ts`, [`App.vue`](../../frontend/src/app/App.vue) | Works |
+| Superseding an open request | [`open-requests.ts`](../../frontend/src/session/open-requests.ts) | Works, but the dialog does not use it to cancel |
 
 ### 2.2 Gaps
 
