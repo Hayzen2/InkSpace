@@ -441,3 +441,22 @@ Statuses: **verified**, **deferred** (moved to F029 by the user), **known issue*
 | Rust `cargo test` and the WASM build | not run locally (the native MSVC linker fails on this machine); covered by CI below |
 
 The Firefox "Saving…" issue did not occur in this run.
+
+### CI on the final code (`e7d8e17`, branch `feat/002-document-raster-engine`)
+
+| Run | Event | Jobs |
+|---|---|---|
+| 50956366300 | push | frontend, e2e (Chromium, 74 passed), rust (`cargo test` 5 passed; `wasm-pack build --release`), backend (`mvn -B clean verify`): all success; stack skipped (runs only on `main` or dispatch) |
+| 50956386521 | workflow_dispatch | frontend, e2e, rust, backend and **stack**: all success. The stack job built the images from branch source (the frontend image compiles the Rust brush to WASM), started the compose stack and ran `tests/stack` on Chromium: **4 passed** (smoke, brush grain through the Rust brush, writes paused while integrity is suspect, failed write undone) |
+
+Earlier runs: 50951981639 (push, `7caef47`) and 50952001457 (dispatch, `7caef47`, stack 4 passed), both successful.
+
+### Gate summary
+
+| Gate | Status |
+|---|---|
+| G1 | removed by the user on 2026-12-22; 1 GiB approved as the provisional ceiling |
+| G2 (narrowed) | verified (T15) |
+| Deferred to F029 | W3, W4, W5, `B_max` calibration, device capacity, timing comparisons (NFR-PERF-02…04): no result, not passed |
+| Known unresolved intermittent test issue | Firefox `controls` "Saving…" (T16), not seen again in matched runs, 80 repetitions or the final run |
+| G3 (merge) | waiting for the user's approval; not merged |

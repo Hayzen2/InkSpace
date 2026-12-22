@@ -313,13 +313,14 @@ T02 and T03 can run in parallel; T04 and T05 can run in parallel after T01. G0 p
 
 ### T18 — Clean environment, CI and completion (gate G3)
 
-- [ ] **Scope:** Export the branch tree to an empty folder (as in F001 T23), follow only the README and run the full check set. After the user asks to push: confirm branch CI (`frontend`, `e2e`, `rust`, `backend` jobs), dispatch the `stack` job on the branch (`gh workflow run ci.yml --ref feat/002-document-raster-engine`) and confirm it, then open the PR with `gh pr create`. List every AC with evidence. Tick F002 in `docs/tasks.md` only when every AC passes.
+- [x] **Scope:** Export the branch tree to an empty folder (as in F001 T23), follow only the README and run the full check set. After the user asks to push: confirm branch CI (`frontend`, `e2e`, `rust`, `backend` jobs), dispatch the `stack` job on the branch (`gh workflow run ci.yml --ref feat/002-document-raster-engine`) and confirm it, then open the PR with `gh pr create`. List every AC with evidence. Tick F002 in `docs/tasks.md` only when every AC passes.
 - **Files:** `verification-log.md`, `docs/tasks.md`
 - **Prerequisites:** T17
 - **Requirements:** AC-41; all
 - **Acceptance criteria:** clean-tree checks green; branch CI green; dispatched stack run green; AC table complete.
 - **Verification:** in the exported tree: `cd frontend && npm ci && npm run build && npm test && npm run lint && npm run format:check && npx playwright test --workers=2`; `cargo test --manifest-path rust/ink-brush/Cargo.toml`; `docker compose up --build --wait` + stack specs; after push: `gh run list --limit 3`, `gh run view <id>`.
 - **Commit:** `docs(docs): mark document and raster engine complete`
+- **Status:** done. Clean-export checks pass; branch CI 50956366300 and the dispatched stack run 50956386521 on `e7d8e17` are green. Merge waits for G3 (user approval).
 
 ## 4. Traceability
 

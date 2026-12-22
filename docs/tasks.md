@@ -18,7 +18,7 @@ Each top-level checkbox represents one specification. The nested scope items pre
   - Backend Foundation: Spring Boot, PostgreSQL, Flyway, MinIO, Docker, API conventions. (Original F001)
   - Frontend Service Integration: Replaceable API clients, mock adapters, error handling. (Original F002)
 
-- [ ] **F002 — Document and Raster Rendering Engine**
+- [x] **F002 — Document and Raster Rendering Engine**
   - Document Engine: Document model, dimensions, layers, metadata, editing commands. (Original F003)
   - Raster Rendering Engine: Raster storage, compositing, canvas rendering, incremental updates. (Original F004)
 
