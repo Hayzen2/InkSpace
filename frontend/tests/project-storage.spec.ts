@@ -709,6 +709,23 @@ test.describe('storage problems', () => {
     await card(p, 'Project 7').getByRole('button').first().click()
     await isSaved(p)
     expect(await seen()).toEqual({ reads: 1, writes: 0 })
+    await menu(p, 'Library')
+    await card(p, 'Project 8').getByRole('button').first().click()
+    await expect(title(p, 'Close Project 8')).toBeVisible()
+    expect(await seen()).toEqual({ reads: 2, writes: 0 })
+    await button(p, 'Project 7').click()
+    await expect(button(p, 'Project 7')).toHaveAttribute('aria-pressed', 'true')
+    expect(await seen()).toEqual({ reads: 3, writes: 0 })
+    await menu(p, 'Mock cloud')
+    await button(p, 'Sign in to demo').click()
+    await p.getByLabel('Email').fill('artist@example.com')
+    await button(p, 'Sign in to demo').last().click()
+    await expect(p.getByRole('dialog')).toContainText('Demo account')
+    await p.keyboard.press('Escape')
+    await menu(p, 'Mock cloud')
+    await button(p, 'Simulate upload').click()
+    await expect(p.getByRole('dialog')).toContainText('Mock · Simulated')
+    expect(await seen()).toEqual({ reads: 4, writes: 0 })
   })
 
   test('a newer database is never changed', async ({ page: p, context }) => {
@@ -939,6 +956,39 @@ test.describe('storage problems', () => {
     // The write that had no answer landed once, for its own project.
     const late = rows.find((r) => r.id === before.id)!
     expect(late.revision).not.toBe(before.revision)
+  })
+
+  test('reloading asks first while a write has no answer', async ({
+    page: p,
+    context,
+  }) => {
+    await startDrawing(p)
+    await p.goto('/ink.svg')
+    const tool = await outside(context)
+    const release = await holdProjectChanges(tool)
+    await p.clock.install()
+    await p.goto('/')
+    await button(p, 'Start drawing').click()
+    await draw(p)
+    await p.clock.runFor(12000)
+    await expect(status(p)).toHaveText('Storage is not responding')
+    await menu(p, 'Library')
+    const box = dialog(p, 'Changes not saved')
+    await button(box, 'Leave without saving').click()
+    await p.evaluate(() => Object.assign(window, { sameVisit: true }))
+    await button(p, 'Reload').click()
+    await p.clock.runFor(11000)
+    await expect(box.getByRole('alert')).toContainText('not responding')
+    await button(box, 'Keep drawing').click()
+    await expect(box).toHaveCount(0)
+    expect(await p.evaluate(() => 'sameVisit' in window)).toBe(true)
+
+    await button(p, 'Reload').click()
+    // Once the write has ended, nothing would be lost any more.
+    const reloaded = p.waitForEvent('load')
+    await release()
+    await reloaded
+    expect(await storedProjects(tool)).toHaveLength(2)
   })
 
   test('newer changes are saved once when the answer arrives', async ({
