@@ -86,6 +86,8 @@ export interface RasterFactory {
   // The display canvas belongs to the renderer, not the factory, but it
   // takes memory too, so the renderer reports its size here.
   setDisplayBytes(bytes: number): void
+  // Called whenever live or display bytes change.
+  onChange: (() => void) | null
   readonly live: number
   readonly liveBytes: number
   readonly displayBytes: number
@@ -161,6 +163,7 @@ export function createRasterFactory(options: {
     const bytes = bytesOf(width, height)
     live++
     liveBytes += bytes
+    factory.onChange?.()
     let released = false
     const guard = () => {
       if (released) throw new Error('This raster was released')
@@ -187,6 +190,7 @@ export function createRasterFactory(options: {
         live--
         liveBytes -= bytes
         canvas.width = canvas.height = 0
+        factory.onChange?.()
       },
     }
   }
@@ -249,7 +253,7 @@ export function createRasterFactory(options: {
     }
   }
 
-  return {
+  const factory: RasterFactory = {
     create,
     estimate,
     check(request, opts = {}) {
@@ -258,8 +262,11 @@ export function createRasterFactory(options: {
       return e
     },
     setDisplayBytes(bytes: number) {
+      if (displayBytes === bytes) return
       displayBytes = bytes
+      factory.onChange?.()
     },
+    onChange: null,
     get live() {
       return live
     },
@@ -271,6 +278,7 @@ export function createRasterFactory(options: {
     },
     budget: options.budget,
   }
+  return factory
 }
 
 export function createCanvasRasterFactory(budget: number): RasterFactory {

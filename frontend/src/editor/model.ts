@@ -71,7 +71,13 @@ export function denormalizeLayer(layer: NormalizedLayer): SavedLayer {
   return saved
 }
 
-export function blankDocument(): DrawingDocument {
+// A new drawing: one empty layer. The background belongs to the document,
+// so the layer itself always starts transparent.
+export function blankDocument(
+  settings: Partial<
+    Pick<DrawingDocument, 'title' | 'width' | 'height' | 'dpi' | 'background'>
+  > = {},
+): DrawingDocument {
   return {
     version: 1,
     id: crypto.randomUUID(),
@@ -87,6 +93,7 @@ export function blankDocument(): DrawingDocument {
         png: '',
       },
     ],
+    ...settings,
   }
 }
 
