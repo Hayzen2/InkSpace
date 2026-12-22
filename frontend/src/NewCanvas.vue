@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import Dropdown from './Dropdown.vue'
-import { computed, ref, reactive, nextTick, onMounted, onUnmounted } from 'vue'
+import {
+  computed,
+  ref,
+  reactive,
+  shallowRef,
+  watch,
+  nextTick,
+  onMounted,
+  onUnmounted,
+} from 'vue'
 import {
   Search,
   Check,
@@ -21,14 +30,32 @@ import {
   categories,
   resolutions,
   units,
-  convert,
   inspect,
   ratio,
-  type Unit,
+  sizeText,
   type Category,
   type Preset,
   type CanvasSetup,
 } from './editor/canvas'
+import {
+  canLock,
+  check,
+  edited,
+  fromPreset,
+  orient,
+  orientation,
+  printSize,
+  sameSettings,
+  setDpi,
+  setSide,
+  setUnit,
+  settings,
+  shownText,
+  swap,
+  toggleLock,
+  type Axis,
+  type CanvasDraft,
+} from './editor/canvas-draft'
 import { busy, tell } from './lib/studio'
 import './creation.css'
 
@@ -45,9 +72,11 @@ const emit = defineEmits<{
 const name = ref('Untitled illustration'),
   category = ref<Category>('Illustration'),
   query = ref('')
-const draft = reactive({ ...catalog[0] }),
-  selected = ref(draft.id),
-  lock = ref(0)
+const draft = shallowRef(fromPreset(catalog[0]))
+// What the number fields contain. While someone types, their text is left
+// alone: writing the parsed number back would turn "1.0" into "1" before
+// they reach "1.05".
+const text = reactive({ width: '', height: '', dpi: '' })
 const projectName = ref<HTMLInputElement>(),
   search = ref<HTMLInputElement>(),
   presetName = ref<HTMLInputElement>()
@@ -62,11 +91,21 @@ const bg = computed(() =>
       ? 'transparent'
       : color.value,
 )
-const metrics = computed(() => inspect(draft))
+watch(bg, (background) => (draft.value = { ...draft.value, background }), {
+  flush: 'sync',
+})
+const metrics = computed(() => check(draft.value))
 const invalid = computed(
   () =>
     metrics.value.error || (!name.value.trim() ? 'Enter a project name.' : ''),
 )
+// Links the field at fault to the message in the footer.
+const fault = (field: 'name' | 'width' | 'height' | 'dpi') =>
+  (metrics.value.error ? metrics.value.field : 'name') === field &&
+  invalid.value
+    ? { 'aria-invalid': true, 'aria-describedby': 'canvas-problem' }
+    : {}
+const facing = computed(() => orientation(draft.value))
 const customDpi = ref(false)
 const inputDpi = ref<HTMLInputElement>()
 const problem = ref('')
@@ -115,15 +154,17 @@ const list = computed(() => {
     [
       p.name,
       p.category,
-      p.width + ' × ' + p.height,
-      p.unit,
-      ratio(p.width, p.height),
+      sizeText(p),
+      p.heightUnit ? '' : ratio(p.width, p.height),
     ]
       .join(' ')
       .toLowerCase()
       .includes(term),
   )
 })
+const rows = computed(() =>
+  list.value.map((p, i) => ({ p, i, size: inspect(p) })),
+)
 const editor = ref<HTMLDialogElement>()
 const operation = ref<'Save' | 'Rename' | 'Delete' | ''>(''),
   target = ref<Preset>(),
@@ -137,54 +178,56 @@ const labelError = computed(() =>
     ? 'This name is already in use.'
     : '',
 )
-const match = computed(() =>
-  [...catalog, ...saved.value, ...recent.value].find(
-    (p) => p.id === selected.value,
-  ),
+const base = computed(() => draft.value.base)
+const changed = computed(() => edited(draft.value))
+// Entries of the recent list can share an id, so the settings count too.
+const active = (p: Preset) =>
+  !changed.value && base.value?.id === p.id && sameSettings(p, base.value)
+const CUSTOM = 'Custom size'
+const displayName = computed(() => {
+  const from = base.value?.name ?? CUSTOM
+  return changed.value && from !== CUSTOM ? from + ', edited' : from
+})
+const guidance = computed(() =>
+  base.value?.note && !changed.value
+    ? base.value.note
+    : base.value?.category === 'Comic & Manga'
+      ? 'Print-safe areas, trim and bleed guides are planned.'
+      : '',
 )
-function active(p: Preset) {
-  return (
-    selected.value === p.id &&
-    draft.width === p.width &&
-    draft.height === p.height &&
-    draft.dpi === p.dpi &&
-    draft.unit === p.unit &&
-    bg.value === p.background
-  )
+function show(axis?: Axis) {
+  for (const a of axis ? [axis] : (['width', 'height'] as const))
+    text[a] = shownText(draft.value, a)
 }
-const displayName = computed(() => match.value?.name || 'Custom size')
-const comic = computed(() => draft.category === 'Comic & Manga')
+function change(next: CanvasDraft) {
+  draft.value = next
+  show()
+}
 function choose(p: Preset) {
-  Object.assign(draft, p)
-  selected.value = p.id
-  lock.value = 0
-  mode.value =
-    p.background === 'transparent'
-      ? 'Transparent'
-      : p.background === '#ffffff'
-        ? 'White'
-        : 'Custom'
-  if (mode.value === 'Custom') color.value = p.background
+  change(fromPreset(p))
+  text.dpi = String(p.dpi)
+  if (p.background === 'transparent') mode.value = 'Transparent'
+  else if (p.background.toLowerCase() === '#ffffff') mode.value = 'White'
+  else {
+    color.value = p.background
+    mode.value = 'Custom'
+  }
   customDpi.value = !resolutions.includes(p.dpi)
   if (expanded.value) {
     expanded.value = false
     nextTick(() => picker.value?.focus())
   }
 }
-function edit(axis: 'width' | 'height', e: Event) {
-  const value = (e.target as HTMLInputElement).valueAsNumber
-  draft[axis] = value
-  selected.value = ''
-  if (lock.value && value > 0) {
-    const other = axis === 'width' ? value / lock.value : value * lock.value
-    draft[axis === 'width' ? 'height' : 'width'] =
-      draft.unit === 'px' ? Math.round(other) : Number(other.toFixed(8))
-  }
+function edit(axis: Axis, e: Event) {
+  const input = e.target as HTMLInputElement
+  text[axis] = input.value
+  draft.value = setSide(draft.value, axis, input.valueAsNumber)
+  show(axis === 'width' ? 'height' : 'width')
 }
-function changeUnit(unit: Unit) {
-  for (const k of ['width', 'height'] as const)
-    draft[k] = convert(draft[k], draft.unit, unit, draft.dpi)
-  draft.unit = unit
+function editDpi(e: Event) {
+  const input = e.target as HTMLInputElement
+  text.dpi = input.value
+  change(setDpi(draft.value, input.valueAsNumber))
 }
 const dpiOptions = [...resolutions.map(String), 'custom']
 const dpiLabels = Object.fromEntries(
@@ -192,15 +235,10 @@ const dpiLabels = Object.fromEntries(
 )
 function resolution(value: string) {
   customDpi.value = value === 'custom'
-  if (!customDpi.value) draft.dpi = Number(value)
-  else nextTick(() => inputDpi.value?.select())
-}
-function swap() {
-  const { width, height } = draft
-  draft.width = height
-  draft.height = width
-  if (lock.value) lock.value = 1 / lock.value
-  selected.value = ''
+  if (!customDpi.value) {
+    text.dpi = value
+    change(setDpi(draft.value, Number(value)))
+  } else nextTick(() => inputDpi.value?.select())
 }
 function manage(action: typeof operation.value, p?: Preset) {
   operation.value = action
@@ -217,11 +255,12 @@ function closeEditor() {
   operation.value = ''
 }
 function current(): Preset {
+  const from = changed.value ? null : base.value
   return {
-    ...draft,
-    name: displayName.value,
-    background: bg.value,
-    id: selected.value || 'custom',
+    ...settings(draft.value),
+    id: from?.id ?? 'custom',
+    name: from?.name ?? CUSTOM,
+    category: base.value?.category ?? 'Custom',
   }
 }
 function update() {
@@ -235,7 +274,7 @@ function update() {
     )
       return
     saved.value = saved.value.filter((p) => p.id !== old.id)
-    if (selected.value === old.id) selected.value = ''
+    if (base.value?.id === old.id) draft.value = { ...draft.value, base: null }
   } else {
     if (!label.value.trim() || labelError.value) return
     const preset = {
@@ -248,7 +287,8 @@ function update() {
       : [preset, ...saved.value]
     if (!store(savedKey, updated)) return
     saved.value = updated
-    if (!old) selected.value = preset.id
+    if (!old || base.value?.id === old.id)
+      draft.value = { ...draft.value, base: preset }
   }
   if (old) {
     const updated =
@@ -276,20 +316,12 @@ function submit() {
     name.value.trim(),
     width,
     height,
-    { dpi: draft.dpi, background: bg.value },
+    { dpi: draft.value.dpi, background: bg.value },
     () => {
       const items = [
         preset,
         ...recent.value.filter(
-          (p) =>
-            !(
-              p.id === preset.id &&
-              p.width === preset.width &&
-              p.height === preset.height &&
-              p.unit === preset.unit &&
-              p.dpi === preset.dpi &&
-              p.background === preset.background
-            ),
+          (p) => p.id !== preset.id || !sameSettings(p, preset),
         ),
       ].slice(0, 8)
       if (!store(recentKey, items)) tell(problem.value)
@@ -316,6 +348,7 @@ function fitKeyboard() {
   if (!host || !viewport || viewport.scale !== 1) return
   host.style.setProperty('--visible-height', viewport.height + 'px')
 }
+choose(catalog[0])
 onMounted(() => {
   if (!touch) projectName.value?.select()
   fitKeyboard()
@@ -352,8 +385,15 @@ onUnmounted(() =>
           v-model="category"
           @update:model-value="query = ''"
         />
+        <p class="found" role="status">
+          {{ query.trim() ? `Presets found: ${list.length}` : '' }}
+        </p>
         <div class="preset-rows" role="group" aria-label="Canvas presets">
-          <div v-for="(p, i) in list" :key="p.id + i" class="preset-line">
+          <div
+            v-for="{ p, i, size } in rows"
+            :key="p.id + i"
+            class="preset-line"
+          >
             <button
               type="button"
               :aria-label="p.name"
@@ -364,22 +404,21 @@ onUnmounted(() =>
               <span class="shape"
                 ><i
                   :style="{
-                    aspectRatio: p.width + '/' + p.height,
-                    width: p.width >= p.height ? '100%' : 'auto',
-                    height: p.width < p.height ? '100%' : 'auto',
+                    aspectRatio: size.width + '/' + size.height,
+                    width: size.width >= size.height ? '100%' : 'auto',
+                    height: size.width < size.height ? '100%' : 'auto',
                   }"
               /></span>
               <span
                 ><strong>{{ p.name }}</strong
                 ><small :id="'dimensions-' + i"
-                  >{{ p.width }} × {{ p.height }} {{ p.unit }} ·
-                  {{ p.dpi }} DPI</small
+                  >{{ sizeText(p) }} · {{ p.dpi }} DPI</small
                 >
-                <small v-if="inspect(p).error" class="warn"
+                <small v-if="size.error" class="warn"
                   >Over size limit</small
                 ></span
               >
-              <TriangleAlert v-if="inspect(p).error" class="warn" /><Check
+              <TriangleAlert v-if="size.error" class="warn" /><Check
                 v-else-if="active(p)"
               />
             </button>
@@ -421,6 +460,7 @@ onUnmounted(() =>
             maxlength="100"
             v-model="name"
             aria-label="Project name"
+            v-bind="fault('name')"
         /></label>
         <div class="proof">
           <div class="proof-stage">
@@ -451,6 +491,7 @@ onUnmounted(() =>
                 >{{ metrics.mib < 0.01 ? '<0.01' : metrics.mib.toFixed(2) }} MiB
                 / layer</span
               >
+              <span>{{ printSize(draft) }} at {{ draft.dpi }} DPI</span>
             </template>
             <strong v-else>Check canvas size</strong>
           </div>
@@ -462,17 +503,19 @@ onUnmounted(() =>
               min="0"
               step="any"
               inputmode="decimal"
-              :value="Number.isFinite(draft.width) ? draft.width : ''"
+              :value="text.width"
+              v-bind="fault('width')"
               @input="edit('width', $event)"
+              @blur="show('width')"
           /></label>
           <button
             type="button"
             title="Lock aspect ratio"
-            :aria-pressed="!!lock"
-            :disabled="!(draft.width > 0 && draft.height > 0)"
-            @click="lock = lock ? 0 : draft.width / draft.height"
+            :aria-pressed="!!draft.ratio"
+            :disabled="!canLock(draft)"
+            @click="draft = toggleLock(draft)"
           >
-            <Link2 v-if="lock" /><Unlink2 v-else />
+            <Link2 v-if="draft.ratio" /><Unlink2 v-else />
           </button>
           <label
             >Height<input
@@ -480,8 +523,10 @@ onUnmounted(() =>
               min="0"
               step="any"
               inputmode="decimal"
-              :value="Number.isFinite(draft.height) ? draft.height : ''"
+              :value="text.height"
+              v-bind="fault('height')"
               @input="edit('height', $event)"
+              @blur="show('height')"
           /></label>
           <label
             >Units<Dropdown
@@ -490,7 +535,7 @@ onUnmounted(() =>
               :labels="{ in: 'inches' }"
               :model-value="draft.unit"
               :disabled="!(draft.dpi > 0)"
-              @update:model-value="changeUnit"
+              @update:model-value="(unit) => change(setUnit(draft, unit))"
           /></label>
         </div>
         <div class="resolution">
@@ -508,8 +553,10 @@ onUnmounted(() =>
               type="number"
               step="any"
               min="0"
-              v-model.number="draft.dpi"
+              :value="text.dpi"
               aria-label="Custom DPI"
+              v-bind="fault('dpi')"
+              @input="editDpi"
           /></label>
           <div>
             <b>Orientation</b>
@@ -517,20 +564,24 @@ onUnmounted(() =>
               <button
                 type="button"
                 title="Portrait orientation"
-                :aria-pressed="draft.height > draft.width"
-                @click="draft.width > draft.height && swap()"
+                :aria-pressed="facing === 'portrait'"
+                @click="change(orient(draft, 'portrait'))"
               >
                 <RectangleVertical />
               </button>
               <button
                 type="button"
                 title="Landscape orientation"
-                :aria-pressed="draft.width > draft.height"
-                @click="draft.height > draft.width && swap()"
+                :aria-pressed="facing === 'landscape'"
+                @click="change(orient(draft, 'landscape'))"
               >
                 <RectangleHorizontal />
               </button>
-              <button type="button" title="Swap width and height" @click="swap">
+              <button
+                type="button"
+                title="Swap width and height"
+                @click="change(swap(draft))"
+              >
                 <ArrowLeftRight />
               </button>
             </div>
@@ -572,11 +623,16 @@ onUnmounted(() =>
             />
           </div>
         </div>
-        <p v-if="comic">Print-safe areas, trim and bleed guides are planned.</p>
+        <p v-if="guidance">{{ guidance }}</p>
       </form>
     </div>
     <div class="maker-bottom">
-      <p role="alert" v-if="invalid || problem" class="problem">
+      <p
+        id="canvas-problem"
+        role="alert"
+        v-if="invalid || problem"
+        class="problem"
+      >
         {{ invalid || problem }}
       </p>
       <p v-else-if="metrics.mib >= 32" class="warn" role="status">

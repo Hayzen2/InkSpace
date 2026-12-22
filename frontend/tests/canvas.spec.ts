@@ -323,3 +323,113 @@ test('motion respects preference and edits keep a stable preview and footer', as
   await button(p, 'Cancel').click()
   await expect(dialog).toHaveCount(0)
 })
+
+test('looking at a size in another unit never changes it', async ({
+  page: p,
+}) => {
+  const width = field(p, 'Width'),
+    height = field(p, 'Height')
+  await choose(p, 'Preset category', 'Print')
+  await button(p, 'A4').click()
+  await expect(p.getByText('210 × 297 mm at 300 DPI')).toBeVisible()
+  await choose(p, 'Units', 'px')
+  await expect(width).toHaveValue('2480')
+  await expect(p.getByText('209.97 × 297.01 mm at 300 DPI')).toBeVisible()
+  await choose(p, 'Units', 'inches')
+  await expect(width).toHaveValue('8.2677')
+  // Entering and leaving a field changes nothing either.
+  await width.focus()
+  await height.focus()
+  await choose(p, 'Units', 'mm')
+  await expect(width).toHaveValue('210')
+  await expect(height).toHaveValue('297')
+  // Editing one side leaves the other exactly as it was entered.
+  await choose(p, 'Units', 'inches')
+  await width.fill('8')
+  await expect(p.getByText('2400 × 3508 px')).toBeVisible()
+  await choose(p, 'Units', 'mm')
+  await expect(height).toHaveValue('297')
+  // With pixels shown, a new resolution keeps the pixels.
+  await button(p, 'A4').click()
+  await choose(p, 'Units', 'px')
+  await choose(p, 'Resolution', '150 DPI')
+  await expect(p.getByText('2480 × 3508 px')).toBeVisible()
+  // Nothing is created while settings change.
+  await expect(p.locator('canvas')).not.toHaveAttribute('width')
+  await p.keyboard.press('Escape')
+  await expect(p.getByText('Red Fuji')).toBeVisible()
+})
+
+test('sizes can be typed digit by digit and stay exact', async ({
+  page: p,
+}) => {
+  const width = field(p, 'Width')
+  await choose(p, 'Units', 'inches')
+  await width.fill('')
+  await width.pressSequentially('8.05')
+  await expect(width).toHaveValue('8.05')
+  await width.fill('')
+  await width.pressSequentially('8.12345')
+  await expect(width).toHaveValue('8.12345')
+  await field(p, 'Height').click()
+  await expect(width).toHaveValue('8.12345')
+  // 0.3 mm at 127 DPI is 1.5 px, which rounds to 2.
+  await choose(p, 'Units', 'mm')
+  await choose(p, 'Resolution', 'Custom')
+  await field(p, 'Custom DPI').fill('127')
+  await width.fill('0.3')
+  await field(p, 'Height').fill('0.3')
+  await expect(p.getByText('2 × 2 px')).toBeVisible()
+  await choose(p, 'Units', 'inches')
+  await expect(width).toHaveValue('0.0118')
+  await expect(p.getByText('2 × 2 px')).toBeVisible()
+  await choose(p, 'Units', 'mm')
+  await expect(width).toHaveValue('0.3')
+})
+
+test('messages are linked to the field they are about', async ({ page: p }) => {
+  const alert = p.getByRole('alert')
+  const cases: [string, string, string, string][] = [
+    ['Width', '', 'Enter a width.', '1280'],
+    ['Height', '2.5', 'Height in pixels must be a whole number.', '800'],
+    ['Project name', '  ', 'Enter a project name.', 'Sketch'],
+  ]
+  for (const [name, bad, message, good] of cases) {
+    await field(p, name).fill(bad)
+    await expect(alert).toHaveText(message)
+    await expect(field(p, name)).toHaveAttribute('aria-invalid', 'true')
+    await expect(field(p, name)).toHaveAccessibleDescription(message)
+    await expect(p.locator('[aria-invalid=true]')).toHaveCount(1)
+    await field(p, name).fill(good)
+    await expect(alert).toHaveCount(0)
+    await expect(p.locator('[aria-invalid=true]')).toHaveCount(0)
+  }
+  await choose(p, 'Resolution', 'Custom')
+  await field(p, 'Custom DPI').fill('2401')
+  await expect(field(p, 'Custom DPI')).toHaveAccessibleDescription(
+    'Enter a DPI from 1 to 2400.',
+  )
+})
+
+test('edited presets, the B4 draft and search results are described', async ({
+  page: p,
+}) => {
+  await field(p, 'Search presets').fill('manga')
+  await expect(p.getByText('Presets found: 6')).toBeAttached()
+  await button(p, 'Manga draft · B4').click()
+  await expect(p.getByText(/Draft resolution/)).toBeVisible()
+  await expect(p.getByText('2428 × 3439 px')).toBeVisible()
+  await field(p, 'Search presets').fill('square')
+  await button(p, 'Square').click()
+  await expect(button(p, 'Square')).toHaveAttribute('aria-pressed', 'true')
+  await field(p, 'Width').fill('64')
+  await expect(button(p, 'Square')).toHaveAttribute('aria-pressed', 'false')
+  await expect(p.locator('.preset-toggle strong')).toHaveText('Square, edited')
+  await create(p).click()
+  await expect(p.getByText('Saved locally')).toBeVisible()
+  await button(p, 'New canvas').click()
+  await choose(p, 'Preset category', 'Recent')
+  await button(p, 'Custom size').click()
+  await expect(field(p, 'Width')).toHaveValue('64')
+  await expect(button(p, 'Square')).toHaveCount(0)
+})

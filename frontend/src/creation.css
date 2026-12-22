@@ -66,6 +66,17 @@ dialog.creation {
   margin: 0;
   font-weight: 570;
 }
+.creation .maker input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+/* Read out by screen readers only. */
+.found {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .maker .preset-toggle {
   display: none;
 }
