@@ -24,6 +24,8 @@ See `README.md` for how to run the app.
 | Full-stack smoke | with the stack up: `cd frontend && PLAYWRIGHT_BASE_URL=http://127.0.0.1:5173 npx playwright test tests/stack --project=chromium --workers=2` |
 | Engine performance (opt-in) | after `npm run build`: `cd frontend && PERF=1 npx playwright test tests/perf --project=chromium --workers=1` |
 | Compatibility with an older build (opt-in) | serve the older build, then `cd frontend && COMPAT_BASE_URL=http://127.0.0.1:<port> npx playwright test tests/compat.spec.ts --workers=2` |
+| Earlier builds next to this one (opt-in) | serve this build first with `node tests/test-support/build-server.mjs <port> current=dist <name>=<dist> …`, then `cd frontend && EARLIER_BUILDS_URL=http://127.0.0.1:<port> EARLIER_BUILDS=<name>,… npx playwright test tests/earlier-builds.spec.ts --workers=2` |
+| Library startup times (opt-in) | after `npm run build`: `cd frontend && PERF=1 PERF_STARTS=10 npx playwright test tests/perf/library-startup.spec.ts --project=firefox --workers=1` |
 | Full stack | `docker compose up --build` |
 
 ## Readability
@@ -103,7 +105,9 @@ Pure logic changes with Vitest coverage, and backend-only or Rust-only changes, 
 | Library and gallery layout stability | `stability` |
 | API client, service adapters, backend status in the Mock cloud dialog, offline drawing without a backend | `foundation` |
 | Drawing engine: compositing, partial redraws, stroke regions, coordinates, memory budget, open and save ordering | `engine` |
-| Project file format or how documents are saved | `engine`, plus the opt-in `compat` run against the previous build |
+| Project files: import, export, limits, damaged files | `project-files`, `engine`, plus the opt-in `compat` run against the previous build |
+| Project storage: saving, several tabs, moving earlier projects, storage failures, the library list | `project-storage`, `engine`, plus the opt-in `earlier-builds` run when the database changes |
+| Conflict, leave, import and large-project dialogs, library notices | `project-dialogs` |
 | Engine rendering or memory performance | the opt-in `tests/perf` workloads (one worker) |
 | Any visible layout change | `visual` (chromium only) |
 
