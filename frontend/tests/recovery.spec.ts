@@ -28,7 +28,12 @@ test('stable editor frames with motion enabled', async ({ page }) => {
     page.getByRole('button', { name: 'Layer 1', exact: true }),
   ).toBeVisible()
   await expect(page.getByText('Saved locally')).toBeVisible()
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
+    // "Saved locally" can be in the page before it is painted, and painting it
+    // moves the text. The second frame starts after that paint.
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    )
     const canvas = document.querySelector('canvas')!
     const ctx = canvas.getContext('2d')!
     const sample = () => ctx.getImageData(680, 620, 1, 1).data.join(',')
