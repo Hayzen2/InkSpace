@@ -309,14 +309,16 @@ export type ChangeResult =
   | { ok: true; saved: Preset[]; preset: Preset | null }
   | { ok: false; reason: Refusal; message: string; saved: Preset[] | null }
 
+// changed: another tab committed a change. blocked: opening waits for another tab.
+createPresetStore(hooks: { changed(): void; blocked(): void }): PresetStore
+
 export interface PresetStore {
-  read(): Promise<{ saved: Preset[]; problem: string }>
+  read(): Promise<{ saved: Preset[] | null; problem: string }> // null: not known
   add(name, settings, category): Promise<ChangeResult>
   rename(seen: Preset, name): Promise<ChangeResult>
   update(seen: Preset, settings): Promise<ChangeResult>
   remove(seen: Preset): Promise<ChangeResult>
-  onChange(listener): () => void  // committed changes in other tabs
-  close(): void
+  close(): Promise<void>          // after running changes have finished
 }
 ```
 
@@ -340,7 +342,7 @@ channel?.postMessage('changed')
 - **Reading entries.** An entry is unreadable if a field is missing or invalid, its id repeats, or `v` is above 1. An unknown category is shown as "Custom". Presets over the canvas limit are readable.
 - **Names** are normalized (NFC, trimmed, single spaces) and compared in lower case, inside the transaction.
 - **Other tabs.** A `BroadcastChannel` message after the commit makes open dialogs read again. It carries no data. Without the API, a dialog is still safe, only not refreshed until its next action or opening.
-- **Blocked or closed.** If the open is blocked, the dialog says that other Inkspace tabs should be closed; the open continues when they are. If a later version upgrades the database, this connection closes itself and further changes report that the page must be reloaded.
+- **Blocked or closed.** If the open is blocked, the dialog says that other Inkspace tabs should be closed; the open continues when they are. If a later version upgrades the database, this connection closes itself and further changes report that the page must be reloaded. Dexie would reopen the newer database without an error, so the store compares the database's version with its own before every transaction.
 
 ### 6.4 Moving earlier presets
 
