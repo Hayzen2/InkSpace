@@ -25,18 +25,26 @@ const emit = defineEmits<{
 // The notice that led here says the same.
 notice.value = ''
 
-const other = computed(() => binding.value?.current)
+// A stored copy gives the document another binding, which has no conflict.
+const refused = binding.value
+const other = computed(() => refused?.current)
 const failure = ref('')
 const copying = ref(false)
 
+let finished = false
+function finish(outcome: CopyOutcome) {
+  // Repeated attempts share one copy and end together.
+  if (finished || outcome === 'damaged') return
+  finished = true
+  if (outcome === 'copied') notify('Saved as a copy.')
+  emit('choose', 'retry')
+}
 async function saveCopy() {
   failure.value = ''
   copying.value = true
+  const copy = props.copy()
   try {
-    const outcome = await answerInTime(props.copy(), () => {})
-    if (outcome === 'damaged') return
-    if (outcome === 'copied') notify('Saved as a copy.')
-    emit('choose', 'retry')
+    finish(await answerInTime(copy, () => void copy.then(finish, () => {})))
   } catch (error) {
     failure.value = (error as Error).message
   } finally {

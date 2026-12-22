@@ -31,7 +31,7 @@ const READ_BYTES = 256 * 1024
 export const INPUT_PIECE_BYTES = 4 * 1024
 // The decompressor keeps input until it can use it, 64 KiB at most. Input beyond
 // that without output comes after the end of the data.
-const MAX_IDLE_BYTES = 128 * 1024
+export const MAX_IDLE_BYTES = 128 * 1024
 
 export const BROKEN_ARCHIVE =
   'Unable to read this project archive. The file may be incomplete or damaged.'

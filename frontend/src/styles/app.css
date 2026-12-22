@@ -711,6 +711,16 @@ dialog label input:not([type='checkbox']) {
   border-radius: 6px;
   animation: fade var(--medium);
 }
+/* Hidden at first, because it is usually over at once. This is a delay and no motion,
+   so it also applies when motion is reduced. */
+.toast.patient {
+  animation: appear 500ms step-end !important;
+}
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
 .toast button {
   --hot: color-mix(in srgb, var(--bg) 14%, transparent);
   --down: color-mix(in srgb, var(--bg) 22%, transparent);

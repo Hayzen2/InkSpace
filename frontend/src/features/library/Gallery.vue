@@ -57,9 +57,13 @@ const visible = computed(() => {
         : (b.updatedAt - a.updatedAt) * (order.value === 'Newest' ? 1 : -1),
     )
 })
-const showsWait = computed(
-  () => props.wait && tab.value !== 'Samples' && !props.items.length,
-)
+// In place of an empty list. Beside a list, the app shows a notice instead, so the
+// projects do not move.
+const showsWait = computed(() => {
+  if (!props.wait) return false
+  if (props.home) return !props.items.length
+  return ['Recent', 'Local'].includes(tab.value) && !visible.value.length
+})
 </script>
 <template>
   <main class="gallery">
