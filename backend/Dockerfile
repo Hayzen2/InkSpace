@@ -7,6 +7,10 @@ RUN mvn -q -DskipTests package
 
 FROM eclipse-temurin:25-jre
 WORKDIR /app
+# The container health check calls curl, which this base image does not include.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 RUN useradd -r -u 10001 appuser
 COPY --from=build /app/target/*.jar app.jar
 USER appuser
