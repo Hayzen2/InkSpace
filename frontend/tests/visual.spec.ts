@@ -1,4 +1,19 @@
 import { test, expect } from '@playwright/test'
+import {
+  holdProjectChanges,
+  storeProject,
+  storedProjects,
+} from './test-support/project-database'
+import {
+  button,
+  dialog,
+  draw,
+  menu,
+  openLibrary,
+  startDrawing,
+  status,
+} from './test-support/studio-actions'
+
 for (const [width, height] of [
   [1920, 1080],
   [1440, 900],
@@ -73,3 +88,49 @@ for (const [width, height] of [
     }
   })
 }
+
+for (const [width, height, colorScheme] of [
+  [1440, 900, 'light'],
+  [390, 844, 'dark'],
+] as const)
+  test('stored project states ' + width, async ({ page: p, context }) => {
+    await p.setViewportSize({ width, height })
+    await p.emulateMedia({ colorScheme })
+    const shot = (label: string) =>
+      expect(p).toHaveScreenshot(`${width}-${label}.png`, {
+        animations: 'disabled',
+        maxDiffPixelRatio: 0.001,
+        // Its text holds a local date.
+        mask: [p.getByText('Another tab saved')],
+      })
+    await startDrawing(p)
+    const [{ id, title }] = await storedProjects(p)
+    await storeProject(p, { id, title }, new Uint8Array([0]))
+    await draw(p)
+    await expect(status(p)).toHaveText('Changed in another tab')
+    await button(status(p), 'Changed in another tab').click()
+    await expect(dialog(p, 'Changed in another tab')).toBeVisible()
+    await shot('save-conflict')
+
+    await startDrawing(p)
+    await p.evaluate(() => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException('Full', 'QuotaExceededError')
+      }
+    })
+    await draw(p)
+    await menu(p, 'Library')
+    await expect(dialog(p, 'Changes not saved')).toBeVisible()
+    await shot('leave-unsaved')
+
+    // Without this, the browser would ask about the unsaved drawing.
+    await button(p, 'Leave without saving').click()
+    const tool = await context.newPage()
+    await tool.goto('/ink.svg')
+    await holdProjectChanges(tool)
+    await openLibrary(p)
+    await expect(p.getByText('is slow to open its storage')).toBeVisible({
+      timeout: 8000,
+    })
+    await shot('slow-storage')
+  })

@@ -1,4 +1,5 @@
-// A project saved by this build must open in an older build and look the same there.
+// A project saved by this build must open in an older build and look the same there,
+// and the other way round.
 // Runs only when COMPAT_BASE_URL points at a running older build.
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
@@ -125,48 +126,57 @@ async function source(p: Page) {
   return Buffer.from(zipSync({ 'project.json': strToU8(JSON.stringify(doc)) }))
 }
 
-test('a project saved by this build opens in the older build and looks the same', async ({
-  page: p,
-  browser,
-}, info) => {
-  const { viewport, locale, colorScheme, reducedMotion } = info.project.use
-  // This build: import the project, draw on the top layer, save it.
-  await startDrawing(p)
-  await importProject(p, await source(p), 160)
-  const box = (await canvas(p).boundingBox())!
-  await p.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.3)
-  await p.mouse.down()
-  await p.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.7, {
-    steps: 8,
-  })
-  await p.mouse.up()
-  await expect(p.getByText('Saved locally')).toBeVisible({ timeout: 15000 })
-  const saved = await exportProject(p)
-  const ours = await composite(p)
+for (const [from, to] of [
+  ['this build', 'the older build'],
+  ['the older build', 'this build'],
+])
+  test(`a project saved by ${from} opens in ${to} and looks the same`, async ({
+    page,
+    browser,
+  }, info) => {
+    const { viewport, locale, colorScheme, reducedMotion } = info.project.use
+    const older = await browser.newContext({
+      baseURL: process.env.COMPAT_BASE_URL,
+      viewport,
+      locale,
+      colorScheme,
+      reducedMotion,
+    })
+    const other = await older.newPage()
+    const problems: string[] = []
+    for (const tab of [page, other])
+      tab.on('pageerror', (e) => problems.push(e.message))
+    const [writer, reader] =
+      from === 'this build' ? [page, other] : [other, page]
 
-  // The older build opens the saved file.
-  const older = await browser.newContext({
-    baseURL: process.env.COMPAT_BASE_URL,
-    viewport,
-    locale,
-    colorScheme,
-    reducedMotion,
+    // Import a project, draw on the top layer, save it.
+    await startDrawing(writer)
+    await importProject(writer, await source(writer), 160)
+    const box = (await canvas(writer).boundingBox())!
+    await writer.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.3)
+    await writer.mouse.down()
+    await writer.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.7, {
+      steps: 8,
+    })
+    await writer.mouse.up()
+    await expect(writer.getByText('Saved locally')).toBeVisible({
+      timeout: 15000,
+    })
+    const saved = await exportProject(writer)
+    const written = await composite(writer)
+
+    await startDrawing(reader)
+    await importProject(reader, saved, 160)
+    const opened = await composite(reader)
+    let worst = 0
+    for (let i = 0; i < written.length; i++)
+      worst = Math.max(worst, Math.abs(written[i] - opened[i]))
+    expect(worst).toBeLessThanOrEqual(2)
+    // Every layer property survives a save by the reading build.
+    const strip = (layers: Layer[]) => layers.map((l) => ({ ...l, png: '' }))
+    expect(strip(layersOf(await exportProject(reader)))).toEqual(
+      strip(layersOf(saved)),
+    )
+    expect(problems).toEqual([])
+    await older.close()
   })
-  const q = await older.newPage()
-  const problems: string[] = []
-  q.on('pageerror', (e) => problems.push(e.message))
-  await startDrawing(q)
-  await importProject(q, saved, 160)
-  const theirs = await composite(q)
-  let worst = 0
-  for (let i = 0; i < ours.length; i++)
-    worst = Math.max(worst, Math.abs(ours[i] - theirs[i]))
-  expect(worst).toBeLessThanOrEqual(2)
-  // Every layer property survives the older build's own save.
-  const strip = (layers: Layer[]) => layers.map((l) => ({ ...l, png: '' }))
-  expect(strip(layersOf(await exportProject(q)))).toEqual(
-    strip(layersOf(saved)),
-  )
-  expect(problems).toEqual([])
-  await older.close()
-})

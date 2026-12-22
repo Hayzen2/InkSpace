@@ -3,6 +3,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { strFromU8, unzipSync } from 'fflate'
+import { storeProject, storedProjects } from '../test-support/project-database'
 
 const errors = new WeakMap<Page, string[]>()
 
@@ -189,6 +190,50 @@ test('writes stay paused while integrity is suspect', async ({ page: p }) => {
   const download = p.waitForEvent('download')
   await button(p, 'Download PNG').click()
   expect((await download).suggestedFilename()).toMatch(/\.png$/)
+})
+
+test('leaving a damaged document asks and writes nothing', async ({
+  page: p,
+}) => {
+  await draw(p, [0.3, 0.3], [0.6, 0.4])
+  await expect(p.getByText('Saved locally')).toBeVisible()
+  await arm(p, { put: 1, decode: true })
+  await draw(p, [0.3, 0.7], [0.6, 0.6])
+  await expect(p.getByText('Autosave paused')).toBeVisible()
+  await arm(p, { decode: false })
+  const before = await storedProjects(p)
+
+  await title(p, 'Studio menu').click()
+  await button(p, 'Library').click()
+  const leave = p.getByRole('dialog', { name: 'Changes not saved' })
+  await expect(leave.getByRole('alert')).toContainText('may be damaged')
+  await button(p, 'Keep drawing').click()
+  expect(await storedProjects(p)).toEqual(before)
+})
+
+test('a document that was changed elsewhere and is damaged offers no copy', async ({
+  page: p,
+}) => {
+  const [first] = await storedProjects(p)
+  const { id, title: name } = first
+  const elsewhere = { id, title: name, revision: 'elsewhere' }
+  await storeProject(p, elsewhere, new Uint8Array(first.file))
+  await draw(p, [0.3, 0.3], [0.6, 0.4])
+  await expect(button(p, 'Changed in another tab')).toBeVisible({
+    timeout: 10000,
+  })
+  await arm(p, { put: 1, decode: true })
+  await draw(p, [0.3, 0.7], [0.6, 0.6])
+  await arm(p, { decode: false })
+  await button(p, 'Autosave paused').click()
+  const conflict = p.getByRole('dialog', { name: 'Changed in another tab' })
+  await expect(conflict).toContainText('cannot be saved as a copy')
+  await expect(button(p, 'Save as a copy')).toHaveCount(0)
+  await expect(button(p, 'Open the other version')).toBeVisible()
+  const download = p.waitForEvent('download')
+  await button(p, 'Download project').click()
+  expect((await download).suggestedFilename()).toMatch(/\.inkproj$/)
+  expect((await storedProjects(p))[0].revision).toBe('elsewhere')
 })
 
 test('a failed brush write is undone when the restore succeeds', async ({
