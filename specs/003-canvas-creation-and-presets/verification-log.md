@@ -88,9 +88,9 @@ Unit test files are in `frontend/src`, browser specs in `frontend/tests`.
 
 ## T13 — CI and completion (2026-12-22)
 
-**Status: open.** The full-stack job fails, so F003 is not marked complete.
+**Status: complete.** All mandatory checks pass on `817d3e119952c093ecc42951bb402b87778f041d`. The merge into `main` still needs approval.
 
-All results are for the pushed commit `14a132630928342dee7354a7095851d48c12d648`.
+### First run, commit `14a132630928342dee7354a7095851d48c12d648`
 
 | Check | Result |
 |---|---|
@@ -111,4 +111,23 @@ All results are for the pushed commit `14a132630928342dee7354a7095851d48c12d648`
 - **Origin:** `44f945b` on `main` changed the image from `21-jre`, which contains `curl`, to `25-jre`. Run `50981033905` on that commit fails with the same message; run `50976808840` on the commit before it passes. F003 does not touch these files.
 - **Reproduced locally:** with the unchanged Dockerfile, every health check reports `curl: not found`.
 - **Fix tried outside the repository:** installing `curl` in the runtime image made all containers start with the same `docker compose up --build --wait` command, and the 4 tests in `tests/stack` passed against this branch's frontend. This is local evidence; it does not replace the CI job.
-- **Not applied:** the backend and Docker files are outside the approved scope of F003.
+- **Scope:** the backend and Docker files are outside the scope of F003, so the fix waited for approval. It was then approved as a narrow exception.
+
+### Fix and final run, commit `817d3e119952c093ecc42951bb402b87778f041d`
+
+The commit installs `curl` in the runtime image with the package manager of the base image. The Java version, the health check and all other infrastructure are unchanged. `backend/Dockerfile` and this log are the only files that differ from `14a1326`, so the local browser results above still apply to the application code.
+
+| Check | Result |
+|---|---|
+| Local, before the push: `mvn -B clean verify` on Java 25 | 78 unit and 27 integration tests passed |
+| Local, before the push: `compose.yaml` on separate ports, then `tests/stack` | all containers started, all health checks passed, 4 tests passed |
+| Branch CI, push run `51006549996` | success |
+| — frontend, job `157472096862` | 19 files, 396 tests passed |
+| — e2e (Chromium), job `157472096863` | 109 passed |
+| — rust, job `157472096502` | 5 passed |
+| — backend, job `157472096878` | 78 unit and 27 integration tests passed |
+| Dispatched run `51006551812` | success |
+| — stack, job `157472111205` | `api`, `postgres` and `minio` healthy, `frontend` running (it defines no health check); 4 of 4 tests passed |
+| — frontend `157472111213`, e2e `157472111222`, rust `157472110813`, backend `157472111185` | success, with the same counts as branch CI |
+
+The evidence for AC-01 to AC-37 is in the T12 table. The limits listed under "Not run" for real devices, and the unexplained WebKit hang, still apply.
