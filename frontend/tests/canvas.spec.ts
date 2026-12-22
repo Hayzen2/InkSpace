@@ -433,3 +433,223 @@ test('edited presets, the B4 draft and search results are described', async ({
   await expect(field(p, 'Width')).toHaveValue('64')
   await expect(button(p, 'Square')).toHaveCount(0)
 })
+
+test.describe('cancelled and failed creation', () => {
+  const recent = (p: Page) =>
+    p.evaluate(() => localStorage.getItem('ink-recent-presets'))
+  // Titles of the stored projects, read without the app.
+  const projects = (p: Page) =>
+    p.evaluate(
+      () =>
+        new Promise<string[]>((resolve) => {
+          const open = indexedDB.open('inkspace-local')
+          open.onsuccess = () => {
+            const all = open.result
+              .transaction('projects')
+              .objectStore('projects')
+              .getAll()
+            all.onsuccess = () => {
+              open.result.close()
+              resolve(all.result.map((r: { title: string }) => r.title).sort())
+            }
+          }
+        }),
+    )
+  // Keeps project saves waiting until the returned function is called.
+  async function holdSaves(p: Page) {
+    await p.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const open = indexedDB.open('inkspace-local')
+          open.onsuccess = () => {
+            const tx = open.result.transaction('projects', 'readwrite')
+            let released = false
+            const ended = new Promise<void>((done) => {
+              tx.oncomplete = () => {
+                open.result.close()
+                done()
+              }
+            })
+            Object.assign(window, {
+              release: () => {
+                released = true
+                return ended
+              },
+            })
+            const next = () => {
+              if (!released)
+                tx.objectStore('projects').get('none').onsuccess = next
+            }
+            next()
+            resolve()
+          }
+        }),
+    )
+    return () =>
+      p.evaluate(() =>
+        (window as unknown as { release: () => Promise<void> }).release(),
+      )
+  }
+  async function make(p: Page, title: string, width = '320') {
+    await field(p, 'Project name').fill(title)
+    await field(p, 'Width').fill(width)
+    await field(p, 'Height').fill('240')
+    await create(p).click()
+  }
+  const tabs = (p: Page) =>
+    p.getByRole('navigation', { name: 'Open documents' })
+  async function draw(p: Page) {
+    const box = (await p.locator('canvas').boundingBox())!
+    await p.mouse.move(box.x + 40, box.y + 40)
+    await p.mouse.down()
+    await p.mouse.move(box.x + 90, box.y + 60, { steps: 4 })
+    await p.mouse.up()
+  }
+  // An open project with a change whose save cannot finish yet.
+  async function slowSave(p: Page) {
+    await make(p, 'First')
+    await expect(p.getByText('Saved locally')).toBeVisible()
+    const release = await holdSaves(p)
+    await draw(p)
+    await button(p, 'New canvas').click()
+    return release
+  }
+
+  for (const way of ['Escape', 'Cancel', 'Close dialog'])
+    test(`closing with ${way} leaves no trace`, async ({ page: p }) => {
+      const release = await slowSave(p)
+      const before = await recent(p)
+      await make(p, 'Second', '64')
+      await expect(create(p)).toBeDisabled()
+      if (way === 'Escape') await p.keyboard.press('Escape')
+      else await button(p, way).click()
+      await expect(p.getByRole('dialog')).toHaveCount(0)
+      await release()
+      await expect(p.getByText('Saved locally')).toBeVisible()
+      await expect(p.locator('canvas')).toHaveAttribute('width', '320')
+      await expect(tabs(p)).toContainText('First')
+      await expect(tabs(p)).not.toContainText('Second')
+      expect(await projects(p)).toEqual(['First'])
+      expect(await recent(p)).toBe(before)
+    })
+
+  test('a dialog knows nothing of the one before it', async ({ page: p }) => {
+    const release = await slowSave(p)
+    await make(p, 'Second', '64')
+    await expect(create(p)).toBeDisabled()
+    await p.keyboard.press('Escape')
+    await expect(p.getByRole('dialog')).toHaveCount(0)
+    await button(p, 'New canvas').click()
+    await expect(p.getByRole('alert')).toHaveCount(0)
+    await make(p, 'Third', '128')
+    await release()
+    await expect(p.locator('canvas')).toHaveAttribute('width', '128')
+    await expect(p.getByText('Saved locally')).toBeVisible()
+    await expect(tabs(p)).not.toContainText('Second')
+    expect(await projects(p)).toEqual(['First', 'Third'])
+  })
+
+  test('opening another project wins over a pending creation', async ({
+    page: p,
+  }) => {
+    await make(p, 'Other', '128')
+    await expect(p.getByText('Saved locally')).toBeVisible()
+    await button(p, 'New canvas').click()
+    const release = await slowSave(p)
+    await make(p, 'Second', '64')
+    await expect(create(p)).toBeDisabled()
+    // The dialog covers the tab, so it is activated from script.
+    await tabs(p)
+      .getByRole('button', { name: 'Other', exact: true })
+      .evaluate((b: HTMLElement) => b.click())
+    await release()
+    await expect(p.locator('canvas')).toHaveAttribute('width', '128')
+    await expect(p.getByRole('dialog')).toHaveCount(0)
+    expect(await projects(p)).toEqual(['First', 'Other'])
+  })
+
+  test('pressing Create twice makes one project', async ({ page: p }) => {
+    await field(p, 'Project name').fill('Once')
+    await create(p).evaluate((b: HTMLElement) => {
+      b.click()
+      b.click()
+    })
+    await expect(p.getByText('Saved locally')).toBeVisible()
+    expect(await projects(p)).toEqual(['Once'])
+  })
+
+  test('a failed allocation keeps the dialog, its values and the reason', async ({
+    page: p,
+  }) => {
+    await make(p, 'First')
+    await expect(p.getByText('Saved locally')).toBeVisible()
+    await p.evaluate(() => {
+      const real = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (
+        this: HTMLCanvasElement,
+        ...args: unknown[]
+      ) {
+        return this.width === 777 ? null : Reflect.apply(real, this, args)
+      } as typeof real
+    })
+    await button(p, 'New canvas').click()
+    await make(p, 'Second', '777')
+    const alert = p.getByRole('dialog').getByRole('alert')
+    await expect(alert).toContainText('Not enough memory')
+    // Longer than a passing notice stays.
+    await p.waitForTimeout(6000)
+    await expect(alert).toContainText('Not enough memory')
+    await expect(field(p, 'Project name')).toHaveValue('Second')
+    await expect(field(p, 'Width')).toHaveValue('777')
+    await expect(p.locator('canvas')).toHaveAttribute('width', '320')
+    expect(await projects(p)).toEqual(['First'])
+    await field(p, 'Width').fill('64')
+    await expect(alert).toHaveCount(0)
+    await create(p).click()
+    await expect(p.locator('canvas')).toHaveAttribute('width', '64')
+  })
+
+  test('storage failures before and after the new canvas opens', async ({
+    page: p,
+  }) => {
+    await make(p, 'First')
+    await expect(p.getByText('Saved locally')).toBeVisible()
+    await p.evaluate(() => {
+      const real = IDBObjectStore.prototype.put
+      Object.assign(window, {
+        repair: () => (IDBObjectStore.prototype.put = real),
+      })
+      IDBObjectStore.prototype.put = function (...args) {
+        if (this.name === 'projects')
+          throw new DOMException('Demo storage full', 'QuotaExceededError')
+        return real.apply(this, args)
+      }
+    })
+    // The open project cannot be saved, so it is not left.
+    await draw(p)
+    await button(p, 'New canvas').click()
+    await make(p, 'Second', '64')
+    await expect(p.getByRole('dialog').getByRole('alert')).toContainText(
+      'storage full',
+    )
+    await expect(p.locator('canvas')).toHaveAttribute('width', '320')
+    await p.keyboard.press('Escape')
+    await p.evaluate(() =>
+      (window as unknown as { repair: () => void }).repair(),
+    )
+    await draw(p)
+    await expect(p.getByText('Saved locally')).toBeVisible()
+    // Nothing is left to save, but the first save of the new one fails.
+    await p.evaluate(() => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException('Demo storage full', 'QuotaExceededError')
+      }
+    })
+    await button(p, 'New canvas').click()
+    await make(p, 'Second', '64')
+    await expect(p.getByText('Save failed')).toBeVisible()
+    await expect(p.getByRole('dialog')).toHaveCount(0)
+    await expect(p.locator('canvas')).toHaveAttribute('width', '64')
+    await expect(tabs(p)).toContainText('Second')
+  })
+})

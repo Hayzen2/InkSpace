@@ -2,11 +2,14 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { X } from 'lucide-vue-next'
 const props = defineProps<{ title: string }>()
-const emit = defineEmits<{ close: [] }>()
+// `dismiss` comes as soon as the user closes the dialog, `close` once its
+// closing animation has ended.
+const emit = defineEmits<{ dismiss: []; close: [] }>()
 let closing = false
 async function dismiss() {
   if (closing) return
   closing = true
+  emit('dismiss')
   if (
     props.title === 'New canvas' &&
     box.value &&

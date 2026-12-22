@@ -24,7 +24,7 @@ import {
   Trash2,
   ChevronDown,
 } from 'lucide-vue-next'
-import { MAX_DIMENSION } from './editor/model'
+import { MAX_DIMENSION, type NewCanvasRequest } from './editor/model'
 import {
   catalog,
   categories,
@@ -35,7 +35,6 @@ import {
   sizeText,
   type Category,
   type Preset,
-  type CanvasSetup,
 } from './editor/canvas'
 import {
   canLock,
@@ -70,19 +69,14 @@ import {
   createPresetStore,
   type ChangeResult,
 } from './lib/preset-store'
+import type { OpenRequest } from './lib/open-requests'
 import { busy, tell } from './lib/studio'
 import './creation.css'
 
-const emit = defineEmits<{
-  submit: [
-    title: string,
-    width: number,
-    height: number,
-    setup: CanvasSetup,
-    used: () => void,
-  ]
-  close: []
+const props = defineProps<{
+  create: (settings: NewCanvasRequest) => OpenRequest
 }>()
+const emit = defineEmits<{ close: [] }>()
 const name = ref('Untitled illustration'),
   category = ref<Category>('Illustration'),
   query = ref('')
@@ -115,6 +109,8 @@ const invalid = computed(
     metrics.value.error || (!name.value.trim() ? 'Enter a project name.' : ''),
 )
 // Links the field at fault to the message in the footer.
+// One message at a time, the most pressing first.
+const alert = computed(() => invalid.value || failure.value || problem.value)
 const fault = (field: 'name' | 'width' | 'height' | 'dpi') =>
   (metrics.value.error ? metrics.value.field : 'name') === field &&
   invalid.value
@@ -352,22 +348,42 @@ function updatePreset() {
   if (target.value && !pending.value)
     void apply(presets.update(target.value, settings(draft.value)))
 }
-function submit() {
-  if (invalid.value || busy.value || operation.value) return
+// The creation this dialog started, if it is still running. Keeping its own
+// handle means a dialog can never cancel or report another one's creation.
+let creation: OpenRequest | null = null
+let closing = false
+const failure = ref('')
+watch([draft, name], () => (failure.value = ''), { flush: 'sync' })
+async function submit() {
+  if (invalid.value || busy.value || operation.value || closing) return
+  failure.value = ''
   const preset = current()
   const { width, height } = metrics.value
-  emit(
-    'submit',
-    name.value.trim(),
+  const mine = props.create({
+    title: name.value.trim(),
     width,
     height,
-    { dpi: draft.value.dpi, background: bg.value },
-    () => {
-      if (!rememberRecent(preset))
-        tell('Canvas created. The recent list could not be updated.')
-    },
-  )
+    dpi: draft.value.dpi,
+    background: bg.value,
+  })
+  creation = mine
+  const outcome = await mine.done
+  creation = null
+  if (outcome.kind === 'opened') {
+    if (!rememberRecent(preset))
+      tell('Canvas created. The recent list could not be updated.')
+  } else if (outcome.kind === 'failed') {
+    const { error } = outcome
+    failure.value = error instanceof Error ? error.message : String(error)
+  }
 }
+// Called as soon as the dialog starts to close. Does nothing once the new
+// canvas is open.
+function cancel() {
+  closing = true
+  creation?.cancel()
+}
+defineExpose({ cancel })
 function toggleList() {
   expanded.value = !expanded.value
   if (expanded.value) nextTick(() => search.value?.focus())
@@ -396,6 +412,7 @@ onMounted(() => {
   window.visualViewport?.addEventListener('resize', fitKeyboard)
 })
 onUnmounted(() => {
+  cancel()
   window.visualViewport?.removeEventListener('resize', fitKeyboard)
   // Lets a change that is still running finish.
   void presets.close()
@@ -674,13 +691,8 @@ onUnmounted(() => {
       </form>
     </div>
     <div class="maker-bottom">
-      <p
-        id="canvas-problem"
-        role="alert"
-        v-if="invalid || problem"
-        class="problem"
-      >
-        {{ invalid || problem }}
+      <p id="canvas-problem" role="alert" v-if="alert" class="problem">
+        {{ alert }}
       </p>
       <p v-else-if="metrics.mib >= 32" class="warn" role="status">
         High memory use. Extra layers and undo history need more memory.
