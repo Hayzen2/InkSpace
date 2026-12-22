@@ -15,7 +15,7 @@ import {
   blankDocument,
   validateDocument,
 } from '../../../editor/document/drawing-document'
-import { density } from '../../../editor/raster/png-density'
+import { toPixelsPerMeter } from '../../../editor/raster/png-density'
 
 const physical = ['mm', 'cm', 'in'] as const
 const STEP = 100_000_000n
@@ -147,8 +147,8 @@ describe('canvas size validation', () => {
   })
 
   it('accepts only resolutions a PNG can store', () => {
-    expect(density(1)).toBeTruthy()
-    expect(density(2400)).toBeTruthy()
+    expect(toPixelsPerMeter(1)).toBeTruthy()
+    expect(toPixelsPerMeter(2400)).toBeTruthy()
   })
 })
 

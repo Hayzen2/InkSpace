@@ -4,7 +4,7 @@
 // one then stops at its next check without touching the editor's state.
 import type { OpenResult } from '../editor/engine/drawing-engine'
 import type { DrawingDocument } from '../editor/document/drawing-document'
-import type { CapacityEstimate } from '../editor/raster/raster-factory'
+import type { CapacityEstimate } from '../editor/raster/memory-budget'
 
 export const ENGINE_MISSING_MESSAGE =
   'This browser could not start the drawing canvas.'

@@ -18,9 +18,8 @@ export type LayerInfo = {
   blend?: BlendMode
 }
 
-// Layer properties with every optional field filled in. Older project files
-// leave `locked` and `blend` out, so the in-memory document always works
-// with explicit values and only the file format keeps them optional.
+// Only the file format leaves `locked` and `blend` out; the open document always
+// has explicit values.
 export interface LayerProps {
   name: string
   visible: boolean
@@ -55,9 +54,7 @@ export function normalizeLayer(saved: SavedLayer): NormalizedLayer {
   }
 }
 
-// Default lock and blend values are left out of the file. Readers treat a
-// missing value as the default, so the saved project looks the same in this
-// version and in older ones.
+// Default values are left out of the file, as older versions did.
 export function denormalizeLayer(layer: NormalizedLayer): SavedLayer {
   const saved: SavedLayer = {
     id: layer.id,
@@ -73,14 +70,13 @@ export function denormalizeLayer(layer: NormalizedLayer): SavedLayer {
 
 export interface NewCanvasRequest {
   title: string
-  // Whole document pixels.
+  // Whole pixels.
   width: number
   height: number
   dpi: number
   background: string
 }
-// A new drawing: one empty layer. The background belongs to the document,
-// so the layer itself always starts transparent.
+// The background belongs to the document, so the layer starts transparent.
 export function blankDocument(
   settings: Partial<NewCanvasRequest> = {},
 ): DrawingDocument {

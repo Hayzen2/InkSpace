@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { DocumentState, type DocumentMeta } from '../../document/document-state'
-import { compositeRegion, Renderer } from '../renderer'
+import { compositeRegion } from '../compositor'
+import { Renderer } from '../renderer'
 import type { BlendMode, LayerProps } from '../../document/drawing-document'
 import {
   asCanvas,

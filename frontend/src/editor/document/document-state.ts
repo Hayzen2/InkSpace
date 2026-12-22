@@ -1,12 +1,3 @@
-// The open document: metadata, the ordered layer list (index 0 is drawn
-// first) and the active layer. Every change goes through a method that
-// validates its input and either changes nothing (throwing or returning
-// null) or applies the whole change and returns a description of it. The
-// engine turns those descriptions into redraws and notifications.
-//
-// This module is synchronous and has no DOM access, so it can be tested in
-// Node. Rasters are owned by their layers; methods that take a raster out of
-// the document return it so the caller can release it.
 import { clipRect, type Rect } from '../geometry'
 import {
   BLEND_MODES,
@@ -33,8 +24,7 @@ export interface DocumentMeta {
 export interface Layer extends Readonly<LayerProps> {
   readonly id: string
   readonly raster: RasterSurface
-  // Increases whenever the layer's pixels or the way it is composited
-  // change, so cached previews know when to refresh.
+  // Increases when the layer looks different, so cached previews can refresh.
   readonly version: number
 }
 
@@ -62,7 +52,6 @@ const PROP_KEYS: (keyof LayerProps)[] = [
   'locked',
   'blend',
 ]
-// Properties that change how the picture looks; a name or lock change does not.
 const VISUAL_KEYS = new Set<keyof LayerProps>(['visible', 'opacity', 'blend'])
 const NAME_LIMIT = 100
 
@@ -76,7 +65,7 @@ function validBackground(b: unknown): b is Background {
   )
 }
 
-function checkMeta(meta: DocumentMeta) {
+function assertValidMeta(meta: DocumentMeta) {
   const okSize = (n: number) =>
     Number.isInteger(n) && n >= 1 && n <= MAX_DIMENSION
   if (typeof meta.id !== 'string' || !meta.id)
@@ -90,8 +79,12 @@ function checkMeta(meta: DocumentMeta) {
     throw new Error('Invalid canvas background')
 }
 
+// The open document. Each method applies a whole change and describes it, or
+// changes nothing. Layers own their rasters: a method that takes one out returns
+// it, and the caller must release it.
 export class DocumentState {
   private _meta: DocumentMeta
+  // Index 0 is drawn first.
   private _layers: MutableLayer[]
   private activeId: string
   private _visualVersion = 0
@@ -103,29 +96,30 @@ export class DocumentState {
   }
 
   static fromLayers(meta: DocumentMeta, layers: NewLayer[]): DocumentState {
-    checkMeta(meta)
+    assertValidMeta(meta)
     if (!layers.length || layers.length > MAX_LAYERS)
       throw new Error('Invalid layer count')
     if (new Set(layers.map((l) => l.id)).size !== layers.length)
       throw new Error('Duplicate layer identifiers')
-    const made = layers.map((l) => {
-      DocumentState.checkRaster(meta, l.raster)
-      return {
-        id: l.id,
-        ...DocumentState.cleanProps(l.props),
-        raster: l.raster,
-        version: 0,
-      }
-    })
-    return new DocumentState(meta, made)
+    return new DocumentState(
+      meta,
+      layers.map((layer) => DocumentState.toLayer(meta, layer)),
+    )
   }
 
-  private static checkRaster(
-    meta: Pick<DocumentMeta, 'width' | 'height'>,
-    r: RasterSurface,
-  ) {
-    if (r.released) throw new Error('This raster was released')
-    if (r.width !== meta.width || r.height !== meta.height)
+  private static toLayer(meta: DocumentMeta, layer: NewLayer): MutableLayer {
+    DocumentState.assertRasterFits(meta, layer.raster)
+    return {
+      id: layer.id,
+      ...DocumentState.cleanProps(layer.props),
+      raster: layer.raster,
+      version: 0,
+    }
+  }
+
+  private static assertRasterFits(meta: DocumentMeta, raster: RasterSurface) {
+    if (raster.released) throw new Error('This raster was released')
+    if (raster.width !== meta.width || raster.height !== meta.height)
       throw new Error('Raster size does not match the document')
   }
 
@@ -141,8 +135,8 @@ export class DocumentState {
     return out
   }
 
-  // Validates every key before changing anything, so a bad patch leaves the
-  // layer untouched. Returns the keys whose value actually changed.
+  // Validates every key before changing anything. Returns the keys whose value
+  // changed.
   private static applyProps(target: LayerProps, patch: Partial<LayerProps>) {
     const next: Partial<LayerProps> = {}
     for (const [key, value] of Object.entries(patch)) {
@@ -186,7 +180,7 @@ export class DocumentState {
   get activeLayer(): Layer {
     return this.find(this.activeId)
   }
-  // Increases on any change that can alter the composited picture.
+  // Increases when the composited picture may look different.
   get visualVersion(): number {
     return this._visualVersion
   }
@@ -259,18 +253,11 @@ export class DocumentState {
       throw new Error('Duplicate layer identifiers')
     if (!Number.isInteger(index) || index < 0 || index > this._layers.length)
       throw new Error('Invalid layer position')
-    DocumentState.checkRaster(this._meta, layer.raster)
-    this._layers.splice(index, 0, {
-      id: layer.id,
-      ...DocumentState.cleanProps(layer.props),
-      raster: layer.raster,
-      version: 0,
-    })
+    this._layers.splice(index, 0, DocumentState.toLayer(this._meta, layer))
     this._visualVersion++
     return { kind: 'structure' }
   }
 
-  // The caller releases the removed layer's raster.
   removeLayer(id: string): { change: DocumentChange; removed: Layer } {
     const index = this._layers.findIndex((l) => l.id === id)
     if (index < 0) throw new Error('Unknown layer')
@@ -279,8 +266,8 @@ export class DocumentState {
     const layer = this._layers[index]
     if (layer.locked) throw new Error('Unlock the layer before deleting it')
     this._layers.splice(index, 1)
-    // The neighbour takes the place of a removed active layer: the layer
-    // now at the same position, or the one below when the top was removed.
+    // The layer now at the same position becomes active, or the one below when
+    // the top was removed.
     if (this.activeId === id)
       this.activeId = this._layers[Math.min(index, this._layers.length - 1)].id
     this._visualVersion++
@@ -302,9 +289,8 @@ export class DocumentState {
     return { kind: 'structure' }
   }
 
-  // Swaps a layer's raster in one step and returns the old one for the
-  // caller to release. Merging into a locked layer is refused; restoring a
-  // layer's earlier pixels is allowed even if it was locked since.
+  // A locked layer is refused, except to restore its earlier pixels: it may have
+  // been locked since the stroke.
   replaceRaster(
     id: string,
     raster: RasterSurface,
@@ -313,7 +299,7 @@ export class DocumentState {
     const layer = this.find(id)
     if (layer.locked && !options.restore)
       throw new Error('Unlock the layer first')
-    DocumentState.checkRaster(this._meta, raster)
+    DocumentState.assertRasterFits(this._meta, raster)
     const old = layer.raster
     layer.raster = raster
     layer.version++
@@ -333,8 +319,8 @@ export class DocumentState {
     }
   }
 
-  // Records that a stroke changed pixels inside `rect`. Lock and visibility
-  // are not checked: a stroke keeps painting the layer it started on.
+  // Lock and visibility are not checked, because a stroke keeps painting the
+  // layer it started on.
   markPixels(id: string, rect: Rect): DocumentChange | null {
     const layer = this.find(id)
     const clipped = clipRect(rect, this._meta.width, this._meta.height)
@@ -379,7 +365,7 @@ export class DocumentState {
     }
     if (!ids.has(this.activeId)) breaches.push('active layer missing')
     try {
-      checkMeta(this._meta)
+      assertValidMeta(this._meta)
     } catch (e) {
       breaches.push((e as Error).message)
     }
