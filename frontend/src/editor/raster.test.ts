@@ -160,7 +160,7 @@ describe('capacity estimates', () => {
 })
 
 describe('budget', () => {
-  it('keeps the development ceiling at 1 GiB', () => {
+  it('keeps the provisional ceiling at 1 GiB', () => {
     expect(RASTER_BUDGET_CEILING).toBe(GiB)
   })
 
