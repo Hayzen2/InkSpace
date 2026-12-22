@@ -29,6 +29,41 @@ describe('native project document validation', () => {
   })
 })
 
+describe('new documents', () => {
+  it('have one empty layer and only known fields', () => {
+    const plain = blankDocument()
+    expect(plain).toMatchObject({
+      title: 'Untitled illustration',
+      width: 1280,
+      height: 800,
+    })
+    const settings = {
+      title: 'Print',
+      width: 2480,
+      height: 3508,
+      dpi: 300,
+      background: 'transparent',
+    } as const
+    const doc = blankDocument(settings)
+    expect(doc).toEqual({
+      version: 1,
+      id: expect.any(String),
+      ...settings,
+      layers: [
+        {
+          id: expect.any(String),
+          name: 'Layer 1',
+          visible: true,
+          opacity: 1,
+          png: '',
+        },
+      ],
+    })
+    expect(doc.id).not.toBe(plain.id)
+    expect(() => validateDocument(doc)).not.toThrow()
+  })
+})
+
 describe('project compatibility with the baseline validator', () => {
   const png = 'data:image/png;base64,iVBORw0KGgo='
   const layer = (extra: Record<string, unknown> = {}) => ({

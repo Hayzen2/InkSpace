@@ -188,11 +188,16 @@ export class DrawingEngine {
   private _integrity: Integrity = 'ok'
   private lastPeak = 0
   private idleWaiters: (() => void)[] = []
+  private memoryReport = { queued: false, bytes: 0 }
 
   onDocumentChange: ((change: DocumentChange) => void) | null = null
   onSessionChange: ((change: SessionChange) => void) | null = null
   // Messages for the user, such as the result of a failed brush write.
   onNotice: ((message: string) => void) | null = null
+  // The memory in use has changed, so earlier estimates are out of date.
+  // Kept apart from session changes: those redraw panels, which create
+  // preview rasters, and reporting those as a session change would never end.
+  onMemoryChange: (() => void) | null = null
 
   constructor(viewer: HTMLCanvasElement, options: EngineOptions = {}) {
     this.viewer = viewer
@@ -200,6 +205,7 @@ export class DrawingEngine {
     if (!ctx) throw new Error('Canvas 2D not available')
     this.display = ctx
     this.rasters = options.rasters ?? defaultFactory()
+    this.rasters.onChange = () => this.reportMemory()
     this.decode = options.decode ?? decodeImage
     this.verify = options.checkInvariants ?? !!import.meta.env?.DEV
     const flag = options.instrument ?? readFlag()
@@ -252,6 +258,20 @@ export class DrawingEngine {
   }
   private emitSession(change: SessionChange) {
     this.onSessionChange?.(change)
+  }
+
+  // Waits for the current step to end, so a raster that is created and
+  // released within it, such as a preview, is not reported at all.
+  private reportMemory() {
+    if (this.memoryReport.queued) return
+    this.memoryReport.queued = true
+    queueMicrotask(() => {
+      this.memoryReport.queued = false
+      const bytes = this.rasters.liveBytes + this.rasters.displayBytes
+      if (bytes === this.memoryReport.bytes) return
+      this.memoryReport.bytes = bytes
+      this.onMemoryChange?.()
+    })
   }
 
   private check() {
@@ -328,6 +348,15 @@ export class DrawingEngine {
     })
   }
 
+  // Estimates the memory a new one-layer canvas needs next to the open
+  // project. Only reports; `open` still refuses a canvas over the budget.
+  estimateNew(size: { width: number; height: number }): CapacityEstimate {
+    return this.rasters.estimate({
+      kind: 'new',
+      next: { width: size.width, height: size.height, layers: 1 },
+    })
+  }
+
   // Refuses an operation that would exceed the memory budget, before any
   // preparation starts. Returns the estimate when it fits.
   checkCapacity(request: CapacityRequest): CapacityEstimate {
@@ -346,7 +375,13 @@ export class DrawingEngine {
 
   async open(
     data: DrawingDocument,
-    options: { growth?: boolean; allowOverBudget?: boolean } = {},
+    options: {
+      growth?: boolean
+      allowOverBudget?: boolean
+      // Called right after the new document has replaced the old one. From
+      // then on the open cannot be cancelled. Must not throw.
+      onCommitted?: () => void
+    } = {},
   ): Promise<OpenResult> {
     if (this._state === 'disposed') throw new Error(DISPOSED_MESSAGE)
     if (this._state === 'drawing') this.end()
@@ -413,6 +448,7 @@ export class DrawingEngine {
         throw error
       }
       this.doc = doc
+      options.onCommitted?.()
       this.activeStroke = null
       this.history = []
       this.future = []
@@ -1067,5 +1103,6 @@ export class DrawingEngine {
     this.onDocumentChange = null
     this.onSessionChange = null
     this.onNotice = null
+    this.onMemoryChange = null
   }
 }

@@ -125,7 +125,7 @@
 <rect x="415" y="381" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
 <g transform="translate(500 391) scale(1)"><path d="M2 4h20v16H2zM2 16l6-6 6 6 4-4 4 4M16 8h1" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="512" y="436" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">New canvas</text>
-<text x="512" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">1280 × 800</text>
+<text x="512" y="460" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Preset or custom size</text>
 </g>
 <g id="import">
 <rect x="651" y="381" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>

@@ -24,7 +24,7 @@ Each top-level checkbox represents one specification. The nested scope items pre
 
 ### Project and Canvas Features
 
-- [ ] **F003 — Canvas Creation and Presets**
+- [x] **F003 — Canvas Creation and Presets**
   - Canvas Creation and Presets: Canvas types, dimensions, DPI, orientation, backgrounds, saved presets. (Original F005)
 
 - [ ] **F004 — Native Project Format and Local Persistence**
@@ -167,6 +167,7 @@ Each top-level checkbox represents one specification. The nested scope items pre
     - Run the large-document stroke workload (W3) with partial and forced full frames.
     - Compare stroke timing (frame pacing, long tasks, stroke-end latency) with the pre-F002 baseline over five runs, for W1–W3.
     - Run the open-and-dispose workload (W4) and check that the JS heap returns to its starting level.
+  - Deferred from F003: presets that need a side longer than 4096 px. Once such canvases are supported, restore 5K (5120 × 2880 px) and Long webtoon (800 × 10000 px) under new preset ids, and add a B4 manga manuscript at 600 DPI (6071 × 8598 px).
 
 - [ ] **F030 — Production Security, Deployment and Recovery**
   - Application Security: Production authentication, validation, rate limits, secure configuration. (Original F075)

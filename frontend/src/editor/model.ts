@@ -71,7 +71,19 @@ export function denormalizeLayer(layer: NormalizedLayer): SavedLayer {
   return saved
 }
 
-export function blankDocument(): DrawingDocument {
+export interface NewCanvasRequest {
+  title: string
+  // Whole document pixels.
+  width: number
+  height: number
+  dpi: number
+  background: string
+}
+// A new drawing: one empty layer. The background belongs to the document,
+// so the layer itself always starts transparent.
+export function blankDocument(
+  settings: Partial<NewCanvasRequest> = {},
+): DrawingDocument {
   return {
     version: 1,
     id: crypto.randomUUID(),
@@ -87,6 +99,7 @@ export function blankDocument(): DrawingDocument {
         png: '',
       },
     ],
+    ...settings,
   }
 }
 

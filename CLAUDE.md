@@ -71,6 +71,7 @@ Pure logic changes with Vitest coverage, and backend-only or Rust-only changes, 
 | Area changed | Specs |
 |---|---|
 | New-canvas dialog, presets, print units, the canvas sheet | `canvas` |
+| Saved canvas presets: storage, several tabs, moving earlier presets, storage failures | `presets` |
 | Studio menu commands, document tabs, closing documents | `controls` |
 | Dropdowns, comboboxes, listboxes | `dropdown` |
 | Drawing, erasing, undo/redo, layers, viewport, export, local recovery, library, account states, mobile drawer, theme | `studio` |

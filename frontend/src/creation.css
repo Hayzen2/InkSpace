@@ -66,6 +66,17 @@ dialog.creation {
   margin: 0;
   font-weight: 570;
 }
+.creation .maker input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+/* Read out by screen readers only. */
+.found {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .maker .preset-toggle {
   display: none;
 }
@@ -291,6 +302,20 @@ dialog.creation {
 }
 .maker dialog {
   padding: 20px;
+}
+/* A preset name can be one long word. */
+.maker dialog :is(p, button) {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.preset-now {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.maker .preset-now p {
+  margin: 0;
 }
 .maker dialog footer {
   justify-content: flex-end;
