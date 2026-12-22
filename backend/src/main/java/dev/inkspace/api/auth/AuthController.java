@@ -43,6 +43,7 @@ public class AuthController {
     }
 
     public record AuthResponse(String accessToken, String email) {
+        /** Hides the token, which must never reach the logs. */
         @Override
         public String toString() {
             return "AuthResponse[accessToken=<redacted>, email=" + email + "]";

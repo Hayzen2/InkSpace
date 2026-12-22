@@ -68,6 +68,7 @@ app:
     access-key: ${MINIO_ACCESS_KEY:}
     secret-key: ${MINIO_SECRET_KEY:}
     bucket: ${MINIO_BUCKET:inkspace-projects}
+# Every line has the request id. Never log request bodies or headers: they hold passwords and tokens.
 logging:
   pattern:
     level: "%5p [%X{requestId:-}]"
