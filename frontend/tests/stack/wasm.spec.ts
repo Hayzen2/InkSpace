@@ -183,6 +183,8 @@ test('writes stay paused while integrity is suspect', async ({ page: p }) => {
   ).toBeVisible()
   await expect(p.getByText('Autosave paused')).toBeVisible()
   await expect(p.locator('.status')).toContainText('Canvas 2D')
+  // The stroke was cut short, not refused for a hidden or locked layer.
+  await expect(p.getByText('Choose a visible, unlocked layer')).toHaveCount(0)
   await arm(p, { decode: false })
   // Longer than the autosave delay; nothing may be written meanwhile.
   await p.waitForTimeout(3000)
@@ -206,6 +208,8 @@ test('a failed brush write is undone when the restore succeeds', async ({
     p.getByText('The brush failed and the stroke was undone.'),
   ).toBeVisible()
   await expect(p.locator('.status')).toContainText('Canvas 2D')
+  // The stroke was cut short, not refused for a hidden or locked layer.
+  await expect(p.getByText('Choose a visible, unlocked layer')).toHaveCount(0)
   // The layer went through a PNG round trip, which can move translucent
   // values by a level or two.
   expect(await largestDifference(p, before, await snap(p))).toBeLessThanOrEqual(

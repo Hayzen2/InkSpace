@@ -89,7 +89,14 @@ export function useInput(area: Ref<HTMLElement | undefined>) {
       })
     )
       drawing = ev.pointerId
-    else tell('Choose a visible, unlocked layer')
+    else {
+      // A stroke is also refused while an edit is finishing, and one whose
+      // first dab failed has already been cut short; only a hidden or locked
+      // layer is worth telling the user about.
+      const layer = e.list().find((l) => l.id === e.activeLayerId())
+      if (layer && (!layer.visible || layer.locked))
+        tell('Choose a visible, unlocked layer')
+    }
   }
   function move(ev: PointerEvent) {
     const old = pointers.get(ev.pointerId)

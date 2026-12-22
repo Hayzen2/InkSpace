@@ -748,6 +748,7 @@ test.describe('strokes and layers', () => {
     await visibility.click()
     await draw(p)
     await expect(title(p, 'Undo')).toBeDisabled()
+    await expect(p.getByText('Choose a visible, unlocked layer')).toBeVisible()
     await visibility.click()
     await title(p, 'Lock layer').click()
     await draw(p)
