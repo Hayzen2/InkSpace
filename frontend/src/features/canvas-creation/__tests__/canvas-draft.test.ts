@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { catalog, units, type Preset, type Unit } from '../canvas-dimensions'
+import { catalog, type Preset } from '../presets/preset-catalog'
+import { units, type Unit } from '../canvas-dimensions'
 import {
   canLock,
-  check,
-  edited,
+  inspectDraft,
+  isEdited,
   fromPreset,
   orient,
   orientation,
@@ -11,9 +12,9 @@ import {
   setDpi,
   setSide,
   setUnit,
-  settings,
+  draftSettings,
   shownText,
-  swap,
+  swapSides,
   toggleLock,
   type CanvasDraft,
 } from '../canvas-draft'
@@ -37,7 +38,7 @@ const custom = (
     background: '#ffffff',
   })
 const pixels = (d: CanvasDraft) => {
-  const { width, height } = check(d)
+  const { width, height } = inspectDraft(d)
   return [width, height]
 }
 const fields = (d: CanvasDraft) => [
@@ -50,7 +51,7 @@ const reuse = (d: CanvasDraft) =>
     id: 'saved',
     name: 'Saved',
     category: 'Custom',
-    ...JSON.parse(JSON.stringify(settings(d))),
+    ...JSON.parse(JSON.stringify(draftSettings(d))),
   } as Preset)
 
 // A small repeatable random generator, so a failure can be reproduced.
@@ -72,7 +73,7 @@ describe('units', () => {
     expect(fields(d)).toEqual(['21', '29.7'])
     d = setUnit(d, 'mm')
     expect(fields(d)).toEqual(['210', '297'])
-    expect(edited(d)).toBe(false)
+    expect(isEdited(d)).toBe(false)
   })
 
   it('never changes a preset by switching units, in any order', () => {
@@ -84,7 +85,7 @@ describe('units', () => {
         d = setUnit(d, units[Math.floor(next() * units.length)])
         expect(pixels(d)).toEqual(before)
       }
-      expect(edited(setUnit(d, p.unit))).toBe(false)
+      expect(isEdited(setUnit(d, p.unit))).toBe(false)
     }
   })
 })
@@ -148,7 +149,7 @@ describe('orientation', () => {
     const a4 = named('A4')
     expect(orient(a4, 'portrait')).toBe(a4)
     expect(pixels(orient(a4, 'landscape'))).toEqual([3508, 2480])
-    expect(edited(orient(orient(a4, 'landscape'), 'portrait'))).toBe(false)
+    expect(isEdited(orient(orient(a4, 'landscape'), 'portrait'))).toBe(false)
   })
   it('leaves a square alone', () => {
     const square = named('Square')
@@ -157,7 +158,7 @@ describe('orientation', () => {
     expect(orient(square, 'portrait')).toBe(square)
   })
   it('swaps sides together with their units', () => {
-    const d = swap(setSide(setUnit(named('A4'), 'in'), 'width', 8))
+    const d = swapSides(setSide(setUnit(named('A4'), 'in'), 'width', 8))
     expect(d.width).toEqual({ value: 297, unit: 'mm' })
     expect(pixels(d)).toEqual([3508, 2400])
   })
@@ -170,7 +171,7 @@ describe('ratio lock', () => {
       d = setSide(d, i % 2 ? 'width' : 'height', 101 + i * 7)
     d = setSide(d, 'width', 900)
     expect(pixels(d)).toEqual([900, 600])
-    d = setSide(swap(d), 'height', 1500)
+    d = setSide(swapSides(d), 'height', 1500)
     expect(pixels(d)).toEqual([1000, 1500])
   })
 
@@ -218,18 +219,22 @@ describe('presets', () => {
       orient(a4, 'landscape'),
       { ...a4, background: 'transparent' },
     ])
-      expect(edited(change)).toBe(true)
-    expect(edited(setSide(setSide(a4, 'width', 1), 'width', 210))).toBe(false)
+      expect(isEdited(change)).toBe(true)
+    expect(isEdited(setSide(setSide(a4, 'width', 1), 'width', 210))).toBe(false)
   })
 
   it('stores the entered size, not the shown one', () => {
     const d = setUnit(custom(0.3, 0.3, 'mm', 127), 'in')
     expect(fields(d)).toEqual(['0.0118', '0.0118'])
-    expect(settings(d)).toMatchObject({ width: 0.3, unit: 'mm', view: 'in' })
+    expect(draftSettings(d)).toMatchObject({
+      width: 0.3,
+      unit: 'mm',
+      view: 'in',
+    })
     const again = reuse(d)
     expect(pixels(again)).toEqual([2, 2])
     expect(again.unit).toBe('in')
-    expect(edited(again)).toBe(false)
+    expect(isEdited(again)).toBe(false)
   })
 
   it('gives the same pixels when reused, for every pair of units', () => {
@@ -249,7 +254,7 @@ describe('presets', () => {
 
   it('keeps sides entered in different units', () => {
     const d = setSide(setUnit(named('A4'), 'in'), 'width', 8)
-    expect(settings(d)).toMatchObject({
+    expect(draftSettings(d)).toMatchObject({
       width: 8,
       unit: 'in',
       height: 297,
@@ -262,7 +267,7 @@ describe('presets', () => {
     const d = Object.freeze({ ...toggleLock(named('A4')) })
     setSide(d, 'width', 1)
     setDpi(d, 1)
-    swap(d)
+    swapSides(d)
     expect(pixels(d)).toEqual([2480, 3508])
   })
 })
