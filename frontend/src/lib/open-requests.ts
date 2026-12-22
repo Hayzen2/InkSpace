@@ -15,9 +15,30 @@ export function overBudgetQuestion(estimate: CapacityEstimate) {
   return `This project needs about ${mib(estimate.peak)} MiB of canvas memory, more than the ${mib(estimate.budget)} MiB limit. Opening it may make this tab slow or close it. Your saved copy is not changed. Open anyway?`
 }
 
-// True while the request that received it is still the latest one and the
-// engine has not been closed.
-export type Current = () => boolean
+// Given to each request's action. Calling it tells whether the request is
+// still the latest one and the engine has not been closed.
+export interface Current {
+  (): boolean
+  // Records that the engine now shows this request's document. The request
+  // can no longer be cancelled and must finish its remaining steps.
+  committed(): void
+}
+
+export type RequestOutcome =
+  | { kind: 'opened' }
+  // Stopped by its owner, replaced by a newer request, or declined.
+  | { kind: 'cancelled' }
+  // Not started, because another kind of action is running.
+  | { kind: 'busy' }
+  | { kind: 'failed'; error: unknown }
+
+export interface OpenRequest {
+  // Never rejects.
+  readonly done: Promise<RequestOutcome>
+  // Stops this request and no other. Returns false when there is nothing
+  // left to stop: it has finished, was replaced, or has already opened.
+  cancel(): boolean
+}
 
 export interface OpenRequestHooks {
   engine(): { cancelPendingOpen(): void; disposed: boolean } | undefined
@@ -31,38 +52,88 @@ export interface OpenRequestHooks {
 export function createOpenRequests(hooks: OpenRequestHooks) {
   let latest = 0
   let running = 0
-  return {
-    async run(action: (current: Current) => Promise<unknown>): Promise<void> {
-      if (hooks.busy() && !running) return
-      const token = ++latest
-      running = token
-      // Stops an older request's engine open before this request awaits
-      // anything, so it cannot complete later, even if this request is
-      // cancelled or fails.
-      hooks.engine()?.cancelPendingOpen()
-      hooks.setBusy(true)
-      const current = () => token === latest && !hooks.engine()?.disposed
+  // The interface steps of a request whose document is already open.
+  let finishing: Promise<unknown> | null = null
+
+  function start(action: (current: Current) => Promise<unknown>): OpenRequest {
+    if (hooks.busy() && !running)
+      return { done: Promise.resolve({ kind: 'busy' }), cancel: () => false }
+    const token = ++latest
+    running = token
+    let committed = false
+    let finished = () => {}
+    // Stops an older request's engine open before this request awaits
+    // anything, so it cannot complete later, even if this request is
+    // cancelled or fails.
+    hooks.engine()?.cancelPendingOpen()
+    hooks.setBusy(true)
+    const alive = () => !hooks.engine()?.disposed
+    const current = Object.assign(() => token === latest && alive(), {
+      committed() {
+        committed = true
+        finishing = new Promise<void>((resolve) => (finished = resolve))
+      },
+    })
+    async function perform(): Promise<RequestOutcome> {
       try {
-        await action(current)
+        // Lets the interface catch up with the document that has just been
+        // opened, so this request starts from a consistent state.
+        if (finishing) await finishing
+        if (current()) await action(current)
+        return { kind: committed ? 'opened' : 'cancelled' }
       } catch (error) {
+        if (committed) {
+          // The document is open; only a later step failed.
+          if (alive()) hooks.report(error)
+          return { kind: 'opened' }
+        }
         // A superseded request's failure is no longer anyone's concern.
-        if (current()) hooks.report(error)
+        return current() ? { kind: 'failed', error } : { kind: 'cancelled' }
       } finally {
+        if (committed) {
+          finishing = null
+          finished()
+        }
         if (token === latest) {
           running = 0
           hooks.setBusy(false)
         }
       }
+    }
+    return {
+      done: perform(),
+      cancel() {
+        if (token !== latest || running !== token || committed) return false
+        latest++
+        running = 0
+        hooks.engine()?.cancelPendingOpen()
+        hooks.setBusy(false)
+        return true
+      },
+    }
+  }
+
+  return {
+    start,
+    // For callers without a place of their own to show a failure.
+    async run(action: (current: Current) => Promise<unknown>): Promise<void> {
+      const outcome = await start(action).done
+      if (outcome.kind === 'failed') hooks.report(outcome.error)
     },
   }
 }
 
 export interface OpenEngine {
+  readonly disposed: boolean
   whenIdle(): Promise<void>
   estimateOpen(data: DrawingDocument): CapacityEstimate
   open(
     data: DrawingDocument,
-    options: { growth?: boolean; allowOverBudget?: boolean },
+    options: {
+      growth?: boolean
+      allowOverBudget?: boolean
+      onCommitted?: () => void
+    },
   ): Promise<OpenResult>
 }
 
@@ -102,11 +173,26 @@ export async function openInEditor(
       allowOverBudget = true
     }
   }
-  const result = await engine.open(data, {
-    growth: options.growth,
-    allowOverBudget,
-  })
-  if (result !== 'opened' || !current()) return 'stale'
+  // Whether the engine has swapped documents decides everything below, not
+  // whether a newer request has started since: the editor must always show
+  // the document the engine has.
+  let swapped = false
+  const problems: unknown[] = []
+  try {
+    await engine.open(data, {
+      growth: options.growth,
+      allowOverBudget,
+      onCommitted() {
+        swapped = true
+        current.committed()
+      },
+    })
+  } catch (error) {
+    if (!swapped) throw error
+    problems.push(error)
+  }
+  if (!swapped || engine.disposed) return 'stale'
   await steps.commit()
+  if (problems.length) throw problems[0]
   return 'opened'
 }
