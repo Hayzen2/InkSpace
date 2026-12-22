@@ -40,6 +40,14 @@ The two earlier runs on `490432e`, push `51022593026` and dispatched `5102262856
 
 Source maps show no module bundled twice and no new package. About 3.9 kB comes from app code: 42 modules became 76, and each new component adds its own props, events and setup code. The rest is small wrapper code and Vue functions that the new components use.
 
+## One failed CI run
+
+Push run `51025156143`, on the documentation commit `7b6de39`, failed one Chromium test: "stable editor frames with motion enabled" in `tests/recovery.spec.ts`. It measured a layout shift of 0.00002 and expects 0. The other 108 tests passed.
+
+- **Cause:** a race in the test. It starts measuring when the text "Saved locally" is in the page, which can be just before the browser paints it. The text is wider than "Saving…", so painting it counts as a tiny shift.
+- **Not caused by the reorganization:** when measuring starts before that paint, `0c313b9` and this branch both fail 8 of 8 times with the same value. When it starts two frames later, neither fails. The F001 verification log records the same failure.
+- **Status:** the test is unchanged, so it can fail again now and then. Waiting two frames before measuring would remove the race and keep every assertion.
+
 ## Limits
 
 - The performance workloads were not run. The memory limit stays provisional, and calibrating it remains deferred.
