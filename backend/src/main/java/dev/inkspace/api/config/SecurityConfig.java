@@ -1,5 +1,6 @@
 package dev.inkspace.api.config;
 
+import java.util.List;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.context.annotation.Bean;
@@ -29,13 +30,14 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, ProblemResponseWriter problems) throws Exception {
         return http
-            .csrf(csrf -> csrf.disable()) // Stateless Bearer tokens, no cookie session.
+            // Requests carry a bearer token, not a cookie, so they cannot be forged by another site.
+            .csrf(csrf -> csrf.disable())
             .cors(Customizer.withDefaults())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/health", "/api/health/**").permitAll()
-                // Container error dispatches render problem details for errors raised outside MVC.
+                // Without this, an error page would turn into a 401.
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .anyRequest().authenticated())
             .exceptionHandling(errors -> errors.authenticationEntryPoint(problems).accessDeniedHandler(problems))
@@ -52,7 +54,7 @@ public class SecurityConfig {
 
     @Bean
     SecretKey secretKey(AppProperties properties) {
-        // AppProperties validation already rejects this at binding; kept as a guard for direct construction.
+        // Startup validation already refuses this; tests can create the properties directly.
         byte[] bytes = properties.jwtKeyBytes();
         if (bytes == null || bytes.length < AppProperties.MIN_JWT_KEY_BYTES) {
             throw new IllegalStateException("app.jwt-secret-base64 must be Base64 that decodes to at least 32 bytes");
@@ -73,10 +75,10 @@ public class SecurityConfig {
     @Bean
     CorsConfigurationSource corsConfigurationSource(AppProperties properties) {
         CorsConfiguration cors = new CorsConfiguration();
-        cors.setAllowedOrigins(java.util.List.of(properties.corsOrigin()));
-        cors.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        cors.setAllowedHeaders(java.util.List.of("Authorization", "Content-Type", RequestIdFilter.HEADER));
-        cors.setExposedHeaders(java.util.List.of(RequestIdFilter.HEADER));
+        cors.setAllowedOrigins(List.of(properties.corsOrigin()));
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", RequestIdFilter.HEADER));
+        cors.setExposedHeaders(List.of(RequestIdFilter.HEADER));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", cors);
         return source;

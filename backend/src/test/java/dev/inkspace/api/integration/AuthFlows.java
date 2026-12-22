@@ -6,7 +6,6 @@ import java.net.http.HttpResponse;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Register-and-login helper for integration tests that need a bearer token. */
 final class AuthFlows {
     static final String PASSWORD = "it-password-123";
     private static final Pattern TOKEN = Pattern.compile("\"accessToken\"\\s*:\\s*\"([^\"]+)\"");

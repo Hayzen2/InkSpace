@@ -16,7 +16,6 @@ import dev.inkspace.api.storage.StorageObjectNotFoundException;
 import dev.inkspace.api.storage.StorageUnavailableException;
 import dev.inkspace.api.storage.minio.StorageInitializer;
 
-/** Storage against the real pinned MinIO image, including bucket creation and outage errors. */
 class ObjectStorageIT extends IntegrationTestBase {
     @Autowired ObjectStorageService storage;
     @Autowired StorageInitializer initializer;

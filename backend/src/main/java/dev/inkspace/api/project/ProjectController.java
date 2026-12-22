@@ -1,5 +1,6 @@
 package dev.inkspace.api.project;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ContentDisposition;
@@ -34,7 +35,7 @@ public class ProjectController {
         this.storage = storage;
     }
 
-    public record ProjectView(UUID id, String title, long sizeBytes, java.time.Instant updatedAt) {
+    public record ProjectView(UUID id, String title, long sizeBytes, Instant updatedAt) {
         static ProjectView from(Project p) {
             return new ProjectView(p.id, p.title, p.sizeBytes, p.updatedAt);
         }
@@ -64,7 +65,7 @@ public class ProjectController {
         storage.put(project.objectKey, data, PROJECT_CONTENT_TYPE);
         project.title = validatedTitle;
         project.sizeBytes = data.length;
-        // Updated timestamp is assigned by the JPA PreUpdate callback.
+        // Flush now, so the response has the new update time.
         return ProjectView.from(projects.saveAndFlush(project));
     }
 
@@ -73,7 +74,7 @@ public class ProjectController {
         Project project = owned(id, token);
         byte[] data = storage.get(project.objectKey);
         return ResponseEntity.ok()
-            .contentType(MediaType.parseMediaType("application/zip"))
+            .contentType(MediaType.parseMediaType(PROJECT_CONTENT_TYPE))
             .header(HttpHeaders.CONTENT_DISPOSITION,
                 ContentDisposition.attachment().filename("artwork.inkproj").build().toString())
             .body(data);
@@ -109,9 +110,13 @@ public class ProjectController {
             throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "File must be 1 byte–25 MiB");
         }
         byte[] data = file.getBytes();
-        if (data.length < 4 || data[0] != 0x50 || data[1] != 0x4b || data[2] != 0x03 || data[3] != 0x04) {
+        if (!isZip(data)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expected an .inkproj ZIP file");
         }
         return data;
+    }
+
+    private static boolean isZip(byte[] data) {
+        return data.length >= 4 && data[0] == 'P' && data[1] == 'K' && data[2] == 3 && data[3] == 4;
     }
 }

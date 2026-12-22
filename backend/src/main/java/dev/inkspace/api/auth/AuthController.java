@@ -35,14 +35,16 @@ public class AuthController {
     }
 
     record Credentials(@NotBlank @Email String email, @NotBlank @Size(min = 8, max = 72) String password) {
+        /** Spring logs request bodies at debug level, so the password is hidden. */
         @Override
-        public String toString() { // Spring logs bodies at DEBUG; never print the password.
+        public String toString() {
             return "Credentials[email=" + email + ", password=<redacted>]";
         }
     }
+
     public record AuthResponse(String accessToken, String email) {
         @Override
-        public String toString() { // Never print the issued token.
+        public String toString() {
             return "AuthResponse[accessToken=<redacted>, email=" + email + "]";
         }
     }
@@ -55,6 +57,7 @@ public class AuthController {
             AppUser user = users.saveAndFlush(new AppUser(email, passwords.encode(payload.password())));
             return issueToken(user);
         } catch (DataIntegrityViolationException e) {
+            // Another request registered the same address after the check above.
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already registered");
         }
     }
@@ -62,7 +65,7 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody Credentials payload) {
         String email = payload.email().strip().toLowerCase(Locale.ROOT);
-        AppUser user = users.findByEmail(email).orElseThrow(() -> invalidCredentials());
+        AppUser user = users.findByEmail(email).orElseThrow(this::invalidCredentials);
         if (!passwords.matches(payload.password(), user.passwordHash)) throw invalidCredentials();
         return issueToken(user);
     }

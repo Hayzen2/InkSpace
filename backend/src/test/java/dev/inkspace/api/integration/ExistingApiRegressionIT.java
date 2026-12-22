@@ -15,10 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
-/**
- * Pins the routes and status codes of the existing auth and project endpoints, so infrastructure changes
- * cannot change them silently. Error bodies must be problem details.
- */
+/** Clients depend on these routes and status codes, so a change here breaks them. */
 class ExistingApiRegressionIT extends IntegrationTestBase {
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private static final Pattern ID = Pattern.compile("\"id\"\\s*:\\s*\"([0-9a-f-]{36})\"");

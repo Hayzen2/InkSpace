@@ -8,7 +8,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 
-/** Builds problem details with the shared extension properties {@code code}, {@code requestId} and {@code errors}. */
 final class Problems {
     static final String CODE = "code";
     static final String REQUEST_ID = "requestId";
@@ -45,7 +44,7 @@ final class Problems {
         return problem;
     }
 
-    /** A plain map in RFC 9457 member order, for writers outside Spring MVC message conversion. */
+    /** For responses written without Spring MVC, which would otherwise convert the body. */
     static Map<String, Object> toMap(ProblemDetail problem) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("type", problem.getType() == null ? "about:blank" : problem.getType().toString());

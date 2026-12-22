@@ -13,23 +13,17 @@ import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.stereotype.Component;
 
 /**
- * The {@code db} readiness component, replacing Actuator's DataSource indicator (same bean name).
- *
- * <p>Actuator's version validates with {@code isValid(0)}, which never times out when PostgreSQL accepts the
- * TCP connection but does not answer (for example a paused container), and borrowing a connection can wait
- * for Hikari's full connection timeout. Here the whole check runs on a separate thread and readiness gives up
- * after {@link #CHECK_TIMEOUT}, so the readiness probe answers quickly even when the database hangs. A check
- * that gives up keeps running in the background until Hikari's own timeouts end it, and the connection it
- * borrows late is still returned to the pool. Status only, no details.
+ * Replaces Actuator's database check, which can wait forever when PostgreSQL accepts a connection but does
+ * not answer. A check that takes too long ends in the background and still returns its connection.
  */
 @Component("dbHealthIndicator")
 public class DatabaseHealthIndicator implements HealthIndicator {
     static final Duration CHECK_TIMEOUT = Duration.ofSeconds(2);
-    /** Shorter than the overall bound, so a slow but healthy database can still answer in time. */
+    /** Shorter than the whole check, so a slow but healthy database can still answer in time. */
     static final int VALIDATION_TIMEOUT_SECONDS = 1;
 
     private final DataSource dataSource;
-    // Threads are only ever blocked for as long as Hikari's timeouts allow, so a cached pool stays small.
+    // The pool stays small, because the connection timeouts end every blocked thread.
     private final ExecutorService checks = Executors.newCachedThreadPool(runnable -> {
         Thread thread = new Thread(runnable, "db-health-check");
         thread.setDaemon(true);
