@@ -187,8 +187,13 @@ export class Renderer {
   }
 
   // A data URL of one layer (or, without a layer id, of the document) at
-  // the given width. Cached until the layer's or document's version changes.
-  preview(layerId: string | undefined, width: number): string {
+  // the given width. Cached until the layer's or document's version changes;
+  // with `keepCached`, an outdated cached image is returned as it is.
+  preview(
+    layerId: string | undefined,
+    width: number,
+    keepCached = false,
+  ): string {
     const doc = this.doc
     if (!doc) throw new Error('No document is open')
     const layer = layerId ? doc.layers.find((l) => l.id === layerId) : undefined
@@ -197,7 +202,7 @@ export class Renderer {
     const key = `${layerId ?? ''}|${width}`
     const version = layer ? layer.version : doc.visualVersion
     const hit = this.cache.get(key)
-    if (hit && hit.version === version) return hit.url
+    if (hit && (hit.version === version || keepCached)) return hit.url
     const { width: dw, height: dh, background } = doc.meta
     const height = Math.max(1, Math.round(width * Math.min(2, dh / dw)))
     const target = this.options.factory.create(width, height, 'temp')

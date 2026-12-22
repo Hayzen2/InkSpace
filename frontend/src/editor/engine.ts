@@ -468,8 +468,10 @@ export class DrawingEngine {
   preview(id?: string, width = 360): string | undefined {
     if (this._state === 'disposed') throw new Error(DISPOSED_MESSAGE)
     if (!this.doc) return undefined
-    const url = this.renderer.preview(id, width)
-    return url
+    // Panels re-render while a stroke or undo runs. Encoding then would
+    // repeat at the end, so they keep the last image until the change lands.
+    const busy = this._state === 'drawing' || this._state === 'restoring'
+    return this.renderer.preview(id, width, busy)
   }
 
   pick(event: PointerEvent) {

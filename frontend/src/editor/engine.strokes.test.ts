@@ -299,3 +299,23 @@ describe('Rust brush contract', () => {
     expect(t.engine.meta()?.id).toBe('b')
   })
 })
+
+describe('previews during a stroke', () => {
+  it('are not encoded again until the stroke ends', async () => {
+    const t = setup()
+    await openNow(t, project('a', ['']))
+    const id = t.engine.list()[0].id
+    const layer = t.engine.preview(id, 4)
+    const whole = t.engine.preview(undefined, 4)
+    const made = t.rasters.fake.created.length
+    t.engine.begin(pen(2, 2), brush)
+    t.engine.move(pen(5, 3))
+    // The panel re-renders while drawing; it keeps the last images.
+    expect(t.engine.preview(id, 4)).toBe(layer)
+    expect(t.engine.preview(undefined, 4)).toBe(whole)
+    expect(t.rasters.fake.created.length).toBe(made)
+    t.engine.end()
+    expect(t.engine.preview(id, 4)).not.toBe(layer)
+    expect(t.engine.preview(undefined, 4)).not.toBe(whole)
+  })
+})
