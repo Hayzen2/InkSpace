@@ -28,6 +28,7 @@ import {
 import { paintCanvasSegment } from '../brush/canvas-brush'
 import { BrushComputeError, type RasterBrush } from '../brush/wasm-brush'
 import {
+  UNDECODABLE_LAYER,
   decodeImage,
   drawLayerImage,
   encodeLayer,
@@ -363,6 +364,13 @@ export class DrawingEngine {
         inflight.push(raster)
         const image = layer.png ? await this.decode(layer.png) : null
         if (this.isStale(generation)) return this.staleResult()
+        // Only a resized copy may hold layers of another size than its canvas.
+        if (
+          image &&
+          !options.growth &&
+          (image.width !== data.width || image.height !== data.height)
+        )
+          throw new Error(UNDECODABLE_LAYER)
         drawLayerImage(raster, image, layer.png)
       }
       const doc = DocumentState.fromLayers(
@@ -478,6 +486,12 @@ export class DrawingEngine {
     const change = this.document.updateMeta(patch)
     if (change) this.emitDocument(change)
     return !!change
+  }
+
+  // Pixels, undo steps, the session and a warning about damage stay as they are.
+  becomeCopy(id: string, title: string) {
+    this.allow('property')
+    this.emitDocument(this.document.becomeCopy(id, title))
   }
 
   private updateLayer(id: string, patch: Partial<LayerProps>) {

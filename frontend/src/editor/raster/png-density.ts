@@ -1,3 +1,5 @@
+import { crc32 } from './crc32'
+
 const PHYS = 0x70485973 // The chunk type 'pHYs', which holds the density.
 const IDAT = 0x49444154
 const SIGNATURE_AND_HEADER_BYTES = 33
@@ -7,16 +9,6 @@ const METERS_PER_INCH = 0.0254
 export function toPixelsPerMeter(dpi: number) {
   const value = Math.round(dpi / METERS_PER_INCH)
   return value >= 1 && value <= 0xffffffff ? value : null
-}
-
-function crc32(bytes: Uint8Array) {
-  let crc = 0xffffffff
-  for (const byte of bytes) {
-    crc ^= byte
-    for (let bit = 0; bit < 8; bit++)
-      crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0)
-  }
-  return ~crc
 }
 
 function densityChunk(pixelsPerMeter: number) {
