@@ -4,7 +4,7 @@ Inkspace is a browser-first, local-first drawing app.
 
 - `frontend/` holds the app: Vue 3, Vite, TypeScript, Pinia and Tailwind 4.
 - `rust/ink-brush/` builds the Rust → WASM brush.
-- `backend/` holds the optional cloud save: Spring Boot 4, Java 21, PostgreSQL and MinIO.
+- `backend/` holds the optional cloud save: Spring Boot 4, Java 25 (LTS), PostgreSQL and MinIO.
 - `docs/` holds the architecture and flow diagrams, plus `tasks.md`.
 
 See `README.md` for how to run the app.

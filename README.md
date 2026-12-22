@@ -10,7 +10,7 @@ The default Docker build includes a small **Rust → WebAssembly raster brush**;
 - **Rust/WASM drawing path:** a stamp-based, pressure-dependent brush performs bounded patch-based RGBA compositing with basic procedural grain; built into the browser bundle by Docker. When unavailable, the app falls back to its Canvas 2D implementation. The studio footer shows the active engine: `Rust / WASM` or `Canvas 2D`.
 - **Local editing:** bounded undo/redo, IndexedDB local autosave/recovery, downloadable/editable `.inkproj` ZIP files, ZIP import. No account and no backend required.
 - **Cloud UI is a labelled mock.** The *Mock cloud* dialog, demo sign-in and *Simulate upload* run entirely in the browser session ("Session preview only"); no account or project data is sent to a server. The dialog also shows whether the Inkspace server is reachable, which never means cloud saving is active.
-- **Backend API (not yet used by the UI):** Java 21 + Spring Boot 4.0.10 + Spring Security/JWT + PostgreSQL + S3-compatible MinIO. Register/login and project create/list/open/replace/delete endpoints exist and are tested; wiring them into the UI is planned (features F019 and F020 in [docs/tasks.md](docs/tasks.md)).
+- **Backend API (not yet used by the UI):** Java 25 (LTS) + Spring Boot 4.0.10 + Spring Security/JWT + PostgreSQL + S3-compatible MinIO. Register/login and project create/list/open/replace/delete endpoints exist and are tested; wiring them into the UI is planned (features F019 and F020 in [docs/tasks.md](docs/tasks.md)).
 - **Backend foundation:** RFC 9457 error responses with a `code` and `requestId`, an `X-Request-Id` header on every response, validated configuration that fails fast, Flyway migrations, health probes, and a storage layer that keeps the API running while MinIO is down.
 - **Infrastructure:** Docker Compose, Testcontainers integration tests, CI, and a versioned pre-commit check.
 
@@ -118,7 +118,7 @@ npm run e2e              # Playwright, all browsers (builds first)
 # Rust (requires the Rust toolchain)
 cargo test --manifest-path rust/ink-brush/Cargo.toml
 
-# Backend (requires Java 21 and Maven)
+# Backend (requires Java 25 and Maven)
 cd backend
 mvn -B clean test        # unit tests only, no Docker needed
 mvn -B clean verify      # unit + Testcontainers integration tests (PostgreSQL, MinIO): Docker required
