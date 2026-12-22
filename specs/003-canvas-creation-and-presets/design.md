@@ -8,7 +8,7 @@
 
 ## 1. Existing implementation and gaps
 
-[`NewCanvas.vue`](../../frontend/src/NewCanvas.vue) holds everything: the form state, unit conversion on edit, preset storage and the markup. [`canvas.ts`](../../frontend/src/editor/canvas.ts) holds the catalog and the pure size functions. On submit, `create()` in [`App.vue`](../../frontend/src/App.vue) checks memory, builds a blank document and opens it through [`open-requests.ts`](../../frontend/src/lib/open-requests.ts) and the F002 engine.
+[`NewCanvas.vue`](../../frontend/src/features/canvas-creation/NewCanvasDialog.vue) holds everything: the form state, unit conversion on edit, preset storage and the markup. [`canvas.ts`](../../frontend/src/features/canvas-creation/canvas-dimensions.ts) holds the catalog and the pure size functions. On submit, `create()` in [`App.vue`](../../frontend/src/app/App.vue) checks memory, builds a blank document and opens it through [`open-requests.ts`](../../frontend/src/session/open-requests.ts) and the F002 engine.
 
 The path from `create()` onward is sound and stays. The gaps (spec §2.2) come from four causes:
 
