@@ -15,7 +15,8 @@ import {
   RasterAllocationError,
   RasterBudgetError,
 } from '../../raster/raster-factory'
-import { flushPromises, registerImage } from '../../test-support/pixel-canvas'
+import { flushPromises } from '../../test-support/scheduling'
+import { registerImage } from '../../test-support/fake-decoder'
 import { validateBaselineDocument } from '../../fixtures/baseline-validate'
 import {
   blankDocument,

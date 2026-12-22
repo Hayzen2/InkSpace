@@ -15,7 +15,7 @@ import {
 } from '../../test-support/engine-test-kit'
 import { clipRect, footprintBounds, type Rect } from '../../geometry'
 import { Renderer } from '../../rendering/renderer'
-import { flushPromises } from '../../test-support/pixel-canvas'
+import { flushPromises } from '../../test-support/scheduling'
 import { wasmBrush, type PaintPatch } from '../../brush/wasm-brush'
 
 // The engine picks the Rust brush only for this hardness and spacing.

@@ -5,12 +5,12 @@ import type { BlendMode, LayerProps } from '../../document/drawing-document'
 import {
   asCanvas,
   asContext,
-  fakeRasterFactory,
-  manualScheduler,
   pixelCanvas,
-  seeded,
   type PixelCanvas,
 } from '../../test-support/pixel-canvas'
+import { fakeRasterFactory } from '../../test-support/fake-rasters'
+import { manualScheduler } from '../../test-support/scheduling'
+import { seeded } from '../../test-support/seeded-random'
 
 const meta = (over: Partial<DocumentMeta> = {}): DocumentMeta => ({
   id: 'doc',

@@ -9,7 +9,7 @@ import {
   type EngineSetup,
 } from '../../editor/test-support/engine-test-kit'
 import type { DrawingDocument } from '../../editor/document/drawing-document'
-import { flushPromises } from '../../editor/test-support/pixel-canvas'
+import { flushPromises } from '../../editor/test-support/scheduling'
 import { wasmBrush } from '../../editor/brush/wasm-brush'
 import { AUTOSAVE_PAUSED, createAutosaver } from '../autosave'
 import { createSaveQueue } from '../save-queue'
