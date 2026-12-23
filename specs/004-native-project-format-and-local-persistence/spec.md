@@ -6,7 +6,7 @@
 | Backlog source | [`docs/tasks.md`](../../docs/tasks.md) |
 | Companion documents | [design.md](design.md) · [implementation-plan.md](implementation-plan.md) |
 | Suggested branch | `feat/004-native-project-format-and-local-persistence` |
-| Status | Revision 2 approved on 2026-12-22, with D1 to D9 and the three final safeguards (§12). Implementation is not authorized; it needs a separate approval |
+| Status | Revision 2 approved on 2026-12-22, with D1 to D9 and the three final safeguards (§12). Implemented and verified, see [verification-log.md](verification-log.md). The merge into `main` needs a separate approval |
 | Audit | 2026-12-22, `main` at `dae1373` (F001, F002, F003 and the codebase refactor merged, clean tree) |
 
 Status markers: **Works**: present and covered by a check. **Defect**: wrong today, reproduced or read directly from the code. **Missing**: not present.

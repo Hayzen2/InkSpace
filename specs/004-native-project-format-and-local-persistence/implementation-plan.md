@@ -8,7 +8,7 @@
 
 **Spec:** [spec.md](spec.md) · **Design:** [design.md](design.md)
 
-**Status:** Revision 2 approved on 2026-12-22, with three final safeguards (specification §12). Implementation is not authorized yet.
+**Status:** Revision 2 approved on 2026-12-22, with three final safeguards (specification §12). Implemented and verified, see [verification-log.md](verification-log.md). The merge into `main` needs a separate approval.
 
 ## Global constraints
 

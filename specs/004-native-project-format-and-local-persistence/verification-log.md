@@ -33,6 +33,7 @@ Production builds of `31e7896`, `783652d`, `c86eec7`, `0c313b9` and `dae1373` we
 | T11 browser specs and screenshots | `ea0d4d8` |
 | Fixes from the final review | `a1c70a5` |
 | Two more browser checks | `62d94a6` |
+| Fixes before completion | `f3230bd`, `161d964` |
 
 T03 to T09 are one commit, because the old and the new storage interface replaced each other at once and parts of it would not build.
 
@@ -87,14 +88,11 @@ One fresh reviewer read `dae1373..ea0d4d8`: no critical, three important and six
 | Closing a document by keeping a copy left its tab | `project-storage`: closing a document by keeping a copy closes its tab |
 | The check of two overlapping deletes could not fail | it now expects "There was nothing left to delete" |
 
-Two minor findings stay open:
-
-- Duplicating or exporting from the library says that the result is unknown when reading takes over 10 s, although nothing will follow. The 10 s also count unpacking and checking, so duplicating a very large project on a slow device can fail each time.
-- After cancelling a slow switch between documents, "Changes not saved" can still appear.
+The other two minor findings were fixed before completion, see T13.
 
 ## T12 — Local verification (2026-12-23)
 
-Application code is final at `a1c70a5`. `62d94a6` after it changes one browser spec only.
+These checks ran on `a1c70a5`. `62d94a6` after it changes one browser spec only. T13 lists the later fixes and their checks.
 
 | Check | Commit | Result |
 |---|---|---|
@@ -114,7 +112,54 @@ The two skipped tests are the accessibility scan on Firefox and WebKit, which ru
 
 Checked by reading: the texts of all messages (FR-ERR-06), the release note in `README.md` (FR-DB-09), and the use of memory against design §11 (NFR-02).
 
-**Not run:** remote CI, and WebKit with the real build `31e7896`.
+**Not run:** WebKit with the real build `31e7896`. That build stores Blobs, which WebKit refuses to store in a test profile.
+
+## T13 — Completion (2026-12-23)
+
+### Remaining issues
+
+| Issue | Verdict | Outcome |
+|---|---|---|
+| Duplicating or exporting a large project from the library could fail after 10 s, with a message that the result was unknown | Regression: the time limit is new, and it also counted unpacking and checking the file | Fixed in `161d964`. The limit covers only the storage read, and its message says that nothing was done |
+| "Changes not saved" could appear after a slow switch between documents was cancelled | Defect | Fixed in `161d964`. A cancelled switch asks nothing. The status still says that saving failed, and really leaving still asks |
+| *Stay* lost the settings entered in *New canvas* | Regression | Fixed in `f3230bd`. *Stay* still returns to the document, and the settings are there when *New canvas* opens next. Dismissing *New canvas* itself discards them, as before |
+
+The five new browser tests were each seen failing first for the expected reason.
+
+### Accepted limitations
+
+- *Resize canvas* also loses its two size values on *Stay*.
+- When a duplicate is written, the 10 s before the message also count packing. The work continues, and its result appears by itself.
+- WebKit was not tested with the real build `31e7896`, for the reason given in T12.
+- The cause of the Firefox startup stall is still unknown. It did not occur in the T10 measurements, and nothing here claims to fix it.
+- Everything deferred to F029 stays deferred.
+
+### Local checks of `161d964`
+
+| Check | Result |
+|---|---|
+| Lint, format, build, unit tests | pass; 537 tests |
+| Full Playwright suite, Chromium, Firefox and WebKit | 554 passed, 2 skipped, 17.2 min |
+| `earlier-builds` with `dae1373`, three browsers | 3 passed |
+| `compat` with `dae1373`, three browsers | 6 passed |
+
+The fixes do not touch the database, the file format or the move of earlier projects, so the other earlier builds, Rust and the backend were not repeated locally.
+
+### CI on `161d964`
+
+Both runs checked out `161d964c132f08028faa21f94e7cf95209556d25`. No test failed or needed a retry.
+
+| Job | Branch push, run [51210675037](https://github.com/Hayzen2/InkSpace/actions/runs/51210675037) | Full stack, run [51210723069](https://github.com/Hayzen2/InkSpace/actions/runs/51210723069) |
+|---|---|---|
+| `frontend` | pass; 537 unit tests | pass; 537 unit tests |
+| `e2e` (Chromium, Linux screenshots) | pass; 192 passed | pass; 192 passed |
+| `rust` | pass; 5 tests | pass; 5 tests |
+| `backend` | pass; 78 unit and 27 integration tests | pass; 78 unit and 27 integration tests |
+| `stack` | does not run on branch pushes | pass; 6 passed |
+
+Commits after `161d964` change only documents.
+
+**Status: complete.** All mandatory checks pass on `161d964`. The merge into `main` still needs approval.
 
 ## Evidence by acceptance criterion
 
@@ -143,7 +188,7 @@ Unit tests are in `frontend/src`, browser specs in `frontend/tests`. Browser spe
 | AC-19 | `project-storage`: the second of two saves is refused (with a clock moved back); different projects in two tabs are both stored | pass |
 | AC-20 | `project-storage`: a project deleted elsewhere stays deleted; `document-binding.test`: a deleted project does not come back | pass |
 | AC-21 | `project-storage`: the second of two saves…; the other version can be opened instead; a failed copy changes nothing; a copy that storage confirms late; `save-as-copy.test` | pass |
-| AC-22 | `project-storage`: leaving a refused document asks first, on every way out; reloading asks first while a write has no answer; closing a document by keeping a copy; `leave-document.test` | pass |
+| AC-22 | `project-storage`: leaving a refused document asks first, on every way out; reloading asks first while a write has no answer; closing a document by keeping a copy; `leave-document.test`; a cancelled switch asks nothing when the save fails later; `canvas`: staying in an unsaved document keeps the entered settings | pass |
 | AC-23 | `project-storage`: overlapping changes; Rename asks again about a project that another tab moved and changed; `project-files`: renaming keeps the information | pass |
 | AC-24 | `project-storage`: a blocked upgrade asks to close other tabs and then goes on | pass |
 | AC-25 | `project-storage`: without storage the user can draw and export, and Retry works; an aborted save…; `recovery`: storage failure keeps artwork available; `storage-errors.test` | pass |
@@ -153,7 +198,7 @@ Unit tests are in `frontend/src`, browser specs in `frontend/tests`. Browser spe
 | AC-29 | T10 below: 200 starts and four full suite runs in turn, no stall, cause unresolved | pass |
 | AC-30 | `project-dialogs`: every new dialog at 360 and 1440 px in both themes, by keyboard; the notice about an older tab moves nothing; `visual`; `stability`. The accessibility scan runs on Chromium only | pass |
 | AC-31 | `project-storage`: everything local works offline once the app is loaded | pass |
-| AC-32 | T12 below | pass locally; CI in T13 |
+| AC-32 | T12 and T13 above | pass, locally and in CI |
 | AC-33 | `project-storage`: an interrupted move…; two tabs moving at once…; an empty second run in "a start reads no project file and writes nothing" | pass |
 | AC-34 | `project-storage`: a late save of an earlier version is announced, never applied, and recovered once, also for a deleted project; `earlier-builds` | pass |
 | AC-35 | `project-storage`: nine pairs of overlapping save, rename and delete | pass |
@@ -164,7 +209,7 @@ Unit tests are in `frontend/src`, browser specs in `frontend/tests`. Browser spe
 | AC-40 | `project-reader.test`: every broken image is refused; `project-files`: layer images that a browser would show incompletely are refused | pass |
 | AC-41 | `project-files`: a project over the limits is neither stored nor exported as a normal file; `project-dialogs` | pass |
 | AC-42 | `project-storage`: a save without an answer holds nothing up…; newer changes are saved once; `leave-document.test`; `document-binding.test` | pass |
-| AC-43 | `project-storage`: opening, renaming and deleting without an answer free the interface; a move that stops half way | pass |
+| AC-43 | `project-storage`: opening, renaming and deleting without an answer free the interface; a move that stops half way; reading without an answer says that nothing was done; a large project may take long to check and is still duplicated | pass |
 | AC-44 | `project-storage`: a newer database is never changed, also without a store this build expects | pass |
 | AC-45 | `project-storage`: a recovered copy lives under its own identity; a late save…, for the deleted original | pass |
 | AC-46 | `project-storage`: are moved with identical bytes… also unreadable; a late save… with unreadable bytes | pass |
