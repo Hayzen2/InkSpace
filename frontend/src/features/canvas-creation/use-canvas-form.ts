@@ -18,8 +18,17 @@ import type { Preset } from './presets/preset-catalog'
 export type BackgroundMode = 'White' | 'Transparent' | 'Custom'
 const WHITE = '#ffffff'
 
+// Everything entered in the form, to show it again later.
+export interface CanvasFormState {
+  draft: CanvasDraft
+  text: { width: string; height: string; dpi: string }
+  customDpi: boolean
+  backgroundMode: BackgroundMode
+  customColor: string
+}
+
 // The size, resolution and background fields of the New canvas dialog.
-export function useCanvasForm(initial: Preset) {
+export function useCanvasForm(initial: Preset, kept?: CanvasFormState) {
   const draft = shallowRef(fromPreset(initial))
   const size = computed(() => inspectDraft(draft.value))
   // The text of a field stays as typed. Writing the parsed number back would
@@ -88,7 +97,24 @@ export function useCanvasForm(initial: Preset) {
     update(setDpi(draft.value, Number(value)))
   }
 
+  function state(): CanvasFormState {
+    return {
+      draft: draft.value,
+      text: { ...text },
+      customDpi: customDpi.value,
+      backgroundMode: backgroundMode.value,
+      customColor: customColor.value,
+    }
+  }
+
   applyPreset(initial)
+  if (kept) {
+    customColor.value = kept.customColor
+    backgroundMode.value = kept.backgroundMode
+    customDpi.value = kept.customDpi
+    draft.value = kept.draft
+    Object.assign(text, kept.text)
+  }
 
   return {
     draft,
@@ -98,6 +124,7 @@ export function useCanvasForm(initial: Preset) {
     dpiInput,
     backgroundMode,
     customColor,
+    state,
     showSide,
     editSide,
     editDpi,
