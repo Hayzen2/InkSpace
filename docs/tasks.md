@@ -41,6 +41,7 @@ Each top-level checkbox represents one specification. The nested scope items pre
 - [ ] **F007 — Canvas Navigation and Modification**
   - Canvas Navigation: Zoom, pan, rotation, mirroring, navigator. (Original F010)
   - Canvas Resizing and Cropping: Dimension changes and pixel preservation. (Original F011)
+  - Follow-up from F004: *Resize canvas* loses the entered width and height when the user chooses *Stay* in the question about an unsaved document. *New canvas* keeps its settings in that case.
 
 - [ ] **F008 — Local Autosave and Recovery**
   - Local Autosave and Recovery: Automatic saving, checkpoints, crash recovery. (Original F012)
