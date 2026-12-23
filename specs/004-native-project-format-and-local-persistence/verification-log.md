@@ -128,7 +128,7 @@ The five new browser tests were each seen failing first for the expected reason.
 
 ### Accepted limitations
 
-- *Resize canvas* also loses its two size values on *Stay*.
+- *Resize canvas* also loses its two size values on *Stay*. This is recorded for F007 in `docs/tasks.md`.
 - When a duplicate is written, the 10 s before the message also count packing. The work continues, and its result appears by itself.
 - WebKit was not tested with the real build `31e7896`, for the reason given in T12.
 - The cause of the Firefox startup stall is still unknown. It did not occur in the T10 measurements, and nothing here claims to fix it.
