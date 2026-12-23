@@ -33,28 +33,39 @@ export function copyQuestion(
     .join(' ')
 }
 
+export interface StoredProject {
+  entry: ProjectEntry
+  file: Blob
+}
+
 // Reads one local project, after its queued saves have landed. An earlier project
 // that is still waiting to be moved is moved first.
-export async function readStoredDocument(
+export async function readStoredProject(
   item: LocalItem,
+): Promise<StoredProject> {
+  await saveQueue.flush(item.id)
+  if (item.revision === undefined) await moveEarlierProject(item.id)
+  const stored = await storage.read(item.id)
+  if (!stored) throw new Error('Local project no longer available')
+  return stored
+}
+
+// Unpacks and checks the file. Needs no storage, but takes long for a large project.
+export async function openStoredProject(
+  { entry, file }: StoredProject,
   current: () => boolean = () => true,
 ): Promise<{
   document: DrawingDocument
   entry: ProjectEntry
   concerns: Concern[]
 }> {
-  await saveQueue.flush(item.id)
-  if (item.revision === undefined) await moveEarlierProject(item.id)
-  const stored = await storage.read(item.id)
-  if (!stored) throw new Error('Local project no longer available')
-  const { entry, file } = stored
   try {
     const { document, concerns } = await readProject(file, current)
-    unreadable.delete(item.id)
+    unreadable.delete(entry.id)
     return { document: withStoredIdentity(document, entry), entry, concerns }
   } catch (error) {
     if (!(error instanceof ProjectFileError)) throw error
-    unreadable.set(item.id, error.message)
+    unreadable.set(entry.id, error.message)
     throw new ProjectFileError(
       `${error.message} You can still export it from the library.`,
     )
