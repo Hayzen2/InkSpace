@@ -632,6 +632,56 @@ test.describe('cancelled and failed creation', () => {
     await expect(p.locator('canvas')).toHaveAttribute('width', '64')
   })
 
+  for (const back of ['Keep drawing', 'Escape'])
+    test(`staying in an unsaved document with ${back} keeps the entered settings`, async ({
+      page: p,
+    }) => {
+      await make(p, 'First')
+      await expect(p.getByText('Saved locally')).toBeVisible()
+      await p.evaluate(() => {
+        const real = IDBObjectStore.prototype.put
+        Object.assign(window, {
+          repair: () => (IDBObjectStore.prototype.put = real),
+        })
+        IDBObjectStore.prototype.put = () => {
+          throw new DOMException('Demo storage full', 'QuotaExceededError')
+        }
+      })
+      await draw(p)
+      await button(p, 'New canvas').click()
+      await button(p, 'Transparent').click()
+      await make(p, 'Second', '777')
+      await expect(p.getByText('If you leave now')).toBeVisible()
+      if (back === 'Escape') await p.keyboard.press('Escape')
+      else await button(p, back).click()
+      await expect(p.getByRole('dialog')).toHaveCount(0)
+
+      await button(p, 'New canvas').click()
+      await expect(field(p, 'Project name')).toHaveValue('Second')
+      await expect(field(p, 'Width')).toHaveValue('777')
+      await expect(field(p, 'Height')).toHaveValue('240')
+      await expect(button(p, 'Transparent')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      await p.evaluate(() =>
+        (window as unknown as { repair: () => void }).repair(),
+      )
+      await create(p).click()
+      await expect(p.locator('canvas')).toHaveAttribute('width', '777')
+      // Settings that were used or dismissed do not come back.
+      await button(p, 'New canvas').click()
+      await expect(field(p, 'Project name')).toHaveValue(
+        'Untitled illustration',
+      )
+      await field(p, 'Project name').fill('Dismissed')
+      await p.keyboard.press('Escape')
+      await button(p, 'New canvas').click()
+      await expect(field(p, 'Project name')).toHaveValue(
+        'Untitled illustration',
+      )
+    })
+
   test('storage failures before and after the new canvas opens', async ({
     page: p,
   }) => {
