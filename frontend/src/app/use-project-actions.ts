@@ -11,7 +11,7 @@ import {
 } from '../persistence/project-storage'
 import { services, type Item } from '../services'
 import { saveQueue } from '../session/save-queue'
-import { answerInTime } from '../session/storage-answer'
+import { answerInTime, NOTHING_DONE } from '../session/storage-answer'
 import {
   activeDialog,
   lastStored,
@@ -20,7 +20,11 @@ import {
   storeNewProject,
 } from '../session/studio-session'
 import { download } from '../shared/download'
-import { readStoredDocument, readStoredFile } from './stored-projects'
+import {
+  openStoredProject,
+  readStoredFile,
+  readStoredProject,
+} from './stored-projects'
 import type { useDocuments } from './use-documents'
 
 type Documents = Pick<
@@ -38,6 +42,9 @@ export function useProjectActions(
   // result shows once it is known.
   const inTime = <T>(work: () => Promise<T>) =>
     answerInTime(work(), () => void refresh())
+  // Only waiting for storage is limited, not the work with what it returned.
+  const readInTime = <T>(reading: Promise<T>) =>
+    answerInTime(reading, () => {}, NOTHING_DONE)
 
   // Changes the project only if it is still as the user saw it in this item.
   async function changeSeen(
@@ -83,12 +90,13 @@ export function useProjectActions(
   async function readCopy(item: Item) {
     if (item.source !== 'Local')
       return { document: await services.projects.open(item), damaged: false }
-    const { document, concerns } = await readStoredDocument(item)
+    const stored = await readInTime(readStoredProject(item))
+    const { document, concerns } = await openStoredProject(stored)
     return { document, damaged: concerns.includes('damaged') }
   }
   function duplicate(item: Item) {
     return runExclusive(async () => {
-      const { document, damaged } = await inTime(() => readCopy(item))
+      const { document, damaged } = await readCopy(item)
       if (
         damaged &&
         !confirm(
@@ -111,9 +119,7 @@ export function useProjectActions(
     return runExclusive(async () => {
       if (item.source === 'Local') {
         // As stored: nothing is lost, even if this version cannot read the file.
-        const { entry, file, problem } = await inTime(() =>
-          readStoredFile(item),
-        )
+        const { entry, file, problem } = await readInTime(readStoredFile(item))
         download(file, projectFilename(entry.title, 'project'))
         if (problem) notify(`Downloaded as stored. ${problem}`)
         return

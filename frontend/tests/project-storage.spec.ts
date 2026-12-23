@@ -1066,6 +1066,100 @@ test.describe('storage problems', () => {
     expect(await storedProjects(tool)).toEqual([])
   })
 
+  test('reading without an answer says that nothing was done', async ({
+    page: p,
+    context,
+  }) => {
+    await p.clock.install()
+    await startDrawing(p)
+    await openLibrary(p)
+    await expect(card(p, UNTITLED)).toBeVisible()
+    const release = await holdProjectChanges(await outside(context))
+    let downloads = 0
+    p.on('download', () => downloads++)
+    await manage(p, UNTITLED)
+    for (const action of ['Export', 'Duplicate']) {
+      await button(p, action).click()
+      await p.clock.runFor(10100)
+      await expect(p.getByRole('alert')).toContainText('nothing was done')
+      await p.clock.runFor(5000)
+      await expect(p.getByRole('alert')).toHaveCount(0)
+    }
+    await release()
+    await button(p, 'Duplicate').click()
+    await expect(card(p, UNTITLED + ' copy')).toHaveCount(1)
+    expect(downloads).toBe(0)
+  })
+
+  test('a large project may take long to check and is still duplicated', async ({
+    page: p,
+  }) => {
+    await p.clock.install()
+    await startDrawing(p)
+    await openLibrary(p)
+    await manage(p, UNTITLED)
+    // Stands for slow unpacking: storage has answered, but the file is not checked yet.
+    await p.evaluate(() => {
+      const read = Blob.prototype.arrayBuffer
+      const slow = new Promise<void>((resolve) =>
+        Object.assign(window, { goOn: resolve }),
+      )
+      Blob.prototype.arrayBuffer = async function () {
+        Object.assign(window, { checking: true })
+        await slow
+        return read.call(this)
+      }
+    })
+    await button(p, 'Duplicate').click()
+    await p.waitForFunction(() => 'checking' in window)
+    await p.clock.runFor(11000)
+    await expect(p.getByRole('alert')).toHaveCount(0)
+    await p.evaluate(() => (window as unknown as { goOn(): void }).goOn())
+    await expect(card(p, UNTITLED + ' copy')).toBeVisible()
+  })
+
+  test('a cancelled switch asks nothing when the save fails later', async ({
+    page: p,
+  }) => {
+    await startDrawing(p)
+    await menu(p, 'New canvas')
+    await p.getByLabel('Project name').fill('Second')
+    await button(p, 'Create canvas').click()
+    await expect(button(p, 'Second')).toHaveAttribute('aria-pressed', 'true')
+    await isSaved(p)
+    // The next save fails, but only when the test says so.
+    await p.evaluate(() => {
+      const read = Blob.prototype.arrayBuffer
+      const held = new Promise<void>((resolve) =>
+        Object.assign(window, { goOn: resolve }),
+      )
+      Blob.prototype.arrayBuffer = async function () {
+        // Only whole project files; reading a project works on slices.
+        if (this.type === 'application/zip') {
+          Object.assign(window, { saving: true })
+          await held
+        }
+        return read.call(this)
+      }
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException('Full', 'QuotaExceededError')
+      }
+    })
+    await draw(p)
+    await button(p, UNTITLED).click()
+    await p.waitForFunction(() => 'saving' in window)
+    await button(p, 'Second').click()
+    await p.evaluate(() => (window as unknown as { goOn(): void }).goOn())
+    await expect(status(p)).toHaveText('Save failed')
+    // Long enough for a question that should not come.
+    await p.waitForTimeout(500)
+    await expect(p.getByRole('dialog')).toHaveCount(0)
+    await expect(button(p, 'Second')).toHaveAttribute('aria-pressed', 'true')
+    // Leaving for real still asks.
+    await button(p, UNTITLED).click()
+    await expect(dialog(p, 'Changes not saved')).toBeVisible()
+  })
+
   test('everything local works offline once the app is loaded', async ({
     page: p,
     context,

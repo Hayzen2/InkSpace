@@ -39,14 +39,16 @@ function ask(situation: LeaveSituation, withdrawn?: AbortSignal) {
   })
 }
 
-// Resolves to false when the user stays in the open document.
-export function leaveOpenDocument() {
+// Resolves to false when the user stays in the open document. `current` tells whether
+// they still want to leave it.
+export function leaveOpenDocument(current: () => boolean = () => true) {
   const startedIn = activeDialog.value
   return leaveDocument({
     save,
     unsaved: () => dirty.value,
     answered: () => saveQueue.flush(binding.value!.projectId),
     async ask(situation, withdrawn) {
+      if (!current()) return 'stay'
       if (!startedIn || activeDialog.value === startedIn)
         return ask(situation, withdrawn)
       // The user closed the dialog they were leaving from, which means staying.

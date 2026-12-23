@@ -5,6 +5,10 @@ export const ANSWER_LIMIT_MS = 10_000
 export const RESULT_UNKNOWN =
   'Your browser’s storage is not responding. Inkspace does not know yet whether this worked.'
 
+// For requests that only read: whatever arrives later is not used.
+export const NOTHING_DONE =
+  'Your browser’s storage is not responding, so nothing was done. Please try again.'
+
 export const delay = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms))
 
@@ -13,6 +17,7 @@ export const delay = (ms: number) =>
 export async function answerInTime<T>(
   work: Promise<T>,
   late: () => void,
+  message = RESULT_UNKNOWN,
 ): Promise<T> {
   const silent = Symbol()
   const answer = await Promise.race([
@@ -21,5 +26,5 @@ export async function answerInTime<T>(
   ])
   if (answer !== silent) return answer as T
   work.then(late, late)
-  throw new Error(RESULT_UNKNOWN)
+  throw new Error(message)
 }

@@ -25,7 +25,11 @@ import {
   saveAsCopy,
 } from '../session/studio-session'
 import { autosaveEnabled } from '../shared/preferences'
-import { copyQuestion, readStoredDocument } from './stored-projects'
+import {
+  copyQuestion,
+  openStoredProject,
+  readStoredProject,
+} from './stored-projects'
 import { leaveOpenDocument } from './use-leaving'
 
 // Storage that takes longer to open a project is shown as slow, with a way out.
@@ -105,7 +109,8 @@ export function useDocuments(
     return openInEditor(
       {
         engine: engine.value,
-        saveCurrent: async () => options.discardCurrent || leaveOpenDocument(),
+        saveCurrent: async () =>
+          options.discardCurrent || leaveOpenDocument(current),
         confirm: (question) => confirm(question),
         commit: () => showOpened(stored),
       },
@@ -179,13 +184,12 @@ export function useDocuments(
     const request = openRequests.start(async (current) => {
       studio()?.finish()
       const slow = setTimeout(() => (slowOpen.value = request), SLOW_OPEN_MS)
-      const { document, entry, concerns } = await readStoredDocument(
-        item,
-        current,
-      ).finally(() => {
-        clearTimeout(slow)
-        if (slowOpen.value === request) slowOpen.value = null
-      })
+      const { document, entry, concerns } = await readStoredProject(item)
+        .then((stored) => openStoredProject(stored, current))
+        .finally(() => {
+          clearTimeout(slow)
+          if (slowOpen.value === request) slowOpen.value = null
+        })
       if (!current()) return
       if (!concerns.length) return open(document, entry, current, options)
       if (!confirm(copyQuestion(concerns))) return
