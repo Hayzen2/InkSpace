@@ -25,6 +25,7 @@ import {
 } from 'lucide-vue-next'
 import {
   activeDialog,
+  binding,
   busy,
   cloudStatus,
   documentMeta,
@@ -48,6 +49,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   switch: [id: string]
   export: []
+  conflict: []
   close: [id: string]
 }>()
 
@@ -311,7 +313,10 @@ defineExpose({
       ><button title="Zoom in" @click="input.zoom(settings.zoom * 1.25)">
         <ZoomIn /></button
       ><button title="Fit canvas" @click="input.fit"><Scan /></button
-      ><span class="end" role="status">{{ saveStatus }}</span
+      ><span class="end" role="status"
+        ><button v-if="binding?.refused" @click="$emit('conflict')">
+          {{ saveStatus }}</button
+        ><template v-else>{{ saveStatus }}</template></span
       ><button @click="activeDialog = 'Mock cloud'">{{ cloudStatus }}</button>
     </footer>
   </main>

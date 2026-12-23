@@ -1,6 +1,7 @@
 import type { EngineState, Integrity } from '../editor/engine/drawing-engine'
 import type { DocumentMeta } from '../editor/document/document-state'
 import type { DrawingDocument } from '../editor/document/drawing-document'
+import type { DocumentBinding } from './document-binding'
 import type { SaveQueue, WriteResult } from './save-queue'
 
 export const AUTOSAVE_PAUSED = 'Autosave paused'
@@ -29,20 +30,45 @@ export type SaveOutcome =
   | 'clean'
   // Writes are paused because the document may be damaged.
   | 'paused'
+  // The stored project was changed or deleted elsewhere, so nothing was written.
+  | 'refused'
+  // An earlier write has no answer yet. Newer changes are saved once it has one.
+  | 'unanswered'
   // The document this save was meant for is no longer open.
   | 'superseded'
 
 export function createAutosaver(deps: {
   engine(): AutosaveEngine | undefined
+  // The stored project of the open document.
+  binding?(): DocumentBinding | undefined
   queue: SaveQueue
-  write(data: DrawingDocument, preview: string | undefined): Promise<void>
+  write(
+    data: DrawingDocument,
+    preview: string | undefined,
+    binding: DocumentBinding | undefined,
+  ): Promise<void>
   status: AutosaveStatus
+  // Receives the failure of a save that nobody is waiting for.
+  report?(error: unknown): void
 }) {
   let inFlight: {
     session: number
     revision: number
     promise: Promise<SaveOutcome>
   } | null = null
+  // The snapshot behind the running write. Snapshots are large, so a newer one
+  // replaces it at once instead of when its turn comes.
+  let waiting: { binding?: DocumentBinding; drop(): void } | null = null
+  // Has changes that could not be captured while a write had no answer.
+  let behind: DocumentBinding | null = null
+
+  // Saves the changes made while a write had no answer, once it has one.
+  function catchUp(binding: DocumentBinding | undefined) {
+    if (!binding || behind !== binding || binding.unanswered) return
+    behind = null
+    if (deps.binding?.() === binding)
+      void save().catch((error: unknown) => deps.report?.(error))
+  }
 
   // `forSession` is the document session a timer was set for, so a late autosave
   // never writes another document.
@@ -51,7 +77,9 @@ export function createAutosaver(deps: {
     if (!engine || engine.disposed || engine.state() === 'empty') return 'clean'
     const session = engine.session()
     if (forSession !== undefined && forSession !== session) return 'superseded'
-    const id = engine.meta()?.id
+    const binding = deps.binding?.()
+    if (binding && !binding.open) return 'clean'
+    const id = engine.meta()!.id
     // A save during a stroke or undo waits, then checks that the same document is
     // still open.
     while (engine.state() === 'drawing' || engine.state() === 'restoring') {
@@ -64,18 +92,28 @@ export function createAutosaver(deps: {
       status.setStatus(AUTOSAVE_PAUSED)
       return 'paused'
     }
+    if (binding?.refused) return 'refused'
     const revision = status.revision()
-    if (
-      inFlight &&
-      inFlight.session === session &&
-      inFlight.revision === revision
-    )
-      return inFlight.promise
+    const captured =
+      inFlight?.session === session && inFlight.revision === revision
+        ? inFlight.promise
+        : null
+    if (binding?.unanswered) {
+      if (!captured) {
+        waiting?.drop()
+        behind = binding
+      }
+      return 'unanswered'
+    }
+    if (captured) return captured
     // Do not await between the snapshot and its sequence number: both must
     // describe the same state.
     const data = engine.serialize()
     if (data.id !== id) return 'superseded'
-    const preview = engine.preview()
+    let snapshot: { data: DrawingDocument; preview?: string } | null = {
+      data,
+      preview: engine.preview(),
+    }
     const seq = deps.queue.nextSeq()
     status.setStatus('Saving…')
     const stillCurrent = () =>
@@ -83,18 +121,38 @@ export function createAutosaver(deps: {
       engine.session() === session &&
       status.revision() === revision
     const promise = (async (): Promise<SaveOutcome> => {
-      let result: WriteResult
+      let result: SaveOutcome
+      let written = false
+      const own = { binding, drop: () => (snapshot = null) }
+      if (waiting && waiting.binding === binding) waiting.drop()
+      waiting = own
       try {
         result = await deps.queue.enqueue({
-          id: data.id,
+          id,
           seq,
-          write: () => deps.write(data, preview),
+          async write() {
+            if (waiting === own) waiting = null
+            if (!snapshot || binding?.refused) return
+            const { data, preview } = snapshot
+            await deps.write(data, preview, binding)
+            written = true
+          },
         })
+        if (binding?.refused) result = 'refused'
+        else if (!written) result = 'skipped'
       } catch (error) {
         if (stillCurrent()) status.setStatus('Save failed')
         throw error
+      } finally {
+        snapshot = null
+        catchUp(binding)
       }
-      if (result === 'written' && stillCurrent()) {
+      // A warning about damage outlives a snapshot from before it.
+      if (
+        result === 'written' &&
+        stillCurrent() &&
+        engine.integrity() !== 'suspect'
+      ) {
         status.markSaved()
         status.setStatus('Saved locally')
       }

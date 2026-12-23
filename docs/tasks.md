@@ -27,10 +27,10 @@ Each top-level checkbox represents one specification. The nested scope items pre
 - [x] **F003 — Canvas Creation and Presets**
   - Canvas Creation and Presets: Canvas types, dimensions, DPI, orientation, backgrounds, saved presets. (Original F005)
 
-- [ ] **F004 — Native Project Format and Local Persistence**
+- [x] **F004 — Native Project Format and Local Persistence**
   - Native Project File Format: Editable document serialization and version compatibility. (Original F006)
-  - Local Project Storage: IndexedDB/OPFS persistence and retrieval. (Original F007)
-  - Follow-up from F001: under heavy test load, Firefox occasionally stalls on the first IndexedDB read, leaving the library on "Opening library…" for over 5 s. It also happens on the code from before F001 (see `specs/001-system-foundation/verification-log.md`). Find the cause when reworking local storage.
+  - Local Project Storage: IndexedDB persistence and retrieval. (Original F007) OPFS belongs to F029.
+  - Follow-up from F001: under heavy test load, Firefox occasionally stalls on the first IndexedDB read, leaving the library on "Opening library…" for over 5 s. It also happens on the code from before F001 (see `specs/001-system-foundation/verification-log.md`). F004 measured it again without reproducing it, so the cause is still unknown (see `specs/004-native-project-format-and-local-persistence/verification-log.md`).
 
 - [ ] **F005 — Project Library and Management**
   - Project Library and Management: Real local projects, thumbnails, search, rename, duplicate, delete. (Original F008)
@@ -41,10 +41,11 @@ Each top-level checkbox represents one specification. The nested scope items pre
 - [ ] **F007 — Canvas Navigation and Modification**
   - Canvas Navigation: Zoom, pan, rotation, mirroring, navigator. (Original F010)
   - Canvas Resizing and Cropping: Dimension changes and pixel preservation. (Original F011)
+  - Follow-up from F004: *Resize canvas* loses the entered width and height when the user chooses *Stay* in the question about an unsaved document. *New canvas* keeps its settings in that case.
 
 - [ ] **F008 — Local Autosave and Recovery**
   - Local Autosave and Recovery: Automatic saving, checkpoints, crash recovery. (Original F012)
-  - Native Project Import and Export: Opening and downloading editable .inkproj files. (Original F013)
+  - Native Project Import and Export: Opening and downloading editable .inkproj files. (Original F013) Reading, checking and writing these files, safe saving in several tabs, and copies after a conflict belong to F004. F008 keeps checkpoints, older revisions and recovery after a crash.
 
 ### Drawing Engine Features
 

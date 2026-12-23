@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { LocalProject } from '../../../persistence/project-storage'
+import type { CloudUpload } from '../../contracts'
 import { mockAuth } from '../auth'
 import { mockProjects } from '../projects'
 import { mockSync } from '../sync'
 
-const project = (id: string): LocalProject => ({
+const project = (id: string): CloudUpload => ({
   id,
   title: 'Sketch ' + id,
   updatedAt: 1,

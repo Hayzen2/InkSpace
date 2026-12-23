@@ -35,7 +35,7 @@
       "lane": "step1",
       "col": 1,
       "type": "frontend",
-      "label": "Local save?",
+      "label": "Stored project?",
       "icon": "decision"
     },
     {
@@ -44,7 +44,7 @@
       "col": 2,
       "type": "database",
       "label": "Open document",
-      "sublabel": "Restore latest if saved"
+      "sublabel": "From the library"
     },
     {
       "id": "edit",
@@ -60,7 +60,7 @@
       "col": 4,
       "type": "database",
       "label": "Autosave locally",
-      "sublabel": "IndexedDB"
+      "sublabel": "Checks other tabs first"
     },
     {
       "id": "again",

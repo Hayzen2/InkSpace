@@ -3,6 +3,8 @@ import type { RasterSurface } from './raster-factory'
 export type DecodedImage = CanvasImageSource & { width: number; height: number }
 export type ImageDecoder = (url: string) => Promise<DecodedImage>
 
+export const UNDECODABLE_LAYER = 'Could not decode a raster layer'
+
 // Encoding a layer is slow, so its PNG is kept until the pixels change. An
 // empty string stands for an empty layer.
 const encodedLayers = new WeakMap<HTMLCanvasElement, string>()
@@ -28,7 +30,7 @@ export function decodeImage(url: string): Promise<DecodedImage> {
   const image = new Image()
   return new Promise((resolve, reject) => {
     image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error('Could not decode a raster layer'))
+    image.onerror = () => reject(new Error(UNDECODABLE_LAYER))
     image.src = url
   })
 }

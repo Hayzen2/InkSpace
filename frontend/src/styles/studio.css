@@ -181,6 +181,10 @@ output {
   font-size: 12px;
   color: var(--muted);
 }
+/* Only there while the user has something to decide. */
+.status [role='status'] button {
+  color: var(--selection-text);
+}
 .status .desktop {
   width: 280px;
 }

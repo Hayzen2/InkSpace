@@ -1,5 +1,8 @@
-import { blankDocument } from '../../editor/document/drawing-document'
-import { unpackDocument } from '../../persistence/project-archive'
+import {
+  blankDocument,
+  withoutCloudLink,
+} from '../../editor/document/drawing-document'
+import { readProject } from '../../persistence/project-reader'
 import { samples } from '../sample-artworks'
 import type { Item, ProjectService } from '../contracts'
 import { remote } from './remote'
@@ -17,12 +20,13 @@ export const mockProjects: ProjectService = {
   },
   async open(item) {
     if (item.file) {
-      const doc = await unpackDocument(item.file)
-      if (item.source !== 'Local') {
-        doc.id = crypto.randomUUID()
-        delete doc.cloudId
+      const { document } = await readProject(item.file, () => true)
+      // The upload may hold the title of the project it was recovered from.
+      return {
+        ...withoutCloudLink(document),
+        id: crypto.randomUUID(),
+        title: item.title,
       }
-      return doc
     }
     const img = new Image()
     img.src = item.preview!
