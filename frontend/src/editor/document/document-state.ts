@@ -247,6 +247,19 @@ export class DocumentState {
     return { kind: 'meta', keys }
   }
 
+  // The document continues as another project, without a link to the cloud copy.
+  becomeCopy(id: string, title: string): DocumentChange {
+    if (!id) throw new Error('Invalid document id')
+    const meta: { -readonly [K in keyof DocumentMeta]: DocumentMeta[K] } = {
+      ...this._meta,
+      id,
+      title,
+    }
+    delete meta.cloudId
+    this._meta = meta
+    return { kind: 'meta', keys: ['title', 'cloudId'] }
+  }
+
   insertLayer(layer: NewLayer, index: number): DocumentChange {
     if (this._layers.length >= MAX_LAYERS) throw new Error('Maximum 40 layers')
     if (this._layers.some((l) => l.id === layer.id))

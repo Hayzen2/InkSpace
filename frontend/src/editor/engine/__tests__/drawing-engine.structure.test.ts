@@ -5,6 +5,7 @@ import {
   openNow,
   project,
   setup,
+  stroke,
 } from '../../test-support/engine-test-kit'
 import { RasterAllocationError } from '../../raster/raster-factory'
 import { RasterBudgetError } from '../../raster/memory-budget'
@@ -76,5 +77,23 @@ describe('DrawingEngine structure', () => {
     expect(t.engine.serialize()).toMatchObject({ cloudId: 'c1' })
     t.engine.updateMeta({ cloudId: null })
     expect('cloudId' in t.engine.serialize()).toBe(false)
+  })
+  it('becomes a copy without touching pixels, history or session', async () => {
+    const t = setup()
+    await openNow(t, { ...project('a', ['#ff0000', '']), cloudId: 'remote' })
+    stroke(t)
+    const { layers } = t.engine.serialize()
+    const live = t.rasters.live
+    t.engine.becomeCopy('b', 'Project a copy')
+    expect(t.engine.serialize()).toMatchObject({
+      id: 'b',
+      title: 'Project a copy',
+      layers,
+    })
+    expect(t.engine.meta()).not.toHaveProperty('cloudId')
+    expect(t.engine.canUndo()).toBe(true)
+    expect(t.engine.session()).toBe(1)
+    expect(t.engine.integrity()).toBe('ok')
+    expect(t.rasters.live).toBe(live)
   })
 })

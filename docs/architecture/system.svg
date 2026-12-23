@@ -93,7 +93,7 @@
 <rect x="60" y="590" width="208" height="94" rx="13" fill="white" stroke="#007c70" stroke-width="1.6"/>
 <g transform="translate(75 608) scale(0.9583333333333334)"><path d="M3 6a9 4 0 1 0 18 0 9 4 0 1 0-18 0M3 6v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="107" y="627" font-size="18" font-weight="700" fill="#142941" text-anchor="start">IndexedDB</text>
-<text x="75" y="661" font-size="16" font-weight="500" fill="#475d74" text-anchor="start">Latest project</text>
+<text x="75" y="661" font-size="16" font-weight="500" fill="#475d74" text-anchor="start">Projects &amp; files</text>
 </g>
 <g id="autosave">
 <rect x="304" y="590" width="208" height="94" rx="13" fill="white" stroke="#007c70" stroke-width="1.6"/>
@@ -125,7 +125,7 @@
 <rect x="60" y="782" width="208" height="94" rx="13" fill="white" stroke="#007c70" stroke-width="1.6" stroke-dasharray="7 5"/>
 <g transform="translate(75 800) scale(0.9583333333333334)"><path d="M2 5h8l2 3h10v12H2z" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="107" y="819" font-size="18" font-weight="700" fill="#142941" text-anchor="start">OPFS</text>
-<text x="75" y="853" font-size="16" font-weight="500" fill="#475d74" text-anchor="start">Local checkpoints</text>
+<text x="75" y="853" font-size="16" font-weight="500" fill="#475d74" text-anchor="start">Under evaluation</text>
 </g>
 <g id="workers">
 <rect x="304" y="782" width="208" height="94" rx="13" fill="white" stroke="#7442be" stroke-width="1.6" stroke-dasharray="7 5"/>

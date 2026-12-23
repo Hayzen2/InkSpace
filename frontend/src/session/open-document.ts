@@ -26,7 +26,7 @@ export interface OpenEngine {
 
 export interface OpenSteps {
   engine: OpenEngine | undefined
-  // Saves the document being left.
+  // Saves the document being left. False when the user stays in it.
   saveCurrent(): Promise<unknown>
   confirm(message: string): boolean
   // Updates the editor for the opened document.
@@ -47,8 +47,9 @@ export async function openInEditor(
   if (!engine) throw new Error(ENGINE_MISSING_MESSAGE)
   await engine.whenIdle()
   if (!current()) return 'stale'
-  await steps.saveCurrent()
+  const leaving = await steps.saveCurrent()
   if (!current()) return 'stale'
+  if (leaving === false) return 'cancelled'
   let allowOverBudget = false
   if (!options.growth) {
     const estimate = engine.estimateOpen(data)

@@ -1,14 +1,25 @@
-import { ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowReactive, shallowRef, watch } from 'vue'
 import type {
   DrawingEngine,
   SessionChange,
 } from '../editor/engine/drawing-engine'
+import type { DrawingDocument } from '../editor/document/drawing-document'
 import type { DocumentMeta } from '../editor/document/document-state'
-import { packForStorage } from '../persistence/project-archive'
-import { storage } from '../persistence/project-storage'
+import {
+  packForStorage,
+  storage,
+  type ProjectContent,
+  type ProjectEntry,
+} from '../persistence/project-storage'
 import { autosaveEnabled } from '../shared/preferences'
 import { AUTOSAVE_PAUSED, createAutosaver } from './autosave'
+import {
+  bindDocument,
+  createBoundWriter,
+  type DocumentBinding,
+} from './document-binding'
 import { createOpenRequests } from './open-requests'
+import { createCopier } from './save-as-copy'
 import { saveQueue } from './save-queue'
 
 const NOTICE_MS = 4500
@@ -26,7 +37,29 @@ export const sessionChanges = ref(0)
 export const memoryChanges = ref(0)
 
 export const dirty = ref(false)
-export const saveStatus = ref('Unsaved')
+// The stored project of the open document.
+export const binding = shallowRef<DocumentBinding>()
+// Whether a brush failure may have left wrong pixels on a layer.
+export const mayBeDamaged = computed(() => {
+  void sessionChanges.value
+  return engine.value?.integrity() === 'suspect'
+})
+const saveProgress = ref('Unsaved')
+// A lasting problem hides the progress of single saves. Damage comes first, because
+// it also rules out saving a copy.
+export const saveStatus = computed(() =>
+  mayBeDamaged.value
+    ? AUTOSAVE_PAUSED
+    : binding.value?.refused
+      ? 'Changed in another tab'
+      : binding.value?.unanswered
+        ? 'Storage is not responding'
+        : saveProgress.value,
+)
+// Writes without an answer, including those of documents that were left.
+export const unfinishedWrites = ref(0)
+// The latest project this tab stored, for the library.
+export const lastStored = shallowRef<ProjectEntry>()
 export const cloudStatus = ref('Local only')
 export const notice = ref('')
 // The title of the open dialog, or an empty string.
@@ -60,16 +93,99 @@ export const openRequests = createOpenRequests({
   report: notify,
 })
 
+// Counts a write until storage answers.
+async function saveProject(
+  ...args: Parameters<typeof storage.save>
+): ReturnType<typeof storage.save> {
+  unfinishedWrites.value++
+  try {
+    return await storage.save(...args)
+  } finally {
+    unfinishedWrites.value--
+  }
+}
+
+const writeBound = createBoundWriter<ProjectContent>({
+  save: saveProject,
+  stored: (entry) => (lastStored.value = entry),
+  refused: ({ open, current }) =>
+    notify(
+      `This project was ${current ? 'changed' : 'deleted'} in another tab, so your last changes ${
+        open
+          ? 'are not stored. Select “Changed in another tab” to decide.'
+          : 'to it were not stored.'
+      }`,
+    ),
+})
+
 const autosaver = createAutosaver({
   engine: () => engine.value,
+  binding: () => binding.value,
   queue: saveQueue,
-  write: async (data, preview) =>
-    storage.save(data, await packForStorage(data), preview),
+  async write(data, preview, bound) {
+    try {
+      await writeBound(await packForStorage(data, preview), bound!)
+    } catch (error) {
+      console.warn('Inkspace could not store a project.', error)
+      if (!bound!.open)
+        notify('The last changes to a project you left were not stored.')
+      throw error
+    }
+  },
   status: {
     revision: () => revision.value,
     dirty: () => dirty.value,
     markSaved: () => (dirty.value = false),
-    setStatus: (text) => (saveStatus.value = text),
+    setStatus: (text) => (saveProgress.value = text),
+  },
+  report: notify,
+})
+
+// Connects the document the engine just opened to its stored project, or to none.
+export function bindOpenDocument(stored: ProjectEntry | null) {
+  releaseDocument()
+  const { id } = engine.value!.meta()!
+  binding.value = shallowReactive(
+    bindDocument(id, engine.value!.session(), stored),
+  )
+  dirty.value = !stored
+  saveProgress.value = stored ? 'Saved locally' : 'Unsaved'
+}
+
+// The document was left: it starts no more saves, and its results no longer show.
+export function releaseDocument() {
+  cancelAutosave()
+  if (binding.value) binding.value.open = false
+  dirty.value = false
+}
+
+// Stores a document that is not open as a project of its own.
+export async function storeNewProject(data: DrawingDocument, preview?: string) {
+  await saveQueue.enqueue({
+    id: data.id,
+    seq: saveQueue.nextSeq(),
+    async write() {
+      const result = await saveProject(
+        await packForStorage(data, preview),
+        null,
+      )
+      if (result.kind === 'stored') lastStored.value = result.entry
+    },
+  })
+}
+
+export const saveAsCopy = createCopier({
+  engine: () => engine.value,
+  binding: () => binding.value,
+  queue: saveQueue,
+  revision: () => revision.value,
+  save: async (data, preview, seen) =>
+    saveProject(await packForStorage(data, preview), seen),
+  adopted(entry, current) {
+    bindOpenDocument(entry)
+    documentMeta.value = engine.value!.meta()
+    lastStored.value = entry
+    if (!current) documentChanged()
   },
 })
 
@@ -87,7 +203,7 @@ export function cancelAutosave() {
 export function documentChanged() {
   revision.value++
   dirty.value = true
-  saveStatus.value = 'Unsaved'
+  saveProgress.value = 'Unsaved'
   cancelAutosave()
   if (!autosaveEnabled.value) return
   const session = engine.value?.session()
@@ -104,7 +220,6 @@ export function sessionChanged(change?: SessionChange) {
     // when the user leaves the page.
     cancelAutosave()
     dirty.value = true
-    saveStatus.value = AUTOSAVE_PAUSED
   }
 }
 
@@ -112,8 +227,14 @@ watch(autosaveEnabled, (on) => {
   if (!on) cancelAutosave()
   else if (dirty.value) save().catch(notify)
 })
+let leavingPage = false
+// The user has already decided to leave, so the browser need not ask again.
+export function reloadPage() {
+  leavingPage = true
+  location.reload()
+}
 window.addEventListener('beforeunload', (event) => {
-  if (!dirty.value) return
+  if (leavingPage || (!dirty.value && !unfinishedWrites.value)) return
   event.preventDefault()
   event.returnValue = true
 })

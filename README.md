@@ -198,7 +198,8 @@ Where to start:
 |---|---|
 | How a canvas size or preset works | `features/canvas-creation/` |
 | When a project is saved or opened | `session/`, then `app/use-documents.ts` |
-| What an `.inkproj` file contains | `editor/document/drawing-document.ts`, `persistence/project-archive.ts` |
+| What an `.inkproj` file contains, and how it is checked | `editor/document/drawing-document.ts`, `persistence/project-reader.ts` |
+| How projects are kept in the browser | `persistence/project-database.ts`, `persistence/project-storage.ts` |
 | Strokes, undo or layers | `editor/engine/drawing-engine.ts` |
 | Pen, touch and zoom behaviour | `features/studio/canvas-input.ts` |
 
@@ -208,7 +209,8 @@ Unit tests are in a `__tests__` folder next to the code they check. Fakes and he
 
 - The Rust brush is a simple **CPU rasterizer**, not a watercolor simulation or a guarantee of faster performance than optimized TypeScript or GPU code. Patch readback (`getImageData`/`putImageData`) can be costly. Benchmark real hardware before expanding the WASM path.
 - No PSD, masks, clipping, selections, tiled layer engine, sophisticated brush textures/tilt, full CSP compatibility, multiplayer, animation, real cloud saving in the UI, or cloud conflict resolution yet.
-- Local persistence uses **IndexedDB**; OPFS or a versioned checkpoint design is a future upgrade. Clearing website data can delete local work: export backup files.
+- Local persistence uses **IndexedDB** and keeps the latest revision of each project; older checkpoints are a future upgrade. Moving from an earlier version takes the projects over once. Close or reload older Inkspace tabs afterwards. An earlier version cannot show projects that were moved, so do not go back to one.
+- Project files can have up to 64 MiB, and 100 MiB unpacked. Versions before this limit open at most 25 MiB. Clearing website data can delete local work: export backup files.
 - Project layers are stored as PNG data URLs inside ZIP; memory/performance and file sizes are intentionally limited. Raster memory is counted against a budget of at most 1 GiB, lowered on devices that report less memory. The 1 GiB ceiling is a provisional choice, not a limit measured to be safe in every browser; calibrating it is planned (F029). Larger projects open only after a confirmation, and growing them is refused. The prototype keeps only 12 stroke-history entries and limits canvases to 4096px per dimension and 40 layers.
 - The credentials and JWT secret in `.env.example` are **local examples**. Do not deploy publicly without replacing secrets, enabling HTTPS, adding robust project validation, rate limits/quotas, backup/version recovery and security monitoring.
 - **MinIO image:** Compose uses the pinned **unofficial** `ghcr.io/intikhab49/minio-from-source:RELEASE.2025-10-15T17-29-55Z`, because MinIO's upstream Docker distribution changed in 2026. It is for **local development and tests only**; audit its provenance and license, or substitute a trusted S3-compatible service, before any other use. The integration tests use the same image.

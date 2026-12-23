@@ -33,7 +33,7 @@ const sheets = {
     ports:{'blank-restore':[1.24,1.75],'edit-export':[3.32,4],'import-restore':[2.13,2.13],'auth-upload':[2.8,2]},
     via:{'blank-restore':[[1.24,0.52],[1.75,0.52]],'edit-export':[[3.32,0.55],[4,0.55]],'auth-upload':[[2.8,1.5],[2,1.5]],'offline-open':[]},
     labels:{'auth-upload':[2.42,1.49]},
-    note:'Offline launch needs the planned app cache. Opening a cloud project requires a connection.'
+    note:'The library moves projects of earlier versions once. While storage is slow, new drawings can start. Offline launch needs the planned app cache.'
   },
   '02': {
     rows:['pointer','rust','canvas','history'],
@@ -54,10 +54,10 @@ const sheets = {
   },
   '04': {
     rows:['disk','store','history','folder'],
-    ports:{'ok-failed':[4.8,1]},
-    via:{'ok-failed':[[4.8,0.39],[1,0.39]],'pack-opfs':[[3,0.58],[4,0.58]],'prior-quota':[[3,1.5],[3.5,1.5],[3.5,3]]},
-    labels:{'ok-failed':[4.6,0.39],'ok-confirm':[5.12,0.59],'prior-quota':[3.65,2.45],'capture-pause':[2.3,0.7]},
-    note:'A failed save leaves changes pending for that project only. Writes stop while a failed brush restore leaves pixels unsure. Startup opens a blank canvas if the latest archive is unreadable.'
+    ports:{'ok-failed':[4.8,1],'ok-conflict':[5.3,5]},
+    via:{'ok-failed':[[4.8,0.39],[1,0.39]],'pack-opfs':[[3,0.58],[4,0.58]],'prior-quota':[[3,1.5],[3.5,1.5],[3.5,3]],'failed-prior':[[1,1.5],[3,1.5]],'ok-conflict':[[5.3,0.45],[5.49,0.45],[5.49,2.5],[5,2.5]]},
+    labels:{'ok-failed':[4.6,0.39],'ok-confirm':[5.12,0.59],'prior-quota':[3.65,2.45],'capture-pause':[2.3,0.7],'ok-conflict':[5.3,2.5]},
+    note:'A failed save leaves changes pending. Writes stop while a failed brush restore leaves pixels unsure. Without an answer from storage the result is unknown, and no second write starts.'
   },
   '05': {
     rows:['vue','spring','sync','cloud'],
@@ -80,7 +80,7 @@ const sheets = {
     labels:{'valid-reject':[1.6,0.42]},
     via:{'valid-reject':[[2,0.42],[0,0.42]],'import-psd':[[1,1.38],[3,1.38]],'images-build':[[2,0.61],[4,0.6]],'build-render':[[5,1]],
       'pack-download':[[3,3.41],[5,3.41]],'merge-more':[[3,2.5],[4,2.5]]},
-    note:'The native importer checks the ZIP and project manifest, then opens a new local copy. Planned PSD support covers selected raster features.'
+    note:'Damaged files and unknown data open only as a copy, after a question. A project over the limits is offered as a recovery file.'
   }
 }
 

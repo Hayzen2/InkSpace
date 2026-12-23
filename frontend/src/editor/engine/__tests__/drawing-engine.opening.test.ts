@@ -10,6 +10,7 @@ import {
 } from '../../test-support/engine-test-kit'
 import { RasterAllocationError } from '../../raster/raster-factory'
 import { RasterBudgetError } from '../../raster/memory-budget'
+import { fakePng } from '../../test-support/fake-decoder'
 import { flushPromises } from '../../test-support/scheduling'
 import { blankDocument } from '../../document/drawing-document'
 
@@ -121,6 +122,24 @@ describe('DrawingEngine opening', () => {
     expect(t.engine.meta()?.id).toBe('a')
     expect(pixels(t, 0)).toBe(before)
     expect(t.rasters.live).toBe(1)
+  })
+
+  it('refuses an image that decodes to another size, but not in a resized copy', async () => {
+    const t = setup()
+    await openNow(t, project('a', ['#ff0000']))
+    const other = project('b', ['', '#00ff00'])
+    other.layers[1].png = fakePng(W + 1, H)
+    const opening = t.engine.open(other)
+    const refused = expect(opening).rejects.toThrow(
+      'Could not decode a raster layer',
+    )
+    await t.decoder.drain()
+    await refused
+    expect(t.engine.meta()?.id).toBe('a')
+    expect(t.rasters.live).toBe(1)
+    const copy = t.engine.open(other, { growth: true })
+    await t.decoder.drain()
+    await expect(copy).resolves.toBe('opened')
   })
 
   it('rejects an invalid project before allocating anything', async () => {

@@ -1,3 +1,9 @@
+<script lang="ts">
+// Settings of a creation that ended because the user stayed in an unsaved document.
+// They are shown once, when the dialog opens again.
+let kept: { name: string; form: CanvasFormState } | undefined
+</script>
+
 <script setup lang="ts">
 import {
   computed,
@@ -42,13 +48,20 @@ import {
   renameRecent,
 } from './presets/recent-presets'
 import { useSavedPresets } from './presets/use-saved-presets'
-import { useCanvasForm, type BackgroundMode } from './use-canvas-form'
+import {
+  useCanvasForm,
+  type BackgroundMode,
+  type CanvasFormState,
+} from './use-canvas-form'
 import './new-canvas-dialog.css'
 
 const props = defineProps<{
   create: (settings: NewCanvasRequest) => OpenRequest
 }>()
 const emit = defineEmits<{ close: [] }>()
+
+const restored = kept
+kept = undefined
 
 const {
   draft,
@@ -58,6 +71,7 @@ const {
   dpiInput,
   backgroundMode,
   customColor,
+  state,
   showSide,
   editSide,
   editDpi,
@@ -68,7 +82,7 @@ const {
   toggleRatioLock,
   turn,
   swap,
-} = useCanvasForm(catalog[0])
+} = useCanvasForm(catalog[0], restored?.form)
 const {
   saved,
   recent,
@@ -77,7 +91,7 @@ const {
   reloadRecent,
 } = useSavedPresets()
 
-const projectName = ref('Untitled illustration')
+const projectName = ref(restored?.name ?? 'Untitled illustration')
 const projectNameInput = ref<HTMLInputElement>()
 
 const CUSTOM_RESOLUTION = 'custom'
@@ -252,6 +266,7 @@ function errorAttributes(field: 'name' | 'width' | 'height' | 'dpi') {
 // Only the creation this dialog started, so it can never cancel another one.
 let creation: OpenRequest | null = null
 let closing = false
+let dismissed = false
 
 function recentEntry(): Preset {
   const from = edited.value ? null : base.value
@@ -282,11 +297,16 @@ async function submit() {
   } else if (outcome.kind === 'failed') {
     const { error } = outcome
     failure.value = error instanceof Error ? error.message : String(error)
-  }
+  } else if (outcome.kind === 'cancelled' && !dismissed)
+    kept = { name: projectName.value, form: state() }
 }
 // Called as soon as the dialog starts to close. Does nothing once the new canvas
 // is open.
 function cancel() {
+  dismissed = true
+  stop()
+}
+function stop() {
   closing = true
   creation?.cancel()
 }
@@ -306,7 +326,7 @@ onMounted(() => {
   window.visualViewport?.addEventListener('resize', fitKeyboard)
 })
 onUnmounted(() => {
-  cancel()
+  stop()
   window.visualViewport?.removeEventListener('resize', fitKeyboard)
 })
 </script>

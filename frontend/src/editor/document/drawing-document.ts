@@ -159,3 +159,10 @@ export function validateDocument(
       throw new Error('Invalid raster layer data')
   }
 }
+
+// A copy is a project of its own, so it must not replace the original in the cloud.
+export function withoutCloudLink(document: DrawingDocument): DrawingDocument {
+  const copy = { ...document }
+  delete copy.cloudId
+  return copy
+}

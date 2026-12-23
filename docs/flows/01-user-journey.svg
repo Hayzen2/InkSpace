@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="792" viewBox="0 0 1600 792" font-family="Segoe UI, Arial, sans-serif" role="img" aria-labelledby="title desc">
-<title id="title">Inkspace · Artist journey</title><desc id="desc">Guests and signed-in artists can keep drawing without a connection once the editor is loaded. Offline launch needs the planned app cache. Opening a cloud project requires a connection.</desc><defs>
+<title id="title">Inkspace · Artist journey</title><desc id="desc">Guests and signed-in artists can keep drawing without a connection once the editor is loaded. The library moves projects of earlier versions once. While storage is slow, new drawings can start. Offline launch needs the planned app cache.</desc><defs>
 <marker id="a225cc9" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#225cc9"/></marker>
 <marker id="a007c70" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#007c70"/></marker>
 <marker id="abb4c0a" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#bb4c0a"/></marker>
@@ -88,14 +88,14 @@
 </g>
 <g id="recent">
 <path d="M512 174l100 61-100 61-100-61Z" fill="#225cc90b" stroke="#225cc9" stroke-width="2"/>
-<text x="512" y="230.5" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Local</text>
-<text x="512" y="251.5" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">save?</text>
+<text x="512" y="230.5" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">Stored</text>
+<text x="512" y="251.5" text-anchor="middle" font-size="17" font-weight="700" fill="#142941">project?</text>
 </g>
 <g id="restore">
 <rect x="651" y="187" width="194" height="96" rx="13" fill="white" stroke="#007c70" stroke-width="1.8"/>
-<g transform="translate(736 197) scale(1)"><path d="M3 3h14l4 4v14H3zM7 3v7h9V3M7 21v-7h10v7" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g transform="translate(736 197) scale(1)"><path d="M3 21l2-7L17 2l5 5-12 12z M14 5l5 5M5 14l5 5" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="748" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Open document</text>
-<text x="748" y="266" text-anchor="middle" font-size="14.5" font-weight="500" fill="#475d74">Restore latest if saved</text>
+<text x="748" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">From the library</text>
 </g>
 <g id="edit">
 <rect x="887" y="187" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
@@ -107,7 +107,7 @@
 <rect x="1123" y="187" width="194" height="96" rx="13" fill="white" stroke="#007c70" stroke-width="1.8"/>
 <g transform="translate(1208 197) scale(1)"><path d="M3 6a9 4 0 1 0 18 0 9 4 0 1 0-18 0M3 6v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="1220" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Autosave locally</text>
-<text x="1220" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">IndexedDB</text>
+<text x="1220" y="266" text-anchor="middle" font-size="14.5" font-weight="500" fill="#475d74">Checks other tabs first</text>
 </g>
 <g id="again">
 <rect x="1359" y="187" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
@@ -179,5 +179,5 @@
 <text x="994" y="537.5" text-anchor="start" font-size="15" font-weight="700" fill="#bb4c0a">No</text>
 <text x="847.12" y="514.06" text-anchor="middle" font-size="15" font-weight="700" fill="#bb4c0a">Yes</text>
 <text x="866" y="613" text-anchor="middle" font-size="15" font-weight="700" fill="#bb4c0a">Save</text>
-<text x="36" y="768" text-anchor="start" font-size="17" font-weight="500" fill="#475d74">Offline launch needs the planned app cache. Opening a cloud project requires a connection.</text>
+<text x="36" y="768" text-anchor="start" font-size="17" font-weight="500" fill="#475d74">The library moves projects of earlier versions once. While storage is slow, new drawings can start. Offline launch needs the planned app cache.</text>
 </svg>
