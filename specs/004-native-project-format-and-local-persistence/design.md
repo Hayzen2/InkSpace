@@ -1,6 +1,6 @@
 # F004 — Native Project Format and Local Persistence: Technical Design
 
-Companion to [spec.md](spec.md) and [implementation-plan.md](implementation-plan.md). Audited on `main` at `dae1373`. Status: revision 2, approved on 2026-12-22 with three final safeguards (§5.1, §7.4, §7.7). Implementation is not authorized.
+Companion to [spec.md](spec.md) and [implementation-plan.md](implementation-plan.md). Audited on `main` at `dae1373`. Status: revision 2, approved on 2026-12-22 with three final safeguards (§5.1, §7.4, §7.7). Implemented and verified, see [verification-log.md](verification-log.md).
 
 "Local" in this document always means the browser's IndexedDB. PostgreSQL and MinIO belong to the optional cloud save and are not touched.
 
