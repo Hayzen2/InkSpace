@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Opening a local project",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "04-open.html"
+  },
+  "participants": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "Artist",
+      "sublabel": "library card"
+    },
+    {
+      "id": "req",
+      "type": "frontend",
+      "label": "Open request",
+      "sublabel": "latest wins"
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "Storage",
+      "sublabel": "IndexedDB"
+    },
+    {
+      "id": "read",
+      "type": "security",
+      "label": "Reader",
+      "sublabel": "checks the file"
+    },
+    {
+      "id": "engine",
+      "type": "frontend",
+      "label": "Engine",
+      "sublabel": "open document"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "from": "user",
+      "to": "req",
+      "y": 160,
+      "label": "choose a project",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m2",
+      "from": "req",
+      "to": "store",
+      "y": 194,
+      "label": "read one project",
+      "variant": "default"
+    },
+    {
+      "id": "m3",
+      "from": "store",
+      "to": "req",
+      "y": 228,
+      "label": "entry and file",
+      "variant": "return"
+    },
+    {
+      "id": "m4",
+      "from": "req",
+      "to": "read",
+      "y": 262,
+      "label": "check",
+      "variant": "default"
+    },
+    {
+      "id": "m5",
+      "from": "read",
+      "to": "req",
+      "y": 296,
+      "label": "valid document",
+      "variant": "return"
+    },
+    {
+      "id": "m6",
+      "from": "req",
+      "to": "engine",
+      "y": 330,
+      "label": "decode, then swap",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m7",
+      "from": "engine",
+      "to": "req",
+      "y": 364,
+      "label": "swapped",
+      "variant": "return"
+    },
+    {
+      "id": "m8",
+      "from": "req",
+      "to": "user",
+      "y": 398,
+      "label": "studio opens",
+      "variant": "return"
+    },
+    {
+      "id": "m9",
+      "from": "req",
+      "to": "store",
+      "y": 432,
+      "label": "repair, if unchanged",
+      "variant": "dashed"
+    }
+  ]
+}

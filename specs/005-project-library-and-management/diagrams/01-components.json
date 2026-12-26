@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Project library components in the browser",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "01-components.html"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "gallery",
+      "type": "frontend",
+      "label": "Gallery",
+      "sublabel": "cards and controls"
+    },
+    {
+      "id": "info",
+      "type": "frontend",
+      "label": "Project dialog",
+      "sublabel": "rename, copy, delete"
+    },
+    {
+      "id": "library",
+      "type": "frontend",
+      "label": "Library state",
+      "sublabel": "newest news wins"
+    },
+    {
+      "id": "actions",
+      "type": "frontend",
+      "label": "Project actions",
+      "sublabel": "states and lock"
+    },
+    {
+      "id": "storage",
+      "type": "frontend",
+      "label": "Project storage",
+      "sublabel": "compare, then change"
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "IndexedDB",
+      "sublabel": "browser storage"
+    },
+    {
+      "id": "tabs",
+      "type": "messagebus",
+      "label": "Tab channel",
+      "sublabel": "project id only"
+    },
+    {
+      "id": "documents",
+      "type": "frontend",
+      "label": "Open documents",
+      "sublabel": "existing requests"
+    }
+  ],
+  "connections": [
+    {
+      "id": "library-gallery",
+      "from": "library",
+      "to": "gallery",
+      "label": "items",
+      "variant": "default"
+    },
+    {
+      "id": "gallery-info",
+      "from": "gallery",
+      "to": "info",
+      "label": "manage",
+      "variant": "default"
+    },
+    {
+      "id": "info-actions",
+      "from": "info",
+      "to": "actions",
+      "label": "choose",
+      "variant": "default"
+    },
+    {
+      "id": "actions-storage",
+      "from": "actions",
+      "to": "storage",
+      "label": "change",
+      "variant": "default"
+    },
+    {
+      "id": "storage-db",
+      "from": "storage",
+      "to": "db",
+      "label": "transact",
+      "variant": "default"
+    },
+    {
+      "id": "storage-tabs",
+      "from": "storage",
+      "to": "tabs",
+      "label": "changed",
+      "variant": "dashed"
+    },
+    {
+      "id": "tabs-library",
+      "from": "tabs",
+      "to": "library",
+      "label": "read one",
+      "variant": "dashed"
+    },
+    {
+      "id": "gallery-documents",
+      "from": "gallery",
+      "to": "documents",
+      "label": "open",
+      "variant": "default"
+    },
+    {
+      "id": "documents-storage",
+      "from": "documents",
+      "to": "storage",
+      "label": "read file",
+      "variant": "default"
+    },
+    {
+      "id": "actions-library",
+      "from": "actions",
+      "to": "library",
+      "label": "result",
+      "variant": "default"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Browser: works without a server",
+      "wraps": [
+        "gallery",
+        "info",
+        "library",
+        "actions",
+        "storage",
+        "db",
+        "tabs",
+        "documents"
+      ]
+    }
+  ]
+}

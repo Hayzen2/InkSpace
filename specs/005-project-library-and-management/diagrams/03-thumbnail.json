@@ -1,0 +1,99 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Project thumbnail lifecycle",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "03-thumbnail.html"
+  },
+  "mainPath": [
+    "drawn",
+    "made",
+    "stored",
+    "shown"
+  ],
+  "states": [
+    {
+      "id": "drawn",
+      "type": "start",
+      "label": "Artwork changed"
+    },
+    {
+      "id": "made",
+      "type": "active",
+      "label": "Thumbnail made",
+      "sublabel": "with the snapshot"
+    },
+    {
+      "id": "stored",
+      "type": "success",
+      "label": "Stored",
+      "sublabel": "same transaction"
+    },
+    {
+      "id": "shown",
+      "type": "success",
+      "label": "Shown on card"
+    },
+    {
+      "id": "placeholder",
+      "type": "neutral",
+      "label": "Placeholder",
+      "sublabel": "missing or damaged"
+    },
+    {
+      "id": "repaired",
+      "type": "active",
+      "label": "Made again",
+      "sublabel": "same open project"
+    }
+  ],
+  "transitions": [
+    {
+      "id": "drawn-made",
+      "from": "drawn",
+      "to": "made",
+      "label": "save due"
+    },
+    {
+      "id": "made-stored",
+      "from": "made",
+      "to": "stored",
+      "label": "saved"
+    },
+    {
+      "id": "stored-shown",
+      "from": "stored",
+      "to": "shown",
+      "label": "list"
+    },
+    {
+      "id": "shown-drawn",
+      "from": "shown",
+      "to": "drawn",
+      "label": "edit"
+    },
+    {
+      "id": "shown-placeholder",
+      "from": "shown",
+      "to": "placeholder",
+      "label": "cannot load"
+    },
+    {
+      "id": "placeholder-repaired",
+      "from": "placeholder",
+      "to": "repaired",
+      "label": "open"
+    },
+    {
+      "id": "repaired-stored",
+      "from": "repaired",
+      "to": "stored",
+      "label": "same revision"
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Two tabs and one project",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "08-tabs.html"
+  },
+  "participants": [
+    {
+      "id": "a",
+      "type": "frontend",
+      "label": "Tab A",
+      "sublabel": "library"
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "Storage",
+      "sublabel": "decides"
+    },
+    {
+      "id": "ch",
+      "type": "messagebus",
+      "label": "Channel",
+      "sublabel": "project id only"
+    },
+    {
+      "id": "b",
+      "type": "frontend",
+      "label": "Tab B",
+      "sublabel": "studio"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "from": "b",
+      "to": "store",
+      "y": 160,
+      "label": "save if unchanged",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m2",
+      "from": "store",
+      "to": "b",
+      "y": 194,
+      "label": "stored, new revision",
+      "variant": "return"
+    },
+    {
+      "id": "m3",
+      "from": "a",
+      "to": "store",
+      "y": 228,
+      "label": "delete the version seen",
+      "variant": "security"
+    },
+    {
+      "id": "m4",
+      "from": "store",
+      "to": "a",
+      "y": 262,
+      "label": "refused, was changed",
+      "variant": "return"
+    },
+    {
+      "id": "m5",
+      "from": "b",
+      "to": "ch",
+      "y": 296,
+      "label": "project changed",
+      "variant": "dashed"
+    },
+    {
+      "id": "m6",
+      "from": "ch",
+      "to": "a",
+      "y": 330,
+      "label": "project changed",
+      "variant": "dashed"
+    },
+    {
+      "id": "m7",
+      "from": "a",
+      "to": "store",
+      "y": 364,
+      "label": "read one entry",
+      "variant": "default"
+    },
+    {
+      "id": "m8",
+      "from": "store",
+      "to": "a",
+      "y": 398,
+      "label": "current card data",
+      "variant": "return"
+    }
+  ]
+}

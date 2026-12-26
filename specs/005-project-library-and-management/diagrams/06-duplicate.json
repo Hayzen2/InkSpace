@@ -1,0 +1,182 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Duplicating a project",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "06-duplicate.html"
+  },
+  "lanes": [
+    {
+      "id": "main",
+      "label": "Copy"
+    },
+    {
+      "id": "stop",
+      "label": "Nothing stored"
+    },
+    {
+      "id": "open",
+      "label": "Not known yet"
+    }
+  ],
+  "mainPath": [
+    "ask",
+    "check",
+    "found",
+    "copy",
+    "result",
+    "done"
+  ],
+  "nodes": [
+    {
+      "id": "ask",
+      "lane": "main",
+      "col": 0,
+      "type": "external",
+      "label": "Duplicate"
+    },
+    {
+      "id": "check",
+      "lane": "main",
+      "col": 1,
+      "type": "database",
+      "label": "Check project",
+      "sublabel": "After queued saves"
+    },
+    {
+      "id": "found",
+      "lane": "main",
+      "col": 2,
+      "type": "frontend",
+      "label": "Still there?",
+      "icon": "decision"
+    },
+    {
+      "id": "copy",
+      "lane": "main",
+      "col": 3,
+      "type": "database",
+      "label": "Copy entry and file",
+      "sublabel": "New id, no cloud"
+    },
+    {
+      "id": "result",
+      "lane": "main",
+      "col": 4,
+      "type": "frontend",
+      "label": "Answer?",
+      "icon": "decision"
+    },
+    {
+      "id": "done",
+      "lane": "main",
+      "col": 5,
+      "type": "frontend",
+      "label": "Show the copy"
+    },
+    {
+      "id": "none",
+      "lane": "stop",
+      "col": 2,
+      "type": "frontend",
+      "label": "Say what happened",
+      "sublabel": "Deleted, no answer"
+    },
+    {
+      "id": "full",
+      "lane": "stop",
+      "col": 4,
+      "type": "frontend",
+      "label": "Say the reason",
+      "sublabel": "Storage full"
+    },
+    {
+      "id": "unknown",
+      "lane": "open",
+      "col": 4,
+      "type": "frontend",
+      "label": "Result unknown",
+      "sublabel": "Actions locked"
+    },
+    {
+      "id": "late",
+      "lane": "open",
+      "col": 5,
+      "type": "database",
+      "label": "Late answer"
+    }
+  ],
+  "edges": [
+    {
+      "id": "ask-check",
+      "from": "ask",
+      "to": "check",
+      "variant": "default"
+    },
+    {
+      "id": "check-found",
+      "from": "check",
+      "to": "found",
+      "variant": "default"
+    },
+    {
+      "id": "found-copy",
+      "from": "found",
+      "to": "copy",
+      "label": "yes",
+      "variant": "emphasis"
+    },
+    {
+      "id": "found-none",
+      "from": "found",
+      "to": "none",
+      "label": "no",
+      "variant": "dashed"
+    },
+    {
+      "id": "copy-result",
+      "from": "copy",
+      "to": "result",
+      "variant": "default"
+    },
+    {
+      "id": "result-done",
+      "from": "result",
+      "to": "done",
+      "label": "stored",
+      "variant": "emphasis"
+    },
+    {
+      "id": "result-full",
+      "from": "result",
+      "to": "full",
+      "label": "failed",
+      "variant": "dashed"
+    },
+    {
+      "id": "copy-unknown",
+      "from": "copy",
+      "to": "unknown",
+      "label": "after 10 s",
+      "variant": "dashed"
+    },
+    {
+      "id": "unknown-late",
+      "from": "unknown",
+      "to": "late",
+      "variant": "default"
+    },
+    {
+      "id": "late-done",
+      "from": "late",
+      "to": "done",
+      "label": "if stored",
+      "variant": "dashed"
+    }
+  ]
+}

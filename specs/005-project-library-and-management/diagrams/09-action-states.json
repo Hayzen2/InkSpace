@@ -1,0 +1,119 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "States of a library action",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "09-action-states.html"
+  },
+  "mainPath": [
+    "checking",
+    "preparing",
+    "storing",
+    "finished"
+  ],
+  "states": [
+    {
+      "id": "checking",
+      "type": "start",
+      "label": "Checking",
+      "sublabel": "reads only"
+    },
+    {
+      "id": "preparing",
+      "type": "active",
+      "label": "Preparing",
+      "sublabel": "no storage"
+    },
+    {
+      "id": "storing",
+      "type": "active",
+      "label": "Storing",
+      "sublabel": "one transaction"
+    },
+    {
+      "id": "finished",
+      "type": "success",
+      "label": "Finished",
+      "sublabel": "reported once"
+    },
+    {
+      "id": "moving",
+      "type": "active",
+      "label": "Moving",
+      "sublabel": "old project, writes"
+    },
+    {
+      "id": "ended",
+      "type": "neutral",
+      "label": "Ended",
+      "sublabel": "never continues"
+    },
+    {
+      "id": "unknown",
+      "type": "waiting",
+      "label": "Result unknown",
+      "sublabel": "project locked"
+    }
+  ],
+  "transitions": [
+    {
+      "id": "a",
+      "from": "checking",
+      "to": "preparing",
+      "label": "found"
+    },
+    {
+      "id": "b",
+      "from": "preparing",
+      "to": "storing",
+      "label": "ready"
+    },
+    {
+      "id": "c",
+      "from": "storing",
+      "to": "finished",
+      "label": "answer"
+    },
+    {
+      "id": "d",
+      "from": "checking",
+      "to": "moving",
+      "label": "old project"
+    },
+    {
+      "id": "e",
+      "from": "moving",
+      "to": "checking",
+      "label": "moved"
+    },
+    {
+      "id": "f",
+      "from": "preparing",
+      "to": "ended",
+      "label": "cancel"
+    },
+    {
+      "id": "g",
+      "from": "storing",
+      "to": "unknown",
+      "label": "10 s"
+    },
+    {
+      "id": "h",
+      "from": "unknown",
+      "to": "finished",
+      "label": "late answer"
+    },
+    {
+      "id": "i",
+      "from": "moving",
+      "to": "ended",
+      "label": "cancel, 10 s"
+    }
+  ]
+}

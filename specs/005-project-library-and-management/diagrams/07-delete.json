@@ -1,0 +1,148 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Deleting a project",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "07-delete.html"
+  },
+  "lanes": [
+    {
+      "id": "main",
+      "label": "Delete"
+    },
+    {
+      "id": "again",
+      "label": "Changed meanwhile"
+    }
+  ],
+  "mainPath": [
+    "ask",
+    "confirm",
+    "queue",
+    "compare",
+    "remove",
+    "gone"
+  ],
+  "nodes": [
+    {
+      "id": "ask",
+      "lane": "main",
+      "col": 0,
+      "type": "external",
+      "label": "Delete"
+    },
+    {
+      "id": "confirm",
+      "lane": "main",
+      "col": 1,
+      "type": "frontend",
+      "label": "Confirm by name",
+      "sublabel": "Cannot be undone"
+    },
+    {
+      "id": "queue",
+      "lane": "main",
+      "col": 2,
+      "type": "database",
+      "label": "Finish queued saves"
+    },
+    {
+      "id": "compare",
+      "lane": "main",
+      "col": 3,
+      "type": "database",
+      "label": "Same revision?",
+      "icon": "decision"
+    },
+    {
+      "id": "remove",
+      "lane": "main",
+      "col": 4,
+      "type": "database",
+      "label": "Remove both rows",
+      "sublabel": "Entry and file"
+    },
+    {
+      "id": "gone",
+      "lane": "main",
+      "col": 5,
+      "type": "frontend",
+      "label": "Remove the card"
+    },
+    {
+      "id": "newer",
+      "lane": "again",
+      "col": 3,
+      "type": "frontend",
+      "label": "Show newer version",
+      "sublabel": "Keep the project"
+    },
+    {
+      "id": "nothing",
+      "lane": "again",
+      "col": 5,
+      "type": "frontend",
+      "label": "Already deleted"
+    }
+  ],
+  "edges": [
+    {
+      "id": "ask-confirm",
+      "from": "ask",
+      "to": "confirm",
+      "variant": "default"
+    },
+    {
+      "id": "confirm-queue",
+      "from": "confirm",
+      "to": "queue",
+      "label": "yes",
+      "variant": "emphasis"
+    },
+    {
+      "id": "queue-compare",
+      "from": "queue",
+      "to": "compare",
+      "variant": "default"
+    },
+    {
+      "id": "compare-remove",
+      "from": "compare",
+      "to": "remove",
+      "label": "yes",
+      "variant": "emphasis"
+    },
+    {
+      "id": "remove-gone",
+      "from": "remove",
+      "to": "gone",
+      "variant": "default"
+    },
+    {
+      "id": "compare-newer",
+      "from": "compare",
+      "to": "newer",
+      "label": "no",
+      "variant": "dashed"
+    },
+    {
+      "id": "newer-confirm",
+      "from": "newer",
+      "to": "confirm",
+      "label": "ask again",
+      "variant": "dashed"
+    },
+    {
+      "id": "compare-nothing",
+      "from": "compare",
+      "to": "nothing",
+      "label": "missing",
+      "variant": "dashed"
+    }
+  ]
+}

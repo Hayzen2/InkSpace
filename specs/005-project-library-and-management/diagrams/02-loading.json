@@ -1,0 +1,175 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Loading the library",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "02-loading.html"
+  },
+  "lanes": [
+    {
+      "id": "main",
+      "label": "Read"
+    },
+    {
+      "id": "wait",
+      "label": "Waiting or failed"
+    },
+    {
+      "id": "later",
+      "label": "Afterwards"
+    }
+  ],
+  "mainPath": [
+    "visit",
+    "read",
+    "answer",
+    "show",
+    "old",
+    "ready"
+  ],
+  "nodes": [
+    {
+      "id": "visit",
+      "lane": "main",
+      "col": 0,
+      "type": "external",
+      "label": "Open library"
+    },
+    {
+      "id": "read",
+      "lane": "main",
+      "col": 1,
+      "type": "database",
+      "label": "Read entries",
+      "sublabel": "No project files"
+    },
+    {
+      "id": "answer",
+      "lane": "main",
+      "col": 2,
+      "type": "frontend",
+      "label": "Answer?",
+      "icon": "decision"
+    },
+    {
+      "id": "show",
+      "lane": "main",
+      "col": 3,
+      "type": "frontend",
+      "label": "Show cards",
+      "sublabel": "Stored thumbnails"
+    },
+    {
+      "id": "old",
+      "lane": "main",
+      "col": 4,
+      "type": "database",
+      "label": "Move old projects",
+      "sublabel": "Only if any; writes"
+    },
+    {
+      "id": "ready",
+      "lane": "main",
+      "col": 5,
+      "type": "frontend",
+      "label": "Library complete"
+    },
+    {
+      "id": "slow",
+      "lane": "wait",
+      "col": 2,
+      "type": "frontend",
+      "label": "Say it is slow",
+      "sublabel": "After 4 s"
+    },
+    {
+      "id": "failed",
+      "lane": "wait",
+      "col": 3,
+      "type": "frontend",
+      "label": "Reason and Retry"
+    },
+    {
+      "id": "hint",
+      "lane": "later",
+      "col": 4,
+      "type": "messagebus",
+      "label": "Other tab changed"
+    },
+    {
+      "id": "one",
+      "lane": "later",
+      "col": 5,
+      "type": "database",
+      "label": "Read one entry",
+      "sublabel": "Again if overtaken"
+    }
+  ],
+  "edges": [
+    {
+      "id": "visit-read",
+      "from": "visit",
+      "to": "read",
+      "variant": "default"
+    },
+    {
+      "id": "read-answer",
+      "from": "read",
+      "to": "answer",
+      "variant": "default"
+    },
+    {
+      "id": "answer-show",
+      "from": "answer",
+      "to": "show",
+      "label": "yes",
+      "variant": "emphasis"
+    },
+    {
+      "id": "show-old",
+      "from": "show",
+      "to": "old",
+      "variant": "default"
+    },
+    {
+      "id": "old-ready",
+      "from": "old",
+      "to": "ready",
+      "variant": "default"
+    },
+    {
+      "id": "answer-slow",
+      "from": "answer",
+      "to": "slow",
+      "label": "not yet",
+      "variant": "dashed"
+    },
+    {
+      "id": "answer-failed",
+      "from": "answer",
+      "to": "failed",
+      "label": "error",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "hint-one",
+      "from": "hint",
+      "to": "one",
+      "variant": "default"
+    },
+    {
+      "id": "one-ready",
+      "from": "one",
+      "to": "ready",
+      "label": "update card",
+      "variant": "dashed"
+    }
+  ]
+}
