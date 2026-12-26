@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "A read overtaken by a deletion",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "10-overtaken-read.html"
+  },
+  "participants": [
+    {
+      "id": "ch",
+      "type": "messagebus",
+      "label": "Channel",
+      "sublabel": "other tab"
+    },
+    {
+      "id": "lib",
+      "type": "frontend",
+      "label": "Library",
+      "sublabel": "counts news"
+    },
+    {
+      "id": "act",
+      "type": "frontend",
+      "label": "Actions",
+      "sublabel": "this tab"
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "Storage",
+      "sublabel": "IndexedDB"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "from": "ch",
+      "to": "lib",
+      "y": 160,
+      "label": "project changed",
+      "variant": "dashed"
+    },
+    {
+      "id": "m2",
+      "from": "lib",
+      "to": "store",
+      "y": 194,
+      "label": "read entry, mark 1",
+      "variant": "default"
+    },
+    {
+      "id": "m3",
+      "from": "act",
+      "to": "store",
+      "y": 228,
+      "label": "delete the version seen",
+      "variant": "security"
+    },
+    {
+      "id": "m4",
+      "from": "store",
+      "to": "act",
+      "y": 262,
+      "label": "deleted",
+      "variant": "return"
+    },
+    {
+      "id": "m5",
+      "from": "act",
+      "to": "lib",
+      "y": 296,
+      "label": "gone, news 2",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m6",
+      "from": "store",
+      "to": "lib",
+      "y": 330,
+      "label": "old entry, mark 1",
+      "variant": "return"
+    },
+    {
+      "id": "m7",
+      "from": "lib",
+      "to": "store",
+      "y": 364,
+      "label": "not shown, read again",
+      "variant": "default"
+    },
+    {
+      "id": "m8",
+      "from": "store",
+      "to": "lib",
+      "y": 398,
+      "label": "missing: stays gone",
+      "variant": "return"
+    }
+  ]
+}
