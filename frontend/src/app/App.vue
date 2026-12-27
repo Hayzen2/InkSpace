@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onErrorCaptured, onMounted, ref } from 'vue'
+import { computed, nextTick, onErrorCaptured, onMounted, ref, watch } from 'vue'
 import {
   Keyboard,
   Monitor,
@@ -12,13 +12,12 @@ import SignInForm from '../features/account/SignInForm.vue'
 import NewCanvasDialog from '../features/canvas-creation/NewCanvasDialog.vue'
 import MockCloud from '../features/cloud/MockCloud.vue'
 import Gallery from '../features/library/Gallery.vue'
-import ProjectInformation from '../features/library/ProjectInformation.vue'
 import { useLibrary } from '../features/library/use-library'
 import ResizeCanvasForm from '../features/studio/ResizeCanvasForm.vue'
 import TabletDiagnostics from '../features/studio/TabletDiagnostics.vue'
 import UnavailableTools from '../features/studio/UnavailableTools.vue'
 import Workspace from '../features/studio/Workspace.vue'
-import { services, type Item } from '../services'
+import { services } from '../services'
 import {
   activeDialog,
   binding,
@@ -38,6 +37,7 @@ import ExportArtwork from './dialogs/ExportArtwork.vue'
 import ImportProject from './dialogs/ImportProject.vue'
 import LargeProject from './dialogs/LargeProject.vue'
 import LeaveDocument from './dialogs/LeaveDocument.vue'
+import ManageProject from './dialogs/ManageProject.vue'
 import KeyboardShortcuts from './dialogs/KeyboardShortcuts.vue'
 import Preferences from './dialogs/Preferences.vue'
 import SaveConflict from './dialogs/SaveConflict.vue'
@@ -45,7 +45,7 @@ import StudioMenu from './dialogs/StudioMenu.vue'
 import { useDocuments, type Page } from './use-documents'
 import { useExport } from './use-export'
 import { leaveAndReload, leaveOpenDocument, leaveQuestion } from './use-leaving'
-import { useProjectActions } from './use-project-actions'
+import { PROJECT_INFORMATION, useProjectActions } from './use-project-actions'
 
 // Also the title of the dialog.
 const CONFLICT = 'Changed in another tab'
@@ -57,16 +57,24 @@ const importDialog = ref<InstanceType<typeof ImportProject>>()
 const offline = ref(!navigator.onLine)
 const account = ref('')
 const email = ref('')
-const selected = ref<Item>()
+const gallery = ref<InstanceType<typeof Gallery>>()
 
-const { items, wait, error, late, newer, refresh, recoverLate } = useLibrary(
+const library = useLibrary(
   () => account.value,
+  () => page.value !== 'Studio',
 )
-const documents = useDocuments(page, () => workspace.value)
+const { items, wait, error, late, newer, refresh, recoverLate } = library
+const documents = useDocuments(page, () => workspace.value, library)
 const { tabs, slowOpen } = documents
 const exporting = useExport(() => workspace.value)
 const { tooLarge } = exporting
-const projectActions = useProjectActions(selected, documents, refresh)
+const projectActions = useProjectActions(documents, library)
+// Once the dialog is gone, which gives the focus back to an element that may have moved.
+watch(activeDialog, async (dialog, closed) => {
+  if (closed !== PROJECT_INFORMATION || dialog) return
+  await nextTick()
+  gallery.value?.focusManaged()
+})
 
 onMounted(() => {
   void refresh()
@@ -129,11 +137,6 @@ function recoverLateProjects() {
   return runExclusive(() => answerInTime(recoverLate(), () => void refresh()))
 }
 
-function showInformation(item: Item) {
-  selected.value = item
-  activeDialog.value = 'Project information'
-}
-
 function openAccount() {
   activeDialog.value = account.value ? 'Account' : 'Sign in'
 }
@@ -166,7 +169,7 @@ function nextTheme() {
       <button class="brand" @click="goTo('Home')">
         <img src="/ink.svg" alt="" />Inkspace
       </button>
-      <nav>
+      <nav aria-label="Pages">
         <button
           v-for="name in ['Home', 'Library'] as const"
           :key="name"
@@ -191,9 +194,11 @@ function nextTheme() {
       </button>
     </header>
     <Gallery
+      ref="gallery"
       :key="page"
       :home="page === 'Home'"
       :items="items"
+      :open-ids="tabs.map((tab) => tab.id)"
       :account="account"
       :wait="wait"
       :error="error"
@@ -205,7 +210,7 @@ function nextTheme() {
       @import="activeDialog = 'Import project'"
       @library="goTo('Library')"
       @open="documents.openItem"
-      @manage="showInformation"
+      @manage="projectActions.open"
     />
     <footer class="site-footer">
       <p class="mark"><img src="/ink.svg" alt="" />Inkspace</p>
@@ -266,14 +271,9 @@ function nextTheme() {
       :open="documents.openFile"
       @browse="goTo('Library')"
     />
-    <ProjectInformation
-      v-else-if="activeDialog === 'Project information' && selected"
-      :key="selected.id + selected.revision"
-      :item="selected"
-      @rename="projectActions.rename(selected, $event)"
-      @duplicate="projectActions.duplicate(selected)"
-      @export="projectActions.exportProject(selected)"
-      @delete="projectActions.remove(selected)"
+    <ManageProject
+      v-else-if="activeDialog === PROJECT_INFORMATION"
+      :actions="projectActions"
     />
     <MockCloud
       v-else-if="activeDialog === 'Mock cloud'"
@@ -305,7 +305,13 @@ function nextTheme() {
     <Preferences v-else />
     <p
       role="alert"
-      v-if="notice && !leaveQuestion && !tooLarge && activeDialog !== CONFLICT"
+      v-if="
+        notice &&
+        !leaveQuestion &&
+        !tooLarge &&
+        activeDialog !== CONFLICT &&
+        activeDialog !== PROJECT_INFORMATION
+      "
     >
       {{ notice }}
     </p>

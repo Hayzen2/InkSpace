@@ -216,15 +216,6 @@ dialog.creation {
   min-height: 1px;
   outline: 1px solid rgb(0 0 0 / 14%);
 }
-.alpha-grid {
-  background-image: conic-gradient(
-    #d5d5d5 25%,
-    white 0 50%,
-    #d5d5d5 0 75%,
-    white 0
-  );
-  background-size: 16px 16px;
-}
 .proof-details {
   display: grid;
   gap: 4px;

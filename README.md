@@ -8,6 +8,7 @@ The default Docker build includes a small **Rust → WebAssembly raster brush**;
 - **Vue 3 + Vite + TypeScript + Pinia + Tailwind 4:** studio layout, responsive controls, editable document title, brush/eraser, color/size/opacity/stabilization, zoom, raster layers (add/delete/visibility/opacity), PNG export.
 - **Wacom-style tablet input:** browser Pointer Events (`pressure`, coalesced samples when available); mouse input also works. Basic touch strokes are disabled to reduce palm interference. Test actual tablet/driver/browser compatibility.
 - **Rust/WASM drawing path:** a stamp-based, pressure-dependent brush performs bounded patch-based RGBA compositing with basic procedural grain; built into the browser bundle by Docker. When unavailable, the app falls back to its Canvas 2D implementation. The studio footer shows the active engine: `Rust / WASM` or `Canvas 2D`.
+- **Project library:** search, sorting, rename, duplicate, export and permanent delete for the projects in this browser. It follows changes made in other tabs.
 - **Local editing:** bounded undo/redo, IndexedDB local autosave/recovery, downloadable/editable `.inkproj` ZIP files, ZIP import. No account and no backend required.
 - **Cloud UI is a labelled mock.** The *Mock cloud* dialog, demo sign-in and *Simulate upload* run entirely in the browser session ("Session preview only"); no account or project data is sent to a server. The dialog also shows whether the Inkspace server is reachable, which never means cloud saving is active.
 - **Backend API (not yet used by the UI):** Java 25 (LTS) + Spring Boot 4.0.10 + Spring Security/JWT + PostgreSQL + S3-compatible MinIO. Register/login and project create/list/open/replace/delete endpoints exist and are tested; wiring them into the UI is planned (features F019 and F020 in [docs/tasks.md](docs/tasks.md)).
@@ -166,9 +167,9 @@ frontend/
     features/
       canvas-creation/    New canvas dialog, sizes and units; presets/ has the catalog and saved presets
       studio/             Workspace, inspector panels, pointer input, shortcuts, tool settings
-      library/            Project gallery and project information
+      library/            Project gallery, search and order, project information
       account/, cloud/    Demo sign-in and mock cloud dialog
-    session/              The open document: autosave, save order, open requests
+    session/              The open document: autosave, save order, open requests; steps of project changes
     persistence/          Projects in IndexedDB and .inkproj archives
     services/             Service contracts, mock/ adapters (selected) and http/ adapters
     editor/               Drawing engine, independent of Vue
@@ -200,6 +201,8 @@ Where to start:
 | When a project is saved or opened | `session/`, then `app/use-documents.ts` |
 | What an `.inkproj` file contains, and how it is checked | `editor/document/drawing-document.ts`, `persistence/project-reader.ts` |
 | How projects are kept in the browser | `persistence/project-database.ts`, `persistence/project-storage.ts` |
+| How the library finds and orders projects | `features/library/library-view.ts`, `features/library/use-library.ts` |
+| Renaming, duplicating or deleting a project | `app/use-project-actions.ts`, `session/project-change.ts` |
 | Strokes, undo or layers | `editor/engine/drawing-engine.ts` |
 | Pen, touch and zoom behaviour | `features/studio/canvas-input.ts` |
 
@@ -210,7 +213,7 @@ Unit tests are in a `__tests__` folder next to the code they check. Fakes and he
 - The Rust brush is a simple **CPU rasterizer**, not a watercolor simulation or a guarantee of faster performance than optimized TypeScript or GPU code. Patch readback (`getImageData`/`putImageData`) can be costly. Benchmark real hardware before expanding the WASM path.
 - No PSD, masks, clipping, selections, tiled layer engine, sophisticated brush textures/tilt, full CSP compatibility, multiplayer, animation, real cloud saving in the UI, or cloud conflict resolution yet.
 - Local persistence uses **IndexedDB** and keeps the latest revision of each project; older checkpoints are a future upgrade. Moving from an earlier version takes the projects over once. Close or reload older Inkspace tabs afterwards. An earlier version cannot show projects that were moved, so do not go back to one.
-- Project files can have up to 64 MiB, and 100 MiB unpacked. Versions before this limit open at most 25 MiB. Clearing website data can delete local work: export backup files.
+- Project files can have up to 64 MiB, and 100 MiB unpacked. Versions before this limit open at most 25 MiB. Clearing website data can delete local work: export backup files. Deleting a project in the library is permanent. There is no trash.
 - Project layers are stored as PNG data URLs inside ZIP; memory/performance and file sizes are intentionally limited. Raster memory is counted against a budget of at most 1 GiB, lowered on devices that report less memory. The 1 GiB ceiling is a provisional choice, not a limit measured to be safe in every browser; calibrating it is planned (F029). Larger projects open only after a confirmation, and growing them is refused. The prototype keeps only 12 stroke-history entries and limits canvases to 4096px per dimension and 40 layers.
 - The credentials and JWT secret in `.env.example` are **local examples**. Do not deploy publicly without replacing secrets, enabling HTTPS, adding robust project validation, rate limits/quotas, backup/version recovery and security monitoring.
 - **MinIO image:** Compose uses the pinned **unofficial** `ghcr.io/intikhab49/minio-from-source:RELEASE.2025-10-15T17-29-55Z`, because MinIO's upstream Docker distribution changed in 2026. It is for **local development and tests only**; audit its provenance and license, or substitute a trusted S3-compatible service, before any other use. The integration tests use the same image.

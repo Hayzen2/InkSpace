@@ -61,6 +61,15 @@ export async function manage(p: Page, name: string) {
   await expect(dialog(p, 'Project information')).toBeVisible()
 }
 
+// From the open project dialog.
+export async function confirmDelete(p: Page) {
+  await button(p, 'Delete').click()
+  await button(p, 'Delete project').click()
+}
+export async function keepProject(p: Page) {
+  await button(p, 'Keep project').click()
+}
+
 export async function chooseFile(
   p: Page,
   data: Uint8Array,

@@ -169,7 +169,7 @@
       "col": 1,
       "type": "database",
       "label": "Browse the library",
-      "sublabel": "Entries only"
+      "sublabel": "Follows other tabs"
     },
     {
       "id": "blank",

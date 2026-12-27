@@ -67,8 +67,8 @@
       "lane": "step1",
       "col": 5,
       "type": "frontend",
-      "label": "Reopen locally",
-      "sublabel": "Continue editing"
+      "label": "Manage in library",
+      "sublabel": "Find, rename, copy"
     },
     {
       "id": "offline",

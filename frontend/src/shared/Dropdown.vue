@@ -7,6 +7,8 @@ const props = defineProps<{
   modelValue: T
   options: readonly T[]
   labels?: Record<string, string>
+  // For the closed control, where the full label does not fit.
+  shortLabels?: Record<string, string>
   disabled?: boolean
 }>()
 const emit = defineEmits<{ 'update:modelValue': [value: T] }>()
@@ -144,7 +146,17 @@ function onKeydown(e: KeyboardEvent) {
     :popovertarget="id"
     @keydown="onKeydown"
   >
-    <span>{{ text(modelValue) }}</span><ChevronDown aria-hidden="true" />
+    <!-- The short text is for the eye only; the picture-less image names the choice. -->
+    <span v-if="shortLabels" aria-hidden="true">{{
+      shortLabels[modelValue]
+    }}</span><span
+      v-if="shortLabels"
+      role="img"
+      class="sr-only"
+      :aria-label="text(modelValue)"
+    ></span
+    ><span v-else>{{ text(modelValue) }}</span
+    ><ChevronDown aria-hidden="true" />
   </button>
   <div
     ref="menu"

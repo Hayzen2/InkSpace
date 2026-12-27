@@ -1,4 +1,4 @@
-import { clipRect, unionRect, type Rect } from '../geometry'
+import { clipRect, previewSize, unionRect, type Rect } from '../geometry'
 import type { DocumentState } from '../document/document-state'
 import { rasterBytes } from '../raster/memory-budget'
 import type { RasterFactory } from '../raster/raster-factory'
@@ -143,10 +143,10 @@ export class Renderer {
     const cached = this.previews.get(layerId ?? '', width)
     if (cached && (cached.version === version || keepCached)) return cached.url
     const { width: dw, height: dh, background } = doc.meta
-    const height = Math.max(1, Math.round(width * Math.min(2, dh / dw)))
-    const target = this.options.factory.create(width, height, 'temp')
+    const size = previewSize(doc.meta, width)
+    const target = this.options.factory.create(size.width, size.height, 'temp')
     try {
-      const scale = { x: width / dw, y: height / dh }
+      const scale = { x: size.width / dw, y: size.height / dh }
       const whole = { x: 0, y: 0, width: dw, height: dh }
       if (layer)
         compositeRegion(target.ctx, [layer], 'transparent', whole, scale)
