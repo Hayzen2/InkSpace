@@ -41,6 +41,8 @@ import {
   RASTER_BUDGET_CEILING,
   RasterBudgetError,
   budgetFor,
+  countImages,
+  rasterBytes,
   steadyBytes,
   type CapacityEstimate,
   type CapacityRequest,
@@ -106,7 +108,6 @@ export interface EngineStats {
   steadyBytes: number
   peakBytes: number
   budget: number
-  historyBytes: number
   layers: number
   frames: number
   compositedPixels: number
@@ -429,7 +430,7 @@ export class DrawingEngine {
       this.attach(document)
       this.inflight = null
       this.sessions++
-      this.held.add(document)
+      this.hold(document)
       this.active = document
       options.onCommitted?.(document)
       this.setState('idle')
@@ -488,12 +489,28 @@ export class DrawingEngine {
       this.activeStroke = null
       this.active = next
     }
-    this.held.delete(document)
-    document.release()
+    this.letGo(document)
     if (!shown) return
     this.setState(next ? 'idle' : 'empty')
     this.assertConsistent()
     this.emitShown()
+  }
+
+  private hold(document: EngineDocument) {
+    this.held.add(document)
+    this.reserveDisplay()
+  }
+  private letGo(document: EngineDocument) {
+    this.held.delete(document)
+    document.release()
+    this.reserveDisplay()
+  }
+  private reserveDisplay() {
+    const sizes = this.documents().map((document) => {
+      const { width, height } = document.meta()
+      return rasterBytes(width, height)
+    })
+    this.rasters.reserveDisplay(Math.max(0, ...sizes))
   }
 
   private assertHeld(document: EngineDocument) {
@@ -548,6 +565,17 @@ export class DrawingEngine {
     )
   }
 
+  // An estimate of known memory beside the rasters, for all documents. It is not the
+  // memory of the browser.
+  usage() {
+    const documents = this.documents()
+    const [encodedLayers, history] = countImages(
+      documents.flatMap((document) => document.encodedLayers()),
+      documents.flatMap((document) => document.history.images()),
+    )
+    return { encodedLayers, history }
+  }
+
   stats(): EngineStats {
     return {
       live: this.rasters.live,
@@ -555,7 +583,6 @@ export class DrawingEngine {
       steadyBytes: this.active ? steadyBytes(this.documentSize()) : 0,
       peakBytes: this.lastPeak,
       budget: this.rasters.budget,
-      historyBytes: this.active?.history.bytes ?? 0,
       layers: this.active?.content.layers.length ?? 0,
       encodes: this.encodes,
       ...this.renderer.counters(),

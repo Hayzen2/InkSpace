@@ -4,7 +4,7 @@ import type {
   DocumentState,
 } from '../document/document-state'
 import type { DrawingDocument } from '../document/drawing-document'
-import { encodeLayer } from '../raster/layer-image'
+import { encodeLayer, knownEncoding } from '../raster/layer-image'
 import type { RasterFactory } from '../raster/raster-factory'
 import { DocumentPreviews } from '../rendering/document-previews'
 import { toDrawingDocument } from './document-conversion'
@@ -84,6 +84,13 @@ export class EngineDocument {
   preview(layerId?: string, width = 360): string {
     this.assertOpen()
     return this.previews.image(layerId, width, this.busy)
+  }
+
+  // The images kept for the layers. A layer that changed since has none.
+  encodedLayers(): string[] {
+    return this._closed
+      ? []
+      : this.content.layers.flatMap(({ raster }) => knownEncoding(raster) ?? [])
   }
 
   updateMeta(patch: { title?: string; cloudId?: string | null }) {

@@ -17,12 +17,12 @@ export class StrokeHistory {
   get entries(): readonly StrokeEntry[] {
     return this.done
   }
-  // Size of the stored PNG data URLs that undo can still reach.
-  get bytes() {
-    return this.done.reduce(
-      (sum, entry) => sum + entry.before.length + entry.after.length,
-      0,
-    )
+  // The PNG data URLs that undo and redo can still reach.
+  images(): string[] {
+    return [...this.done, ...this.undone].flatMap(({ before, after }) => [
+      before,
+      after,
+    ])
   }
 
   add(entry: StrokeEntry) {

@@ -14,7 +14,8 @@ export type CapacityRequest =
   | { kind: 'grow' | 'restore' | 'export'; current: DocSize }
 
 export interface CapacityEstimate {
-  // Bytes in use now: every unreleased raster plus the display.
+  // Bytes in use now: every unreleased raster of all open documents, plus the
+  // display of the largest one.
   live: number
   // Bytes of the document after the operation, display included.
   steady: number
@@ -52,6 +53,21 @@ const layerBytes = (size: DocSize) => rasterBytes(size.width, size.height)
 // All layers plus the display canvas.
 export const steadyBytes = (size: DocSize) =>
   (size.layers + 1) * layerBytes(size)
+
+// Bytes of image texts by group. A text that several places share is one string, so it
+// is counted only once, in the first group that has it.
+export function countImages(...groups: Iterable<string>[]): number[] {
+  const seen = new Set<string>()
+  return groups.map((group) => {
+    let bytes = 0
+    for (const image of group) {
+      if (seen.has(image)) continue
+      seen.add(image)
+      bytes += image.length
+    }
+    return bytes
+  })
+}
 
 // Bytes a request leaves in use, and the most it adds to what is in use now.
 function requirements(request: CapacityRequest) {
