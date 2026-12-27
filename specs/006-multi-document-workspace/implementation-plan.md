@@ -32,7 +32,7 @@
 | Gate | When | Needs |
 |---|---|---|
 | G1 Documents | Passed on 2026-12-27 | Specification, design and plan approved, including D1 to D13, E1 to E6 and spec §17.3 |
-| G2 Publish documents | Authorized on 2026-12-27 | Separate authorization to create `feat/006-multi-document-workspace` from `main` at `c3f0c33`, commit only these documents and the F029 entry in `docs/tasks.md`, and push |
+| G2 Publish documents | Authorized on 2026-12-27 | Separate authorization to create `feat/006-multi-document-workspace` from `main` at `c73275d`, commit only these documents and the F029 entry in `docs/tasks.md`, and push |
 | G3 Documentation CI | After G2 | CI passes on that commit |
 | G4 Start | Before T01, in a new chat | Explicit authorization to implement on that same branch |
 | G5 Local | End of T12 | All tasks done, all local checks pass and are logged |
@@ -89,7 +89,7 @@ T02 to T05 do not change what the user sees: until T06, the app closes the previ
 **Implementation steps**
 
 - [ ] Check branch, documentation commit, clean tree and its distance to `main`. Do not recreate the branch.
-- [ ] Record free memory, disk space, running containers and used ports. Keep a build of `c3f0c33` outside the repository for T12.
+- [ ] Record free memory, disk space, running containers and used ports. Keep a build of `c73275d` outside the repository for T12.
 - [ ] Run all suites once: unit, browser (three browsers), Rust. Backend and full stack are unchanged; note the last CI run instead.
 - [ ] Record the counts and times of a switch for 1280 × 800 and A4, 300 DPI, in three browsers.
 - [ ] Reproduce the *Resize canvas* follow-up of spec §2.5 and log it.

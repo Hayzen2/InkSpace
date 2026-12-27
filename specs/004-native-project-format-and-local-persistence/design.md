@@ -1,6 +1,6 @@
 # F004 — Native Project Format and Local Persistence: Technical Design
 
-Companion to [spec.md](spec.md) and [implementation-plan.md](implementation-plan.md). Audited on `main` at `dae1373`. Status: revision 2, approved on 2026-12-22 with three final safeguards (§5.1, §7.4, §7.7). Implemented and verified, see [verification-log.md](verification-log.md).
+Companion to [spec.md](spec.md) and [implementation-plan.md](implementation-plan.md). Audited on `main` at `0887649`. Status: revision 2, approved on 2026-12-22 with three final safeguards (§5.1, §7.4, §7.7). Implemented and verified, see [verification-log.md](verification-log.md).
 
 "Local" in this document always means the browser's IndexedDB. PostgreSQL and MinIO belong to the optional cloud save and are not touched.
 
@@ -22,7 +22,7 @@ The weak points: writes to the database do not look at what is already there, re
 
 ## 2. Evidence
 
-A production build of `dae1373` was made in a temporary folder and driven with Playwright 1.66.0. Windows 11, 16 logical processors, 16 GB RAM, of which 0.7 to 3.7 GB was free. No file of the repository was changed. The scripts were temporary; the plan rebuilds the useful ones as tests. The second round used production builds of five real commits, served on one origin.
+A production build of `0887649` was made in a temporary folder and driven with Playwright 1.66.0. Windows 11, 16 logical processors, 16 GB RAM, of which 0.7 to 3.7 GB was free. No file of the repository was changed. The scripts were temporary; the plan rebuilds the useful ones as tests. The second round used production builds of five real commits, served on one origin.
 
 | Question | Method | Result |
 |---|---|---|
@@ -366,7 +366,7 @@ Old projects are found by a read of keys only. The library is shown as empty onl
 
 **Why the first design was wrong.** It shared the `projects` store with earlier builds. Dexie reopens a newer database without an error, and earlier builds then write to that store without any check. Comparing dates afterwards could miss such writes and could not undo them.
 
-**The fence.** Earlier builds contain one store name, `projects`. IndexedDB gives access only to stores named in a transaction. New stores are therefore out of their reach, whatever version they open. The old store must stay: when a prototype removed it, the `dae1373` build added it again and raised the version from 20 to 21 (three browsers).
+**The fence.** Earlier builds contain one store name, `projects`. IndexedDB gives access only to stores named in a transaction. New stores are therefore out of their reach, whatever version they open. The old store must stay: when a prototype removed it, the `0887649` build added it again and raised the version from 20 to 21 (three browsers).
 
 ```mermaid
 stateDiagram-v2
@@ -410,7 +410,7 @@ A late write can hold work that exists nowhere else, so it is never dropped. It 
 - Rename, duplicate and mock upload follow the same rule. Delete uses the entry only.
 - `recover` and `move` never parse the file, so unreadable bytes are kept and can be exported.
 
-**Test with real builds.** A prototype of these stores ran against production builds of `31e7896`, `783652d`, `c86eec7`, `0c313b9` and `dae1373`: draw in the old tab, upgrade in a second tab, abort one move, move from two tabs, draw again in the old tab, delete, recover, reload the old build.
+**Test with real builds.** A prototype of these stores ran against production builds of `31e7896`, `783652d`, `c86eec7`, `562bdf5` and `0887649`: draw in the old tab, upgrade in a second tab, abort one move, move from two tabs, draw again in the old tab, delete, recover, reload the old build.
 
 | Browser | Builds | Result |
 |---|---|---|

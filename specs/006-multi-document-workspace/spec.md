@@ -7,7 +7,7 @@
 | Companion documents | [design.md](design.md) · [implementation-plan.md](implementation-plan.md) |
 | Suggested branch | `feat/006-multi-document-workspace` |
 | Status | Approved on 2026-12-27: decisions D1 to D13 and E1 to E6, with the clarifications in §17.3. Implementation is not authorized |
-| Audit | 2026-12-27, `main` at `c3f0c33` (F005 merged, clean tree) |
+| Audit | 2026-12-27, `main` at `c73275d` (F005 merged, clean tree) |
 
 "F002", "F004" or "F005" with a requirement number means the specification of that feature. Those rules stay in force and are not repeated here, unless §13 says that one changes.
 
@@ -50,7 +50,7 @@ The open document is saved if it has changes, even with autosave off. The other 
 
 ### 2.3 Confirmed gaps
 
-Reproduced on 2026-12-27 with a production build of `c3f0c33` in Chromium, Firefox and WebKit, with the same result in all three, unless marked *code* (read from the source) or *Chromium*.
+Reproduced on 2026-12-27 with a production build of `c73275d` in Chromium, Firefox and WebKit, with the same result in all three, unless marked *code* (read from the source) or *Chromium*.
 
 | Gap | Kind | Evidence |
 |---|---|---|
@@ -76,7 +76,7 @@ The tab strip was reviewed with Impeccable's guidance for tools, from screenshot
 
 ### 2.5 The *Resize canvas* follow-up
 
-The backlog lists under F007 that *Resize canvas* loses its values after *Stay*. **Reproduced** on 2026-12-27 with `c3f0c33` in all three browsers: with a failing save, 701 × 503 was entered, and *Keep drawing* closed the form. Opened again, it showed the size of the document. The cause is that *Keep drawing* closes every open dialog (`use-leaving.ts`). After a failed allocation the form stays open and keeps its values.
+The backlog lists under F007 that *Resize canvas* loses its values after *Stay*. **Reproduced** on 2026-12-27 with `c73275d` in all three browsers: with a failing save, 701 × 503 was entered, and *Keep drawing* closed the form. Opened again, it showed the size of the document. The cause is that *Keep drawing* closes every open dialog (`use-leaving.ts`). After a failed allocation the form stays open and keeps its values.
 
 F006 removes this question from resizing (FR-SWI-07), so the reported path should no longer exist. That is an expectation, not a result. The note stays open until AC-66 has passed in the finished feature, and closing it needs approval (T13).
 

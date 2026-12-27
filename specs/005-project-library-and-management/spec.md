@@ -7,7 +7,7 @@
 | Companion documents | [design.md](design.md) · [implementation-plan.md](implementation-plan.md) |
 | Suggested branch | `feat/005-project-library-and-management` |
 | Status | Approved on 2026-12-26, including decisions D1 to D10 (§16). Implemented, verified and merged into `main` on 2026-12-27, see [verification-log.md](verification-log.md) |
-| Audit | 2026-12-26, `main` at `dd5e34a` (F004 merged, clean tree) |
+| Audit | 2026-12-26, `main` at `66b3054` (F004 merged, clean tree) |
 
 "F004" with a requirement number means the [F004 specification](../004-native-project-format-and-local-persistence/spec.md). Its rules stay in force and are not repeated here.
 
@@ -43,7 +43,7 @@ Objectives:
 
 ### 2.2 Confirmed gaps
 
-Reproduced on 2026-12-26 with a production build of `dd5e34a` in Chromium, Firefox and WebKit, unless marked *code* (read from the source, not run).
+Reproduced on 2026-12-26 with a production build of `66b3054` in Chromium, Firefox and WebKit, unless marked *code* (read from the source, not run).
 
 | Gap | Kind | Evidence |
 |---|---|---|

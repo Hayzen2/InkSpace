@@ -30,7 +30,7 @@ What is in the way:
 
 ## 2. Evidence
 
-Gathered on 2026-12-27 from a production build of `c3f0c33` with the Canvas 2D brush. No application file was changed. The probes were temporary and are not in the repository.
+Gathered on 2026-12-27 from a production build of `c73275d` with the Canvas 2D brush. No application file was changed. The probes were temporary and are not in the repository.
 
 | Question | Result |
 |---|---|
@@ -532,7 +532,7 @@ frontend/tests/      workspace.spec.ts · workspace-closing.spec.ts
 
 ## 14. Compatibility
 
-- **Files and database:** nothing written changes. `earlier-builds` runs once against `c3f0c33` to confirm it.
+- **Files and database:** nothing written changes. `earlier-builds` runs once against `c73275d` to confirm it.
 - **Other tabs:** a tab with an earlier build sees ordinary writes and messages.
 - **F004:** transactional revision checks, conflict and copy stay. The question appears in fewer places (spec §13).
 - **F005:** library states, actions, locks and late results stay.

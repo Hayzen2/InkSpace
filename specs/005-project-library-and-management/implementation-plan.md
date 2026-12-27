@@ -12,11 +12,11 @@
 
 **Done differently from the plan:**
 
-- T03 to T08 share one commit, `91c17f4`, because parts of it do not build. The plan asked for one commit for each action.
+- T03 to T08 share one commit, `2f3b27c`, because parts of it do not build. The plan asked for one commit for each action.
 - Browser specs were written after the interface, not before it. The unit tests came first. `library-actions` and `library-tabs` were proved later with faults put in on purpose.
 - T03: becoming a copy during a repair is covered by a unit test only, not by a browser test.
-- T10: `earlier-builds` cannot run against `dd5e34a`, because F004 uses the current stores. It ran against `dae1373`; temporary specs ran F004 beside this version instead.
-- T11: an independent review was added. Its fixes are in `4036fbc`.
+- T10: `earlier-builds` cannot run against `66b3054`, because F004 uses the current stores. It ran against `0887649`; temporary specs ran F004 beside this version instead.
+- T11: an independent review was added. Its fixes are in `bd84219`.
 
 ## Global constraints
 
@@ -105,7 +105,7 @@ Easy to miss, although the requirements imply it:
 - [x] If `main` has moved since, report it and ask before bringing it in.
 - [x] Run the standard checks, the full Playwright suite in three browsers, and the Rust and backend checks (in Docker where the host lacks a tool).
 - [x] Log commit, environment, free memory and results, with an empty evidence table for AC-01 to AC-67.
-- [x] Build `dd5e34a` in a temporary folder outside the repository, for the checks against F004.
+- [x] Build `66b3054` in a temporary folder outside the repository, for the checks against F004.
 
 **Tests and verification:** Reference from the F004 log: 537 unit tests; 554 browser tests passed, 2 skipped. Explain any difference first.
 
@@ -145,7 +145,7 @@ Easy to miss, although the requirements imply it:
 - [x] Dates: a table test for `save`, `copy`, `replaceThumbnail`, move and recovery.
 - [x] The channel. Announce after every committed change, and only then. Browser test: a second page counts the messages of a success and of a refusal.
 
-**Tests and verification:** Standard checks; `library`, `project-storage`, `project-files` and `project-dialogs` in three browsers; `earlier-builds` against `dd5e34a`.
+**Tests and verification:** Standard checks; `library`, `project-storage`, `project-files` and `project-dialogs` in three browsers; `earlier-builds` against `66b3054`.
 
 **Completion criteria:** every new operation has passing tests of its own, no read-write transaction exists outside `change()`, and AC-30, AC-31, AC-34, AC-36, AC-37, AC-60 and AC-66 pass. Commits: one for each operation, for example `feat(frontend): copy stored projects byte for byte`
 
@@ -223,7 +223,7 @@ Easy to miss, although the requirements imply it:
 - [x] Give the export the same truthful messages.
 - [x] Extend the overlap tests of F004 to all pairs of spec §9.
 
-**Tests and verification:** `library`, `project-storage`, `project-files`, `project-dialogs` and `studio` in three browsers; `earlier-builds` against `dd5e34a`.
+**Tests and verification:** `library`, `project-storage`, `project-files`, `project-dialogs` and `studio` in three browsers; `earlier-builds` against `66b3054`.
 
 **Completion criteria:** AC-21 to AC-41 and AC-62 to AC-65 pass, except the parts about focus. Commits: one for each action, then `test(frontend): …` for overlaps
 
@@ -279,7 +279,7 @@ Easy to miss, although the requirements imply it:
 - [x] Update diagrams through their JSON and `render.mjs`, and look at the result.
 - [x] Update `README.md`, `STUDIO.md` and `CLAUDE.md`. Explain dates, permanent deletion, and the name inside an exported untouched copy.
 - [x] From a clean export of the commit: install, lint, format, build, unit tests.
-- [x] Full Playwright suite in three browsers; the Chromium suite in the CI image; `earlier-builds` and `compat` against `dd5e34a`; Rust; `mvn -B clean verify`; the Compose stack with `tests/stack`.
+- [x] Full Playwright suite in three browsers; the Chromium suite in the CI image; `earlier-builds` and `compat` against `66b3054`; Rust; `mvn -B clean verify`; the Compose stack with `tests/stack`.
 - [x] Stop servers, browsers and containers of this work, remove temporary builds, and log it. Volumes and projects stay.
 
 **Tests and verification:** All of the above, logged with the commit.

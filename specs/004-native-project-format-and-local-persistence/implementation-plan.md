@@ -95,7 +95,7 @@ Easy to miss, although the requirements imply it:
 1. Check `git status` and leave unrelated changes alone. Create the branch from current `main`.
 2. Run the standard checks, the full Playwright suite on three browsers, and the Rust and backend checks (Docker where the host lacks a linker).
 3. Log commit hash, environment, free memory and results. Add an empty evidence table for AC-01 to AC-47.
-4. Build `31e7896`, `783652d`, `c86eec7`, `0c313b9` and `dae1373` in a temporary folder outside the repository. They are used for the fence, compatibility and startup tests.
+4. Build `31e7896`, `783652d`, `c86eec7`, `562bdf5` and `0887649` in a temporary folder outside the repository. They are used for the fence, compatibility and startup tests.
 
 **Tests and validation:** Audit reference: 396 unit tests; 309 browser tests passed and 2 skipped. Investigate any difference first.
 
@@ -351,7 +351,7 @@ Easy to miss, although the requirements imply it:
 
 1. Complete the round trip: transparent, several layers, every property, custom DPI; create, save, close, reopen, reload, export, import, edit.
 2. Add offline runs for save, reopening from the library, import, export and conflict.
-3. Extend `compat.spec.ts` with files in both directions, and run it against `c86eec7`, `0c313b9` and `dae1373`. Repeat the fence runs of T05 on the final code with all five builds.
+3. Extend `compat.spec.ts` with files in both directions, and run it against `c86eec7`, `562bdf5` and `0887649`. Repeat the fence runs of T05 on the final code with all five builds.
 4. Add accessibility, keyboard, 360 px and layout-shift checks for the new states, in both themes.
 5. Add screenshots of the conflict dialog, the leave dialog and the slow-storage state. Make the Linux set in the CI image. Existing screenshots change only where the import limit is shown.
 
