@@ -22,6 +22,16 @@ export interface BoxLike {
   height: number
 }
 
+// The size of a small picture of a canvas: the same shape, at most `width` wide and
+// twice as high.
+export function previewSize(canvas: Size, width: number): Size {
+  const scale = Math.min(width / canvas.width, (2 * width) / canvas.height)
+  return {
+    width: Math.max(1, Math.round(canvas.width * scale)),
+    height: Math.max(1, Math.round(canvas.height * scale)),
+  }
+}
+
 export function isEmptyRect(r: Rect): boolean {
   return !(r.width > 0 && r.height > 0)
 }
