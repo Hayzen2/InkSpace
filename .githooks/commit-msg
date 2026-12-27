@@ -1,0 +1,19 @@
+#!/bin/sh
+# Inkspace commit-msg check. Enable once per clone:
+#   git config core.hooksPath .githooks
+# Rejects commit messages that credit an AI assistant. Human co-authors are allowed.
+message_file=$1
+
+# Match assistants by product name or service email, so that a person called Claude can still be credited.
+co_author='^[[:space:]]*co-authored-by:.*(@anthropic\.com|@openai\.com|cursoragent@cursor\.com|claude[ -](code|opus|sonnet|haiku|fable|[0-9])|chatgpt|codex|copilot|gemini|cursor agent)'
+footer='generated (with|by) \[?(claude|chatgpt|codex|copilot|gemini|cursor)'
+session='^[[:space:]]*claude-session:'
+
+# Lines starting with # are Git's own notes, and everything below the scissors line is the diff.
+found=$(sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$message_file" | grep -iE "$co_author|$footer|$session")
+if [ -n "$found" ]; then
+  echo "commit-msg: remove the AI attribution from the commit message:" >&2
+  echo "$found" >&2
+  exit 1
+fi
+exit 0
