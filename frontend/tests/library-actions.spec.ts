@@ -96,7 +96,9 @@ async function unmoved(p: Page, context: BrowserContext) {
       return add.call(this, value, ...rest)
     }
   })
-  await openLibrary(p)
+  // The start page lists projects once. A visit to the library would list them again
+  // and could move this one before the action does.
+  await p.goto('/')
   await expect(card(p, 'Study')).toBeVisible()
   await p.evaluate(() => Object.assign(window, { canMove: true }))
   return { tool, file }
