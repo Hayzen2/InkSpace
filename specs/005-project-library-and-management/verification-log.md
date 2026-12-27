@@ -36,7 +36,7 @@ The production build of this commit was kept in a temporary folder for the check
 
 The plan asked for one commit for each action. `91c17f4` holds them together, because the storage interface and the only code that uses it replaced each other, and parts of it do not build. The three commits before it were type-checked and unit-tested on their own.
 
-Rules, storage, repair, order of answers and steps were written with unit tests that failed first. The browser specs were written after the interface. `library.spec.ts` was run against the F004 build first: 15 of its tests failed there and 3 passed before the run was cut off. `library-actions.spec.ts` and `library-tabs.spec.ts` were **not** run against F004.
+Rules, storage, repair, order of answers and steps were written with unit tests that failed first. The browser specs were written after the interface. `library.spec.ts` was run against the F004 build first: 15 of its tests failed there and 3 passed before the run was cut off. `library-actions.spec.ts` and `library-tabs.spec.ts` were **not** run against F004; they were tested later with faults put in on purpose (see the independent review).
 
 ### Tests changed outside D9 and D10
 
@@ -92,7 +92,73 @@ For a short time during development, up to four Playwright workers ran at once, 
 
 ## Final review
 
-By the author, over the whole difference. No second reviewer took part. Besides the two defects above, it found nothing that had to be fixed.
+By the author, over the whole difference. Besides the two defects above, it found nothing that had to be fixed.
+
+## Independent review (2026-12-27, `0606913..be533fd`)
+
+A separate reviewer, another AI agent without the author's context, read the whole difference and ran small tests against fake storage. It started no browser. It found no fault in transactions, revision checks, byte-exact copies, thumbnail repair, cancelled moves or the release of resources. `CLAUDE.md` only gained rows in its table of specs; no rule was weakened.
+
+| Finding | Test that failed before the fix | State |
+|---|---|---|
+| An older message showed in the dialog of another project, and hid the state of a retry | `library-actions`: a message is not taken for the result of something else | fixed |
+| A project that could not be moved and was saved again by an old tab was deleted without a new question. Not new in F005 | `library-actions`: a project an earlier version saved again… (three tests) | fixed |
+| A project deleted while the library tried to move it showed up again until the next list | `library-actions`: a project deleted while the library tries to move it stays away | fixed |
+| After an overtaken visit and a list that could not be read, messages of other tabs were ignored until the next good visit | `library-tabs`: a list that could not be read does not stop the library from following | fixed |
+| A document tab kept the old name, or stayed for a project that is gone | `library-tabs`: document tabs follow a project… | fixed |
+| The second half of a double click confirmed the deletion of a newer version (suspected by the reviewer, confirmed by the test) | `library-actions`: is not confirmed by the second half of a double click | fixed |
+| The comment of the save queue claimed more than is true | – | fixed |
+| A late result can expire unseen in 4.5 s while another question is open. Those questions do show it | – | left as it is |
+| The browser does not warn when the page is left while a duplicate is being stored. Rename and delete never warned either | – | left as it is; the copy is complete or absent |
+
+All fixes are in `4036fbc`.
+
+### Existing test outside D9 and D10
+
+The reviewer and the author compared "asks again about a project that another tab moved and changed" with its earlier version. It still checks that the export holds the bytes stored before, that the question or refusal names the change, and that entries and files are the same afterwards. Only the moment of opening the dialog changed.
+
+### Faults put in on purpose, against the two specs that never ran on F004
+
+Each fault was put into a copy of the app, built, and run against all 84 tests of `library-actions` and `library-tabs` on Chromium. The build without a fault passed 84 of 84.
+
+| Fault | Tests that failed |
+|---|---|
+| No lock after an unknown result | locks the project…; moving a project… |
+| Closing the dialog does not stop the action, or it goes on and stores later | end with the dialog only…; can be made of Samples / Mock cloud… |
+| A silent check, or a silent wait for an earlier save, goes on later | that only read end after 10 s…; does not start while an earlier save… |
+| Earlier saves are not waited for | does not start while an earlier save… |
+| A copy differs in one byte, or takes the date of the original | hold the same bytes…; of projects that cannot be opened normally… |
+| Rename stores the picture it read earlier | keep a picture that was repaired… |
+| Save, or delete, ignores the revision | nothing brings the project back; asks again about a newer version |
+| A late result does not wait, or an ended action closes any dialog | waits for other dialogs…; leaves a dialog alone… |
+| The tab of a deleted project stays | closes the document tab… |
+| An overtaken answer, or an overtaken list, is used | never brings back a deleted project; shows the newer state… |
+| Copies, or deletions, are not announced | a change in another tab appears… |
+| Refused saves, or refused deletions, are announced | a refused change is not announced |
+| A message during a read, or during an action, is dropped | loses no message…; a message while an action prepares its file… |
+| A hidden library reads; nothing is read when it is seen again; a message reads the whole list | a hidden page and the studio read nothing…; a change in another tab… |
+
+At first, three faults were not caught as they should be: refused saves that are announced, a silent rename that goes on, and reads of a hidden library. The first two showed tests that were too weak, which are now stricter. The third was a fault that a second check in the app made harmless; with both checks gone it is caught.
+
+Limits of this evidence: Chromium only, one fault at a time. When a silent wait for an earlier save goes on, the rename is not caught by a test, because the revision check refuses it anyway.
+
+### Checks repeated on the code of `4036fbc`
+
+| Check | Result |
+|---|---|
+| lint, format, build, unit tests | pass; 40 files, 665 tests |
+| Full Playwright suite, three browsers, Windows | **952 passed, 2 skipped, 0 failed**, 25.4 min |
+| `earlier-builds` against `dae1373`, three browsers | 3 passed. Earlier tries failed on Firefox and WebKit because the test server used port 4190, which browsers block |
+
+Not repeated: `compat` and the side by side run with F004, because neither the file format nor the storage code changed. Rust, backend, stack and the Linux image ran in the remote CI instead of locally.
+
+## Remote verification (2026-12-27, `4036fbc`)
+
+| Run | Started by | Jobs | Result |
+|---|---|---|---|
+| 52072527570 | push | frontend, e2e, rust, backend (stack runs only on `main` or when started by hand) | **success** |
+| 52072526383 | started by hand | frontend, e2e, rust, backend, stack | **success** |
+
+Counts, the same in both runs: 665 unit tests, 326 Chromium tests in the Playwright image, 5 Rust tests, 78 unit and 27 integration tests of the backend. The stack job passed its 6 tests. No job was repeated and no run gave a warning.
 
 ## Remaining limitations
 
@@ -100,9 +166,8 @@ By the author, over the whole difference. No second reviewer took part. Besides 
 - An exported copy that was never saved holds the name of the original inside the file.
 - Thumbnails that F004 stored with a wrong shape are made again only when their project is opened.
 - Tabs of F004 send no messages. Their changes show up when the library becomes visible again.
-- The Firefox startup stall of the baseline is still unexplained. It did not occur in the full run of this feature.
+- The Firefox startup stall of the baseline is still unexplained. It did not occur in the three full runs of this feature.
 - Performance and memory limits are not calibrated (F029).
-- Remote CI has not run.
 
 ## Evidence by acceptance criterion
 
@@ -148,7 +213,7 @@ By the author, over the whole difference. No second reviewer took part. Besides 
 | AC-36 | `library-actions`: are not made without room, and the original stays | pass |
 | AC-37 | `library-actions`: hold the same bytes… (one entry read, one write, nothing else); `library-tabs`: projects of an earlier version… | pass |
 | AC-38 | `library-actions`: asks with the name, and does nothing without a clear yes | pass |
-| AC-39 | `library-actions`: asks again about a newer version, and then deletes it | pass |
+| AC-39 | `library-actions`: asks again about a newer version, and then deletes it; a project an earlier version saved again…; is not confirmed by the second half of a double click | pass |
 | AC-40 | `library-actions`: closes the document tab, and nothing brings the project back; `project-storage`; `earlier-builds` | pass |
 | AC-41 | `project-storage`: 9 overlapping pairs; `library-actions`: the 16 pairs with a duplicate or a repair | pass |
 | AC-42 | existing `engine`: rapid switching, over-budget import, failed open; `library`: uses the last of several clicked projects; `project-storage`: cancelled switch | pass |
@@ -166,8 +231,8 @@ By the author, over the whole difference. No second reviewer took part. Besides 
 | AC-54 | `library`: each operation gives a new date or keeps the old one | pass |
 | AC-55 | `library-actions`: on a card change only after a change was stored | pass |
 | AC-56 | `library-tabs`: never brings back a deleted project; shows the newer state of a renamed project (single read and list each); `project-news.test` | pass |
-| AC-57 | `library-tabs`: loses no message that arrives meanwhile (both reads); a message during a running action is not lost | pass |
-| AC-58 | `library`: are not repaired when…; drawing, renaming or a copy during the check…; `thumbnail-repair.test`: nothing is stored when… (13 cases) | pass |
+| AC-57 | `library-tabs`: loses no message that arrives meanwhile (both reads); a message during a running action, or while it prepares its file, is not lost | pass |
+| AC-58 | `library`: are not repaired when…; drawing or renaming during the check…; `thumbnail-repair.test`: nothing is stored when… (13 cases). Becoming a copy is covered by the unit test only | pass |
 | AC-59 | `library`: of a project that opens only as a copy stay as they are; `thumbnail-repair.test`: it may be damaged, not opened as this project | pass |
 | AC-60 | `library-actions`: keep a picture that was repaired while the file was prepared; `project-storage.test` | pass |
 | AC-61 | `thumbnail-repair.test`: live rasters, only logs a failure; `library`: that cannot be stored disturb nothing | pass |
