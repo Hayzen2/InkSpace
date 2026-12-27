@@ -9,6 +9,7 @@ import {
   type ProjectEntry,
   type StoredFile,
 } from './project-database'
+import { announceChange } from './project-changes'
 import { readProject } from './project-reader'
 import { StorageError, toStorageError } from './storage-errors'
 
@@ -67,6 +68,25 @@ export function withStoredIdentity(
   return { ...withoutCloudLink(document), id: entry.id, title: entry.title }
 }
 
+// The project under a new name, ready to be saved. Changes only the title, so
+// information this version does not know is kept.
+export async function renamedContent(
+  { entry, file }: { entry: ProjectEntry; file: Blob },
+  title: string,
+  current: () => boolean,
+): Promise<ProjectContent> {
+  const { document, concerns } = await readProject(file, current)
+  // Packing again would give the damaged file a correct checksum.
+  if (concerns.includes('damaged'))
+    throw new ProjectFileError(
+      'This project is damaged, so it was not renamed. You can open it as a copy or export it.',
+    )
+  return packForStorage(
+    { ...withStoredIdentity(document, entry), title },
+    entry.preview,
+  )
+}
+
 async function reading<T>(
   work: (db: Awaited<ReturnType<typeof openProjectDatabase>>) => Promise<T>,
 ) {
@@ -87,7 +107,15 @@ export const storage = {
     })
   },
 
-  // The only call that reads a project file, and it reads just this one.
+  // One project without its file. Null when it is not stored.
+  entry(id: string): Promise<ProjectEntry | null> {
+    return reading(async (db) => {
+      const row = await db.entries.get(id)
+      return row && isEntry(row) ? row : null
+    })
+  },
+
+  // The only call that returns a project file, and it reads just this one.
   read(id: string): Promise<{ entry: ProjectEntry; file: Blob } | null> {
     return reading((db) =>
       db.transaction('r', [db.entries, db.files], async () => {
@@ -100,19 +128,23 @@ export const storage = {
     )
   },
 
+  // `keepThumbnail` is for content whose picture was read earlier: the stored one may
+  // have been replaced since, which does not change the revision.
   async save(
     content: ProjectContent,
     seen: Seen | null,
+    options: { keepThumbnail?: boolean } = {},
   ): Promise<ChangeResult> {
     const { file, ...description } = content
     // Read before the transaction, which would not wait for it.
     const bytes = await file.arrayBuffer()
-    return change(async ({ entries, files }) => {
+    const result = await change<ChangeResult>(async ({ entries, files }) => {
       const stored = await entries.get(content.id)
       if (!isUnchanged(stored, seen))
         return { kind: 'refused', current: stored ?? null }
       const entry = {
         ...description,
+        ...(options.keepThumbnail && { preview: stored?.preview }),
         revision: newRevision(),
         updatedAt: Date.now(),
       }
@@ -120,28 +152,59 @@ export const storage = {
       await files.put({ id: content.id, file: bytes })
       return { kind: 'stored', entry }
     })
+    if (result.kind === 'stored') announceChange(result.entry.id)
+    return result
   },
 
-  // Changes only the title, so information this version does not know is kept.
-  async rename(seen: Seen, title: string): Promise<ChangeResult> {
-    const found = await storage.read(seen.id)
-    if (!found || !isUnchanged(found.entry, seen))
-      return { kind: 'refused', current: found?.entry ?? null }
-    const { document, concerns } = await readProject(found.file, () => true)
-    // Packing again would give the damaged file a correct checksum.
-    if (concerns.includes('damaged'))
-      throw new ProjectFileError(
-        'This project is damaged, so it was not renamed. You can open it as a copy or export it.',
-      )
-    const renamed = { ...withStoredIdentity(document, found.entry), title }
-    return storage.save(
-      await packForStorage(renamed, found.entry.preview),
-      seen,
-    )
+  // Copies the stored project byte for byte, so nothing is lost and the file need not
+  // be readable. The entry gets only the fields known here: another one could tie the
+  // copy to something that belongs to the original. Null when the project is gone.
+  async copy(
+    id: string,
+    nameFor: (title: string) => string,
+  ): Promise<ProjectEntry | null> {
+    const copy = await change(async ({ entries, files }) => {
+      const source = await entries.get(id)
+      const stored = await files.get(id)
+      if (!source || !stored || !isEntry(source)) return null
+      const { title, preview, width, height } = source
+      const entry = {
+        id: crypto.randomUUID(),
+        revision: newRevision(),
+        title: nameFor(title),
+        updatedAt: Date.now(),
+        ...(preview && { preview }),
+        ...(width && { width }),
+        ...(height && { height }),
+      }
+      // `add` fails instead of replacing a project.
+      await entries.add(entry)
+      await files.add({ id: entry.id, file: stored.file })
+      return entry
+    })
+    if (copy) announceChange(copy.id)
+    return copy
   },
 
-  remove(seen: Seen): Promise<ChangeResult> {
-    return change(async ({ entries, files }) => {
+  // Keeps revision and date, because the project itself does not change. Null when it
+  // was changed or deleted since, and nothing was stored.
+  async replaceThumbnail(
+    seen: Seen,
+    preview: string,
+  ): Promise<ProjectEntry | null> {
+    const entry = await change(async ({ entries }) => {
+      const stored = await entries.get(seen.id)
+      if (!stored || !isUnchanged(stored, seen)) return null
+      const repaired = { ...stored, preview }
+      await entries.put(repaired)
+      return repaired
+    })
+    if (entry) announceChange(entry.id)
+    return entry
+  },
+
+  async remove(seen: Seen): Promise<ChangeResult> {
+    const result = await change<ChangeResult>(async ({ entries, files }) => {
       const stored = await entries.get(seen.id)
       if (!stored || !isUnchanged(stored, seen))
         return { kind: 'refused', current: stored ?? null }
@@ -149,6 +212,8 @@ export const storage = {
       await files.delete(seen.id)
       return { kind: 'stored', entry: stored }
     })
+    if (result.kind === 'stored') announceChange(seen.id)
+    return result
   },
 }
 export type ProjectStorage = typeof storage

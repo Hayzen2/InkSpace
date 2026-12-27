@@ -189,7 +189,8 @@ button:enabled:active,
 summary:active {
   background-color: var(--down, var(--pressed-surface));
 }
-:is(button, input):disabled {
+:is(button, input):disabled,
+button[aria-disabled='true'] {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -523,6 +524,43 @@ button.work {
   display: grid;
   place-items: center;
 }
+/* The user's own artwork, shown whole inside the frame that samples fill. */
+.thumbnail {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1.6;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--raised);
+}
+.thumbnail img {
+  display: block;
+  width: auto;
+  height: 100%;
+  min-height: 1px;
+  max-width: 100%;
+  aspect-ratio: auto;
+  object-fit: contain;
+  border-radius: 0;
+}
+.thumbnail img.wide {
+  width: 100%;
+  height: auto;
+}
+.thumbnail img:not(.alpha-grid) {
+  background: none;
+}
+.alpha-grid,
+.thumbnail .alpha-grid {
+  background-image: conic-gradient(
+    #d5d5d5 25%,
+    white 0 50%,
+    #d5d5d5 0 75%,
+    white 0
+  );
+  background-size: 16px 16px;
+}
 .work > span:last-child {
   padding-right: 40px;
 }
@@ -665,6 +703,9 @@ dialog label input:not([type='checkbox']) {
   color: var(--selection-text);
 }
 @media (max-width: 470px) {
+  .action-message {
+    min-height: calc(4 * 1.5em);
+  }
   .studio-commands button:not(.primary) {
     font-size: 13px;
     padding-inline: 2px;
@@ -686,6 +727,25 @@ dialog label input:not([type='checkbox']) {
 .info {
   max-height: 200px;
   margin: auto;
+}
+.info-thumbnail {
+  width: min(100%, 320px);
+  margin: auto;
+}
+.placeholder.info-thumbnail {
+  height: auto;
+}
+button.danger {
+  color: var(--error);
+}
+.question {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+/* Room for the longest message, so the dialog never changes its size for one. */
+.action-message {
+  min-height: calc(3 * 1.5em);
+  font-size: 13px;
 }
 .toasts {
   position: fixed;

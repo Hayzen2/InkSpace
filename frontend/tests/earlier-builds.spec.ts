@@ -7,6 +7,7 @@ import { databaseContent } from './test-support/project-database'
 import {
   button,
   card,
+  confirmDelete,
   draw,
   isSaved,
   manage,
@@ -72,8 +73,7 @@ for (const build of (process.env.EARLIER_BUILDS ?? '')
     await openProject(p, original.title)
     await openLibrary(p)
     await manage(p, original.title)
-    p.once('dialog', (question) => question.accept())
-    await button(p, 'Delete').click()
+    await confirmDelete(p)
     await expect(p.getByRole('article')).toHaveCount(0)
     await draw(old, 0.7, drawing)
     await oldSaved()

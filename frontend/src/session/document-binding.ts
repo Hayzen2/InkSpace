@@ -42,7 +42,6 @@ export function bindDocument(
 // was queued, because the save before it stores a new revision.
 export function createBoundWriter<Content>(deps: {
   save(content: Content, seen: Seen | null): Promise<ChangeResult>
-  stored?(entry: ProjectEntry): void
   refused?(binding: DocumentBinding): void
 }) {
   return async (content: Content, binding: DocumentBinding) => {
@@ -57,7 +56,6 @@ export function createBoundWriter<Content>(deps: {
     if (result.kind === 'stored') {
       const { id, revision } = result.entry
       binding.seen = { id, revision }
-      deps.stored?.(result.entry)
     } else {
       binding.current = result.current
       binding.refused = true

@@ -1,159 +1,380 @@
-import type { Ref } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { withoutCloudLink } from '../editor/document/drawing-document'
+import {
+  cleanTitle,
+  copyTitle,
+  shownTitle,
+} from '../features/library/project-title'
+import type { useLibrary } from '../features/library/use-library'
 import { moveEarlierProject } from '../persistence/earlier-projects'
 import { packProject } from '../persistence/project-archive'
 import { projectFilename } from '../persistence/project-filename'
 import {
+  packForStorage,
+  renamedContent,
   storage,
   type ChangeResult,
+  type ProjectContent,
   type ProjectEntry,
   type Seen,
 } from '../persistence/project-storage'
 import { services, type Item } from '../services'
+import {
+  createProjectChanges,
+  saveUnconfirmed,
+  type ChangeRequest,
+  type ChangeState,
+  type ChangeSteps,
+} from '../session/project-change'
+import { projectNews } from '../session/project-news'
 import { saveQueue } from '../session/save-queue'
 import { answerInTime, NOTHING_DONE } from '../session/storage-answer'
 import {
   activeDialog,
-  lastStored,
+  binding,
   notify,
   runExclusive,
   storeNewProject,
 } from '../session/studio-session'
 import { download } from '../shared/download'
-import {
-  openStoredProject,
-  readStoredFile,
-  readStoredProject,
-} from './stored-projects'
+import { readStoredFile, type StoredProject } from './stored-projects'
 import type { useDocuments } from './use-documents'
+
+// Also the title of the dialog.
+export const PROJECT_INFORMATION = 'Project information'
 
 type Documents = Pick<
   ReturnType<typeof useDocuments>,
   'removeTab' | 'renameTab'
 >
+type Library = Pick<
+  ReturnType<typeof useLibrary>,
+  'items' | 'applyAnswer' | 'applyDeletion' | 'readAgain'
+>
 
-// The actions of the project information dialog.
-export function useProjectActions(
-  selected: Ref<Item | undefined>,
-  documents: Documents,
-  refresh: () => Promise<void>,
-) {
-  // Frees the interface when storage does not answer. The action is not repeated; its
-  // result shows once it is known.
-  const inTime = <T>(work: () => Promise<T>) =>
-    answerInTime(work(), () => void refresh())
-  // Only waiting for storage is limited, not the work with what it returned.
-  const readInTime = <T>(reading: Promise<T>) =>
-    answerInTime(reading, () => {}, NOTHING_DONE)
+type Checked<Next> = { next: Next } | { result: ChangeResult }
 
-  // Changes the project only if it is still as the user saw it in this item.
-  async function changeSeen(
+// What an action may still do when its result arrives.
+interface Arrival {
+  // The mark of the request, or null for an answer after the user was told that the
+  // result is unknown.
+  mark: number | null
+  // Closes the dialog the action was started from, but no other one.
+  close(): void
+  // Shows the stored project in that dialog. Returns false when it was closed.
+  show(current: ProjectEntry): boolean
+  report(message: string): void
+}
+
+const quoted = (title: string) => {
+  const name = shownTitle(title)
+  return `“${name.length > 30 ? name.slice(0, 29).trim() + '…' : name}”`
+}
+
+// The dialog about one project, and the actions it offers.
+export function useProjectActions(documents: Documents, library: Library) {
+  const selected = shallowRef<Item>()
+  const question = ref<'delete' | 'delete-changed' | null>(null)
+  // Tells one opening of the dialog from the next, also for the same project.
+  const opening = ref(0)
+  const running = shallowRef<{ opening: number; state: ChangeState } | null>(
+    null,
+  )
+  const state = computed(() =>
+    running.value?.opening === opening.value ? running.value.state : null,
+  )
+
+  const changes = createProjectChanges({
+    news: projectNews,
+    flush: saveQueue.flush,
+    moveEarlier: moveEarlierProject,
+    moved(id, entry, mark) {
+      if (!entry) return library.readAgain(id)
+      library.applyAnswer(id, entry, mark)
+      if (selected.value?.id === id && selected.value.revision === undefined)
+        selected.value = { ...entry, source: 'Local' }
+    },
+  })
+  const isLocked = computed(
+    () => !!selected.value && changes.isLocked(selected.value.id),
+  )
+
+  function open(item: Item) {
+    selected.value = item
+    question.value = null
+    opening.value++
+    activeDialog.value = PROJECT_INFORMATION
+  }
+
+  function run<Found, Ready, Result>(
     item: Item,
-    change: (seen: Seen) => Promise<ChangeResult>,
-  ): Promise<ChangeResult> {
-    await saveQueue.flush(item.id)
-    if (item.revision) return change({ id: item.id, revision: item.revision })
-    const moved = await moveEarlierProject(item.id)
-    if (moved) return change(moved)
-    // Another tab moved it and may have changed it since, so the user must look again.
-    const stored = await storage.read(item.id)
-    return { kind: 'refused', current: stored?.entry ?? null }
+    done: ChangeRequest<Found, Ready, Result>['done'],
+    steps: ChangeSteps<Found, Ready, Result>,
+    arrived: (result: Result, arrival: Arrival) => void,
+  ) {
+    const own = opening.value
+    const isShown = () =>
+      activeDialog.value === PROJECT_INFORMATION && opening.value === own
+
+    // In the dialog of the action, or once no other dialog is open.
+    function report(message: string) {
+      if (isShown() || !activeDialog.value) return notify(message)
+      const stop = watch(activeDialog, (dialog) => {
+        if (dialog) return
+        stop()
+        notify(message)
+      })
+    }
+    const arrival = (mark: number | null): Arrival => ({
+      mark,
+      report,
+      close() {
+        if (isShown()) activeDialog.value = ''
+      },
+      show(current) {
+        if (isShown()) selected.value = { ...current, source: 'Local' }
+        return isShown()
+      },
+    })
+
+    return runExclusive(async () => {
+      const change = changes.start({
+        id: item.id,
+        title: quoted(item.title),
+        earlier: item.source === 'Local' && item.revision === undefined,
+        done,
+        steps,
+        onState: (state) => (running.value = { opening: own, state }),
+        late(answer) {
+          if (answer.kind === 'done') arrived(answer.result, arrival(null))
+          else if (answer.kind === 'moved')
+            report(`${quoted(item.title)} can be changed again.`)
+          else
+            report(
+              `${quoted(item.title)} was not ${done}. ${answer.error.message}`,
+            )
+        },
+      })
+      const stopWatching = watch(
+        [activeDialog, opening],
+        () => isShown() || change.cancel(),
+        { flush: 'sync' },
+      )
+      try {
+        const outcome = await change.done
+        if (outcome.kind === 'done')
+          arrived(outcome.result, arrival(outcome.mark))
+      } catch (error) {
+        report((error as Error).message)
+      } finally {
+        stopWatching()
+        running.value = null
+      }
+    })
   }
-  function finish() {
-    activeDialog.value = ''
-    void refresh()
+
+  // The project as the user saw it. Null when another tab moved it, so it may have been
+  // changed since.
+  const seenIn = (
+    item: Item,
+    moved: ProjectEntry | null | undefined,
+  ): Seen | null =>
+    item.revision ? { id: item.id, revision: item.revision } : (moved ?? null)
+
+  // The document on screen keeps its tab and name; its next save is refused.
+  const isOpen = (id: string) =>
+    !!binding.value?.open && binding.value.projectId === id
+
+  function showStored(entry: ProjectEntry, mark: number | null) {
+    if (mark === null) library.readAgain(entry.id)
+    else library.applyAnswer(entry.id, entry, mark)
   }
-  // Another tab was faster. Shows what is stored now, or that nothing is.
-  function showCurrent(current: ProjectEntry | null, consequence: string) {
-    if (current) {
-      selected.value = { ...current, source: 'Local' }
-      void refresh()
-    } else finish()
-    notify(
-      `This project was ${current ? 'changed' : 'deleted'} in another tab. ${consequence}`,
+  function showDeleted(id: string) {
+    library.applyDeletion(id)
+    if (!isOpen(id)) documents.removeTab(id)
+  }
+
+  function rename(item: Item, text: string) {
+    const title = cleanTitle(text)
+    return run(
+      item,
+      'renamed',
+      {
+        async check(moved): Promise<Checked<StoredProject>> {
+          const seen = seenIn(item, moved)
+          const stored = await storage.read(item.id)
+          return stored && stored.entry.revision === seen?.revision
+            ? { next: stored }
+            : { result: { kind: 'refused', current: stored?.entry ?? null } }
+        },
+        prepare: async (stored, current) => ({
+          seen: stored.entry,
+          content: await renamedContent(stored, title, current),
+        }),
+        store: ({ seen, content }: { seen: Seen; content: ProjectContent }) =>
+          storage.save(content, seen, { keepThumbnail: true }),
+      },
+      (result, { mark, close, show, report }) => {
+        if (result.kind === 'stored') {
+          showStored(result.entry, mark)
+          if (!isOpen(item.id)) documents.renameTab(item.id, title)
+          close()
+          if (mark === null) report(`${quoted(item.title)} was renamed.`)
+          return
+        }
+        const { current } = result
+        if (current) {
+          showStored(current, mark)
+          const project = show(current) ? 'This project' : quoted(item.title)
+          report(`${project} was changed in another tab. It was not renamed.`)
+          return
+        }
+        library.applyDeletion(item.id)
+        close()
+        report(
+          `${quoted(item.title)} was deleted in another tab. It was not renamed.`,
+        )
+      },
     )
   }
 
-  function rename(item: Item, title: string) {
-    return runExclusive(async () => {
-      const result = await inTime(() =>
-        changeSeen(item, (seen) => storage.rename(seen, title)),
-      )
-      if (result.kind === 'refused')
-        return showCurrent(result.current, 'It was not renamed.')
-      lastStored.value = result.entry
-      documents.renameTab(item.id, title)
-      finish()
-    })
-  }
+  const usedTitles = () =>
+    library.items.value
+      .filter((item) => item.source === 'Local')
+      .map((item) => item.title)
 
-  async function readCopy(item: Item) {
-    if (item.source !== 'Local')
-      return { document: await services.projects.open(item), damaged: false }
-    const stored = await readInTime(readStoredProject(item))
-    const { document, concerns } = await openStoredProject(stored)
-    return { document, damaged: concerns.includes('damaged') }
-  }
-  function duplicate(item: Item) {
-    return runExclusive(async () => {
-      const { document, damaged } = await readCopy(item)
-      if (
-        damaged &&
-        !confirm(
-          'This project is damaged, and something in it may be wrong. Duplicate it anyway?',
+  function duplicateStored(item: Item) {
+    return run(
+      item,
+      'duplicated',
+      {
+        check: async () =>
+          (await storage.entry(item.id)) ? { next: item.id } : { result: null },
+        store: (id: string) =>
+          storage.copy(id, (title) => copyTitle(title, usedTitles())),
+      },
+      (copy, { mark, close, report }) => {
+        close()
+        if (copy) {
+          showStored(copy, mark)
+          if (mark === null) report(`${quoted(copy.title)} was added.`)
+          return
+        }
+        library.applyDeletion(item.id)
+        report(
+          `${quoted(item.title)} was deleted in another tab. It was not duplicated.`,
         )
-      )
-        return
-      const copy = withoutCloudLink(document)
-      await inTime(() =>
-        storeNewProject(
-          { ...copy, id: crypto.randomUUID(), title: copy.title + ' copy' },
-          item.preview,
-        ),
-      )
-      finish()
-    })
+      },
+    )
   }
 
+  // Samples and mock cloud items have no stored file, so theirs is made first.
+  function duplicateOther(item: Item) {
+    return run(
+      item,
+      'duplicated',
+      {
+        check: async () => ({ next: item }),
+        async prepare(item) {
+          const document = await services.projects.open(item)
+          const copy = {
+            ...withoutCloudLink(document),
+            id: crypto.randomUUID(),
+            title: copyTitle(document.title, usedTitles()),
+          }
+          return packForStorage(copy, item.preview)
+        },
+        async store(content: ProjectContent) {
+          await storeNewProject(content)
+          return content.title
+        },
+      },
+      (title, { mark, close, report }) => {
+        close()
+        if (mark === null) report(`${quoted(title)} was added.`)
+      },
+    )
+  }
+  const duplicate = (item: Item) =>
+    item.source === 'Local' ? duplicateStored(item) : duplicateOther(item)
+
+  function remove(item: Item) {
+    return run(
+      item,
+      'deleted',
+      {
+        async check(moved): Promise<Checked<Seen>> {
+          const seen = seenIn(item, moved)
+          if (seen) return { next: seen }
+          const current = await storage.entry(item.id)
+          return { result: { kind: 'refused', current } }
+        },
+        store: (seen: Seen) => storage.remove(seen),
+      },
+      (result, { mark, close, show, report }) => {
+        if (result.kind === 'stored') {
+          showDeleted(item.id)
+          close()
+          if (mark === null) report(`${quoted(item.title)} was deleted.`)
+          return
+        }
+        const { current } = result
+        if (current) {
+          showStored(current, mark)
+          // The new version is only deleted after a new decision.
+          if (show(current)) question.value = 'delete-changed'
+          else
+            report(
+              `${quoted(item.title)} was changed in another tab. It was not deleted.`,
+            )
+          return
+        }
+        showDeleted(item.id)
+        close()
+        report(
+          `${quoted(item.title)} was deleted in another tab. There was nothing left to delete.`,
+        )
+      },
+    )
+  }
+
+  async function exportStored(item: Item) {
+    // As stored: nothing is lost, even if this version cannot read the file.
+    await answerInTime(
+      saveQueue.flush(item.id),
+      () => {},
+      saveUnconfirmed('exported'),
+    )
+    const { entry, file, problem } = await answerInTime(
+      readStoredFile(item),
+      () => {},
+      changes.isLocked(item.id)
+        ? 'Your browser has not confirmed your last change to this project yet. It was not exported.'
+        : NOTHING_DONE,
+    )
+    download(file, projectFilename(entry.title, 'project'))
+    if (problem) notify(`Downloaded as stored. ${problem}`)
+  }
   function exportProject(item: Item) {
     return runExclusive(async () => {
-      if (item.source === 'Local') {
-        // As stored: nothing is lost, even if this version cannot read the file.
-        const { entry, file, problem } = await readInTime(readStoredFile(item))
-        download(file, projectFilename(entry.title, 'project'))
-        if (problem) notify(`Downloaded as stored. ${problem}`)
-        return
-      }
+      if (item.source === 'Local') return exportStored(item)
       const document = await services.projects.open(item)
       const { file } = await packProject(document)
       download(file, projectFilename(document.title, 'project'))
     })
   }
 
-  function remove(item: Item) {
-    return runExclusive(async () => {
-      let question = 'Delete this project from this browser?'
-      let shown = item
-      while (confirm(question)) {
-        const result = await inTime(() => changeSeen(shown, storage.remove))
-        if (result.kind === 'stored') {
-          documents.removeTab(item.id)
-          return finish()
-        }
-        const { current } = result
-        if (!current) {
-          documents.removeTab(item.id)
-          return showCurrent(null, 'There was nothing left to delete.')
-        }
-        shown = { ...current, source: 'Local' }
-        selected.value = shown
-        void refresh()
-        question =
-          `“${current.title}” was changed in another tab on ` +
-          `${new Date(current.updatedAt).toLocaleString()}. Delete this newer version?`
-      }
-    })
+  return {
+    selected,
+    opening,
+    question,
+    state,
+    isLocked,
+    open,
+    rename,
+    duplicate,
+    exportProject,
+    remove,
   }
-
-  return { rename, duplicate, exportProject, remove }
 }
+export type ProjectActions = ReturnType<typeof useProjectActions>

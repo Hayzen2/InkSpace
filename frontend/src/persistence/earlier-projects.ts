@@ -1,6 +1,7 @@
 // Projects in the store of earlier versions. They are moved into stores those
 // versions cannot reach. What they write afterwards is only recovered as a copy, when
 // the user asks for it.
+import { announceChange } from './project-changes'
 import {
   change,
   isNewerDatabase,
@@ -53,8 +54,10 @@ export async function findEarlierProjects(): Promise<{
 // Moves one project with its bytes unchanged. In one transaction, so it is always in
 // exactly one place and a second tab cannot move it again. Returns null when there is
 // nothing left to move.
-export function moveEarlierProject(id: string): Promise<ProjectEntry | null> {
-  return change(async ({ entries, files, moved, projects }) => {
+export async function moveEarlierProject(
+  id: string,
+): Promise<ProjectEntry | null> {
+  const project = await change(async ({ entries, files, moved, projects }) => {
     const row = await projects.get(id)
     if (!row || (await moved.get(id)) || (await entries.get(id))) return null
     const entry = { id, revision: newRevision(), ...describe(row) }
@@ -64,14 +67,16 @@ export function moveEarlierProject(id: string): Promise<ProjectEntry | null> {
     await projects.delete(id)
     return entry
   })
+  if (project) announceChange(project.id)
+  return project
 }
 
 // Stores a late write as a project of its own. Returns null when it was already
 // recovered.
-export function recoverEarlierProject(
+export async function recoverEarlierProject(
   id: string,
 ): Promise<ProjectEntry | null> {
-  return change(async ({ entries, files, projects }) => {
+  const project = await change(async ({ entries, files, projects }) => {
     const row = await projects.get(id)
     if (!row) return null
     const copy = crypto.randomUUID()
@@ -87,6 +92,8 @@ export function recoverEarlierProject(
     await projects.delete(id)
     return entry
   })
+  if (project) announceChange(project.id)
+  return project
 }
 
 // For a project that could not be moved: it stays listed and can be exported.
