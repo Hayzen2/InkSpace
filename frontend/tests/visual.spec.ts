@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test'
+import { pngUrl } from '../src/persistence/test-support/project-samples'
+import { row, seed } from './test-support/library-projects'
 import {
   holdProjectChanges,
   storeProject,
@@ -6,8 +8,10 @@ import {
 } from './test-support/project-database'
 import {
   button,
+  card,
   dialog,
   draw,
+  manage,
   menu,
   openLibrary,
   startDrawing,
@@ -134,3 +138,53 @@ for (const [width, height, colorScheme] of [
     })
     await shot('slow-storage')
   })
+
+test.describe('stored projects', () => {
+  // The dialog shows a time, which depends on the time zone.
+  test.use({ timezoneId: 'UTC' })
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ])
+    test(
+      'library and project dialog ' + width,
+      async ({ page: p, context }) => {
+        const shapes = {
+          Landscape: { width: 1500, height: 1001, preview: '/1.jpg' },
+          Portrait: { width: 60, height: 90, preview: pngUrl(60, 90) },
+          Panorama: { width: 90, height: 20, preview: pngUrl(90, 20) },
+          'A sketch without a picture, and with a long name that does not fit':
+            {
+              preview: undefined,
+            },
+        }
+        await seed(
+          context,
+          Object.entries(shapes).map(([title, shape], i) =>
+            row(title, { ...shape, updatedAt: Date.UTC(2026, 0, 9 - i, 12) }),
+          ),
+        )
+        await p.setViewportSize({ width, height })
+        await p.emulateMedia({ colorScheme: width === 390 ? 'dark' : 'light' })
+        await openLibrary(p)
+        await expect(card(p, 'Panorama')).toBeVisible()
+        const shot = async (label: string) => {
+          await p.evaluate(async () => {
+            await document.fonts.ready
+            await Promise.all(
+              Array.from(document.images).map((i) => i.decode()),
+            )
+          })
+          await expect(p).toHaveScreenshot(`${width}-${label}.png`, {
+            animations: 'disabled',
+            maxDiffPixelRatio: 0.001,
+          })
+        }
+        await shot('library-projects')
+        await manage(p, 'Landscape')
+        await shot('project-information')
+        await button(p, 'Delete').click()
+        await shot('project-delete')
+      },
+    )
+})

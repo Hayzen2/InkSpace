@@ -5,6 +5,7 @@ import {
   archiveOf,
   pngUrl,
 } from '../src/persistence/test-support/project-samples'
+import { holdFileWork } from './test-support/library-probes'
 import {
   createEarlierDatabase,
   saveAsEarlierVersion,
@@ -16,6 +17,7 @@ import {
   chooseFile,
   dialog,
   draw,
+  manage,
   menu,
   openLibrary,
   startDrawing,
@@ -139,9 +141,73 @@ const states: Record<
   },
 }
 
+// These open in the library, so Escape goes back to the project there.
+const inLibrary: typeof states = {
+  'the information about a project': {
+    box: 'Project information',
+    reach: openInformation,
+  },
+  'a project action that waits': {
+    box: 'Project information',
+    async reach(p) {
+      await openInformation(p)
+      await holdFileWork(p)
+      await p.getByLabel('Project name').fill('Renamed')
+      await button(p, 'Rename').press('Enter')
+      await expect(p.getByText('Preparing…')).toBeVisible()
+    },
+  },
+  'a project action that failed': {
+    box: 'Project information',
+    async reach(p) {
+      await openInformation(p)
+      await failSaves(p)
+      await p.getByLabel('Project name').fill('Renamed')
+      await button(p, 'Rename').press('Enter')
+      await expect(p.getByRole('alert')).toBeVisible()
+    },
+  },
+  'a rename that was refused': {
+    box: 'Project information',
+    async reach(p) {
+      await openInformation(p)
+      await changeElsewhere(p)
+      await p.getByLabel('Project name').fill('Renamed')
+      await button(p, 'Rename').press('Enter')
+      await expect(p.getByText('It was not renamed')).toBeVisible()
+    },
+  },
+  'the question before deleting': {
+    box: 'Project information',
+    async reach(p) {
+      await openInformation(p)
+      await button(p, 'Delete').press('Enter')
+      await expect(button(p, 'Keep project')).toBeFocused()
+    },
+  },
+  'the question about a newer version': {
+    box: 'Project information',
+    async reach(p) {
+      await openInformation(p)
+      await changeElsewhere(p)
+      await button(p, 'Delete').press('Enter')
+      await button(p, 'Delete project').press('Enter')
+      await expect(p.getByText('Delete this newer version?')).toBeVisible()
+    },
+  },
+}
+async function openInformation(p: Page) {
+  await startDrawing(p)
+  await menu(p, 'Library')
+  await manage(p, 'Untitled illustration')
+}
+
 for (const theme of ['light', 'dark'] as const)
   for (const width of [360, 1440])
-    for (const [name, { box, reach }] of Object.entries(states))
+    for (const [name, { box, reach }] of Object.entries({
+      ...states,
+      ...inLibrary,
+    }))
       test(`${name} is readable, fits and closes by keyboard (${theme}, ${width} px)`, async ({
         page: p,
         browserName,
@@ -171,7 +237,11 @@ for (const theme of ['light', 'dark'] as const)
         await expect(shown.locator(':focus')).toHaveCount(1)
         await p.keyboard.press('Escape')
         await expect(p.getByRole('dialog')).toHaveCount(0)
-        await expect(p.locator('.viewport canvas')).toBeVisible()
+        await expect(
+          name in states
+            ? p.locator('.viewport canvas')
+            : p.getByRole('heading', { name: 'Library' }),
+        ).toBeVisible()
       })
 
 test('the notice about an older tab moves nothing', async ({
