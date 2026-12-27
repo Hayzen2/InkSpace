@@ -91,7 +91,7 @@ export async function workOf(p: Page, act: () => Promise<unknown>) {
 // requests go on, also changes of the same project.
 export async function holdNextRead(
   p: Page,
-  store: 'entries' | 'files',
+  store: 'entries' | 'files' | 'projects',
   method: 'get' | 'getAll' = 'get',
 ) {
   await p.evaluate(
@@ -169,25 +169,37 @@ export async function holdFileWork(p: Page) {
 export async function holdImage(p: Page, ending: string) {
   await p.evaluate((ending) => {
     const { decode } = HTMLImageElement.prototype
-    const held = { asked: 0, release: () => {} }
+    const held = { asked: 0, decoded: 0, release: () => {} }
     const released = new Promise<void>(
       (resolve) => (held.release = () => resolve()),
     )
     Object.assign(window, { heldImage: held })
     HTMLImageElement.prototype.decode = async function () {
-      if (this.src.endsWith(ending) && !this.isConnected) {
-        held.asked++
-        await released
+      if (!this.src.endsWith(ending) || this.isConnected)
+        return decode.call(this)
+      held.asked++
+      await released
+      try {
+        return await decode.call(this)
+      } finally {
+        held.decoded++
       }
-      return decode.call(this)
     }
   }, ending)
-  type Held = { heldImage: { asked: number; release(): void } }
+  type Held = {
+    heldImage: { asked: number; decoded: number; release(): void }
+  }
   return {
     asked: () =>
       p.waitForFunction(() => (window as unknown as Held).heldImage.asked),
-    release: () =>
-      p.evaluate(() => (window as unknown as Held).heldImage.release()),
+    // Resolves once the page has the answer it waited for.
+    async release() {
+      await p.evaluate(() => (window as unknown as Held).heldImage.release())
+      await p.waitForFunction(() => {
+        const { asked, decoded } = (window as unknown as Held).heldImage
+        return decoded === asked
+      })
+    },
   }
 }
 

@@ -130,21 +130,27 @@ export function useLibrary(account: () => string, shown: () => boolean) {
   // Resolves to true when another tab moved some of them, which are not shown here yet.
   async function moveEarlierProjects() {
     const found = await findEarlierProjects()
-    const unmoved: Item[] = []
+    const unmoved: { item: Item; mark: number }[] = []
     let movedElsewhere = false
     for (const id of found.waiting) {
+      const mark = projectNews.start()
       try {
-        const mark = projectNews.start()
         const entry = await moveEarlierProject(id)
         if (entry) applyAnswer(id, entry, mark)
         else movedElsewhere = true
       } catch (error) {
         console.warn('Inkspace could not move a project.', error)
         const earlier = await readEarlierProject(id)
-        if (earlier) unmoved.push({ ...earlier.entry, source: 'Local' })
+        if (earlier)
+          unmoved.push({ item: { ...earlier.entry, source: 'Local' }, mark })
       }
     }
+    // An action of the user may have moved or deleted some of them since.
     stuck.value = unmoved
+      .filter(
+        ({ item, mark }) => !projectNews.outdatedSince(mark).includes(item.id),
+      )
+      .map(({ item }) => item)
     late.value = found.late
     return movedElsewhere
   }
@@ -191,8 +197,10 @@ export function useLibrary(account: () => string, shown: () => boolean) {
       blocked.value = false
       newer.value = isNewerDatabase()
       moving ??= moveEarlierProjects().finally(() => (moving = null))
-      if (await moving) await showList(id)
+      const movedElsewhere = await moving
+      // A newer refresh shows its own list, or its own error.
       if (id !== latest) return
+      if (movedElsewhere && !(await showList(id))) return
       complete.value = true
       await nextTick()
       markStartup('list-shown')

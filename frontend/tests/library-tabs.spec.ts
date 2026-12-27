@@ -2,6 +2,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
   countWork,
+  holdFileWork,
   holdNextRead,
   recordCards,
   setHidden,
@@ -32,6 +33,7 @@ import {
   menu,
   openLibrary,
   openProject,
+  status,
   title,
 } from './test-support/studio-actions'
 
@@ -122,9 +124,21 @@ test('a refused change is not announced', async ({ page: p, context }) => {
   })
   await openLibrary(p)
   await manage(p, 'Study')
+  const drawing = await context.newPage()
+  await openProject(drawing, 'Study')
+  const deleting = await context.newPage()
+  await openLibrary(deleting)
+  await manage(deleting, 'Study')
   const q = await context.newPage()
   await openLibrary(q)
   await rename(q, 'Study', 'Sketch')
+  // The first two are refused by the change itself, the last one before it.
+  await draw(drawing)
+  await expect(status(drawing)).toHaveText('Changed in another tab', {
+    timeout: 10000,
+  })
+  await confirmDelete(deleting)
+  await expect(deleting.getByText('Delete this newer version?')).toBeVisible()
   await p.getByLabel('Project name').fill('Other')
   await p.keyboard.press('Enter')
   await expect(p.getByText('It was not renamed')).toBeVisible()
@@ -338,6 +352,102 @@ test.describe('an answer that was overtaken', () => {
     await expect(card(p, 'Changed')).toBeVisible()
     await expect(names(p)).toHaveCount(3)
   })
+
+  test('a message while an action prepares its file is not lost', async ({
+    page: p,
+    context,
+  }) => {
+    await seed(context, [
+      fullRow('a', { title: 'Study' }),
+      fullRow('b', { title: 'Other' }),
+    ])
+    await openLibrary(p)
+    await manage(p, 'Study')
+    const work = await holdFileWork(p)
+    await p.getByLabel('Project name').fill('Renamed')
+    await p.keyboard.press('Enter')
+    await work.started()
+    const q = await context.newPage()
+    await openLibrary(q)
+    await rename(q, 'Other', 'Changed')
+    await expect(card(p, 'Changed')).toBeVisible()
+    await expect(p.getByText('Preparing…')).toBeVisible()
+    await work.release()
+    await expect(names(p)).toHaveText(['Renamed', 'Changed'])
+  })
+})
+
+test('a list that could not be read does not stop the library from following', async ({
+  page: p,
+  context,
+}) => {
+  const tool = await outside(context)
+  const earlier = (id: string): EarlierRow => ({
+    id,
+    title: id,
+    updatedAt: 1,
+    file: [...projectFile(id, id)],
+  })
+  await createEarlierDatabase(tool, [earlier('a'), earlier('b')])
+  // This tab cannot move the first project. While it looks at it again, another tab
+  // moves both.
+  await p.addInitScript(() => {
+    IDBObjectStore.prototype.add = () => {
+      throw new DOMException('No room', 'QuotaExceededError')
+    }
+  })
+  await p.goto('/')
+  await expect(names(p)).toHaveCount(2)
+  const read = await holdNextRead(p, 'projects')
+  await setHidden(p, false)
+  await read.asked()
+  const q = await context.newPage()
+  await openLibrary(q)
+  await expect
+    .poll(async () => (await databaseContent(tool)).moved)
+    .toEqual(['a', 'b'])
+  await p.evaluate(() => {
+    const { getAll } = IDBObjectStore.prototype
+    IDBObjectStore.prototype.getAll = () => {
+      IDBObjectStore.prototype.getAll = getAll
+      throw new DOMException('Broken', 'UnknownError')
+    }
+  })
+  await setHidden(p, false)
+  await expect(p.getByRole('alert')).toBeVisible()
+  await read.release()
+  await rename(q, 'b', 'Followed')
+  await expect(card(p, 'Followed')).toBeVisible()
+})
+
+test('document tabs follow a project that another tab renamed or deleted', async ({
+  page: p,
+  context,
+}) => {
+  await seed(context, [
+    fullRow('a', { title: 'Study' }),
+    fullRow('b', { title: 'Other' }),
+  ])
+  await openProject(p, 'Study')
+  await menu(p, 'Library')
+  const q = await context.newPage()
+  await openLibrary(q)
+  await rename(q, 'Study', 'Sketch')
+  await card(p, 'Sketch').getByRole('button').first().click()
+  await expect(title(p, 'Close Sketch')).toBeVisible()
+  await expect(title(p, 'Close Study')).toHaveCount(0)
+  await menu(p, 'Library')
+  await card(p, 'Other').getByRole('button').first().click()
+  await expect(title(p, 'Close Other')).toBeVisible()
+  await manage(q, 'Sketch')
+  await confirmDelete(q)
+  await expect(card(q, 'Sketch')).toHaveCount(0)
+  await button(p, 'Sketch').click()
+  await expect(
+    p.getByText('“Sketch” is no longer in this browser.'),
+  ).toBeVisible()
+  await expect(title(p, 'Close Sketch')).toHaveCount(0)
+  await expect(title(p, 'Close Other')).toBeVisible()
 })
 
 test('projects of an earlier version are shown first and then moved one by one, once', async ({

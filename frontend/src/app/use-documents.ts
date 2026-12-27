@@ -73,6 +73,11 @@ export function useDocuments(
     if (tab) tab.title = title
   }
 
+  // The document on screen keeps its tab and name when its stored project changes. Its
+  // next save is refused, and its work can still be kept.
+  const isOnScreen = (id: string) =>
+    !!binding.value?.open && binding.value.projectId === id
+
   // Stores the open document as a new project, and continues in that one.
   async function continueAsCopy() {
     const { id } = documentMeta.value!
@@ -90,8 +95,9 @@ export function useDocuments(
     const meta = engine.value!.meta()!
     documentMeta.value = meta
     bindOpenDocument(stored)
-    if (!tabs.value.some((tab) => tab.id === meta.id))
-      tabs.value.push({ id: meta.id, title: meta.title })
+    if (tabs.value.some((tab) => tab.id === meta.id))
+      renameTab(meta.id, meta.title)
+    else tabs.value.push({ id: meta.id, title: meta.title })
     page.value = 'Studio'
     activeDialog.value = ''
     slowOpen.value = null
@@ -206,6 +212,7 @@ export function useDocuments(
     if (outcome.kind !== 'failed') return
     if (outcome.error instanceof ProjectMissingError) {
       library.applyDeletion(item.id)
+      if (!isOnScreen(item.id)) removeTab(item.id)
       notify(`“${shownTitle(item.title)}” is no longer in this browser.`)
     } else notify(outcome.error)
   }
@@ -279,6 +286,7 @@ export function useDocuments(
 
   return {
     tabs,
+    isOnScreen,
     slowOpen,
     cancelSlowOpen,
     continueAsCopy,

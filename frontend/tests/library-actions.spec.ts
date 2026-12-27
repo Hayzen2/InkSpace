@@ -5,6 +5,8 @@ import {
   countWork,
   holdFileWork,
   holdImage,
+  holdNextRead,
+  recordCards,
   workOf,
 } from './test-support/library-probes'
 import {
@@ -18,6 +20,7 @@ import {
   createEarlierDatabase,
   databaseContent,
   holdProjectChanges,
+  saveAsEarlierVersion,
   storedProjects,
 } from './test-support/project-database'
 import {
@@ -80,6 +83,24 @@ const titles = async (tool: Page) =>
   (await storedProjects(tool)).map((r) => r.title).sort()
 
 const study = () => fullRow('a', { title: 'Study' })
+
+// Takes the longest way through the app, so what was started before it is stored by now.
+async function renameOther(p: Page) {
+  await manage(p, 'Other')
+  await field(p).fill('Changed')
+  await button(p, 'Rename').click()
+  await expect(card(p, 'Changed')).toBeVisible()
+}
+const other = () => fullRow('b', { title: 'Other', updatedAt: 1 })
+
+const failNextWrite = (p: Page) =>
+  p.evaluate(() => {
+    const { put } = IDBObjectStore.prototype
+    IDBObjectStore.prototype.put = () => {
+      IDBObjectStore.prototype.put = put
+      throw new DOMException('Full', 'QuotaExceededError')
+    }
+  })
 
 // A library whose earlier project could not be moved at the start, so an action has to.
 async function unmoved(p: Page, context: BrowserContext) {
@@ -227,8 +248,8 @@ test.describe('the steps of an action', () => {
       context,
     }) => {
       await p.clock.install()
-      const tool = await seed(context, [study()])
-      const before = await databaseContent(tool)
+      const tool = await seed(context, [study(), other()])
+      const [before] = await storedProjects(tool)
       await openLibrary(p)
       await expect(card(p, 'Study')).toBeVisible()
       await manage(p, 'Study')
@@ -238,8 +259,11 @@ test.describe('the steps of an action', () => {
       await expect(alert(p)).toContainText('nothing was done')
       await release()
       await p.clock.runFor(1000)
-      expect(await databaseContent(tool)).toEqual(before)
       await expect(button(box(p), 'Delete')).toBeEnabled()
+      await p.keyboard.press('Escape')
+      await renameOther(p)
+      expect(await titles(tool)).toEqual(['Changed', 'Study'])
+      expect((await storedProjects(tool))[0]).toEqual(before)
     })
 })
 
@@ -407,7 +431,7 @@ for (const action of ACTIONS)
     context,
   }) => {
     await p.clock.install()
-    const tool = await seed(context, [study()])
+    const tool = await seed(context, [study(), other()])
     await openProject(p, 'Study')
     const release = await holdProjectChanges(tool, 'moved')
     await draw(p)
@@ -431,7 +455,8 @@ for (const action of ACTIONS)
       .poll(async () => (await storedProjects(tool))[0].revision)
       .not.toBe('first')
     await p.clock.runFor(1000)
-    expect(await titles(tool)).toEqual(['Study'])
+    await renameOther(p)
+    expect(await titles(tool)).toEqual(['Changed', 'Study'])
   })
 
 test.describe('moving a project of an earlier version', () => {
@@ -476,6 +501,117 @@ test.describe('moving a project of an earlier version', () => {
       expect(content.entries).toMatchObject([{ title: 'Study', updatedAt: 5 }])
       expect(content.entries).toHaveLength(1)
     })
+})
+
+test.describe('a project an earlier version saved again before it was moved', () => {
+  // The library still shows the state of the start.
+  async function savedAgain(p: Page, context: BrowserContext) {
+    const { tool } = await unmoved(p, context)
+    const file = [...projectFile('a', 'Newer')]
+    await saveAsEarlierVersion(tool, {
+      id: 'a',
+      title: 'Newer',
+      updatedAt: 9,
+      file,
+    })
+    await manage(p, 'Study')
+    return { tool, file }
+  }
+  const expectKept = async (tool: Page, file: number[]) =>
+    expect(await storedProjects(tool)).toMatchObject([
+      { id: 'a', title: 'Newer', updatedAt: 9, file },
+    ])
+
+  test('is only deleted after a new question', async ({ page: p, context }) => {
+    const { tool, file } = await savedAgain(p, context)
+    await confirmDelete(p)
+    await expect(box(p)).toContainText('“Newer” was changed in another tab')
+    await expectKept(tool, file)
+    await button(p, 'Delete project').click()
+    await expect(card(p, 'Newer')).toHaveCount(0)
+    expect(await storedProjects(tool)).toEqual([])
+  })
+
+  test('is asked about again when the move was answered late', async ({
+    page: p,
+    context,
+  }) => {
+    await p.clock.install()
+    const { tool, file } = await savedAgain(p, context)
+    const release = await holdProjectChanges(tool, 'moved')
+    await confirmDelete(p)
+    await expect(box(p).getByRole('status')).toHaveText(
+      'Updating how this project is stored…',
+    )
+    await p.clock.runFor(10100)
+    await expect(alert(p)).toContainText('It was not deleted.')
+    await release()
+    await expect(box(p)).toContainText('“Newer” was changed in another tab')
+    await expectKept(tool, file)
+  })
+
+  test('is not renamed', async ({ page: p, context }) => {
+    const { tool, file } = await savedAgain(p, context)
+    await start.rename(p)
+    await expect(alert(p)).toContainText('It was not renamed')
+    await expectKept(tool, file)
+  })
+})
+
+test('a project deleted while the library tries to move it stays away', async ({
+  page: p,
+  context,
+}) => {
+  await unmoved(p, context)
+  await p.evaluate(() => Reflect.deleteProperty(window, 'canMove'))
+  const read = await holdNextRead(p, 'projects')
+  await p
+    .getByRole('navigation', { name: 'Pages' })
+    .getByRole('button', { name: 'Library', exact: true })
+    .click()
+  await read.asked()
+  await p.evaluate(() => Object.assign(window, { canMove: true }))
+  await manage(p, 'Study')
+  await confirmDelete(p)
+  await expect(card(p, 'Study')).toHaveCount(0)
+  const appeared = await recordCards(p)
+  await read.release()
+  await p.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  )
+  expect(await appeared()).toEqual([])
+})
+
+test('a message is not taken for the result of something else', async ({
+  page: p,
+  context,
+}) => {
+  const tool = await seed(context, [study(), fullRow('b', { title: 'Other' })])
+  await p.clock.install()
+  await openLibrary(p)
+  await expect(names(p)).toHaveCount(2)
+  // From here on, no message disappears by itself.
+  await p.clock.pauseAt(Date.now() + 60_000)
+  await manage(p, 'Study')
+  await failNextWrite(p)
+  await start.rename(p)
+  await expect(alert(p)).toContainText('storage full')
+  await p.keyboard.press('Escape')
+  await manage(p, 'Other')
+  await expect(alert(p)).toHaveCount(0)
+
+  await failNextWrite(p)
+  await start.rename(p)
+  await expect(alert(p)).toContainText('storage full')
+  const release = await holdProjectChanges(tool, 'moved')
+  await button(p, 'Rename').click()
+  await expect(box(p).getByRole('status')).toHaveText('Saving…')
+  await expect(alert(p)).toHaveCount(0)
+  await release()
+  await expect(card(p, 'Renamed')).toBeVisible()
 })
 
 test.describe('names', () => {
@@ -636,13 +772,7 @@ test.describe('dates', () => {
     await start.rename(p)
     await expect(box(p).getByRole('status')).toHaveText('Saving…')
     await expect(card(p, 'Study')).toContainText('1/2/2020')
-    await p.evaluate(() => {
-      const { put } = IDBObjectStore.prototype
-      IDBObjectStore.prototype.put = () => {
-        IDBObjectStore.prototype.put = put
-        throw new DOMException('Full', 'QuotaExceededError')
-      }
-    })
+    await failNextWrite(p)
     await release()
     await expect(alert(p)).toContainText('storage full')
     await expect(card(p, 'Study')).toContainText('1/2/2020')
@@ -929,6 +1059,32 @@ test.describe('deleting', () => {
     await expect(p.getByRole('article')).toHaveCount(0)
     const after = await databaseContent(tool)
     expect([after.entries, after.files]).toEqual([[], []])
+  })
+
+  test('is not confirmed by the second half of a double click', async ({
+    page: p,
+    context,
+  }) => {
+    const tool = await seed(context, [study()])
+    await openLibrary(p)
+    await manage(p, 'Study')
+    const q = await context.newPage()
+    await openLibrary(q)
+    await manage(q, 'Study')
+    await start.rename(q)
+    await expect(card(q, 'Renamed')).toBeVisible()
+    const before = await databaseContent(tool)
+    await confirmDelete(p)
+    await expect(p.getByText('Delete this newer version?')).toBeVisible()
+    await button(p, 'Delete project').hover()
+    await p.mouse.down({ clickCount: 2 })
+    await p.mouse.up({ clickCount: 2 })
+    // The question is answered by a click of its own.
+    await button(p, 'Keep project').click()
+    await expect(field(p)).toHaveValue('Renamed')
+    expect(await databaseContent(tool)).toEqual(before)
+    await confirmDelete(p)
+    await expect(p.getByRole('article')).toHaveCount(0)
   })
 
   test('closes the document tab, and nothing brings the project back', async ({
