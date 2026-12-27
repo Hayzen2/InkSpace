@@ -112,8 +112,8 @@
 <g id="again">
 <rect x="1359" y="187" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
 <g transform="translate(1444 197) scale(1)"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v6l4 2" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="1456" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Reopen locally</text>
-<text x="1456" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Continue editing</text>
+<text x="1456" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Manage in library</text>
+<text x="1456" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Find, rename, copy</text>
 </g>
 <g id="offline">
 <rect x="179" y="381" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8" stroke-dasharray="7 5"/>
