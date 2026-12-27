@@ -107,7 +107,10 @@ Pure logic changes with Vitest coverage, and backend-only or Rust-only changes, 
 | Drawing engine: compositing, partial redraws, stroke regions, coordinates, memory budget, open and save ordering | `engine` |
 | Project files: import, export, limits, damaged files | `project-files`, `engine`, plus the opt-in `compat` run against the previous build |
 | Project storage: saving, several tabs, moving earlier projects, storage failures, the library list | `project-storage`, `engine`, plus the opt-in `earlier-builds` run when the database changes |
-| Conflict, leave, import and large-project dialogs, library notices | `project-dialogs` |
+| Library: list, search, order, thumbnails, opening, focus, thumbnail repair | `library` |
+| Rename, duplicate and delete: silent storage, cancelling, names, copies, two tabs at once | `library-actions` |
+| Library that follows other tabs, answers that arrive late, message channel | `library-tabs` |
+| Conflict, leave, import, large-project and project information dialogs, library notices | `project-dialogs` |
 | Engine rendering or memory performance | the opt-in `tests/perf` workloads (one worker) |
 | Any visible layout change | `visual` (chromium only) |
 

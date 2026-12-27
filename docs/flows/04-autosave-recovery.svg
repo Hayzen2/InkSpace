@@ -195,7 +195,7 @@
 <rect x="415" y="769" width="194" height="96" rx="13" fill="white" stroke="#007c70" stroke-width="1.8"/>
 <g transform="translate(500 779) scale(1)"><path d="M3 6a9 4 0 1 0 18 0 9 4 0 1 0-18 0M3 6v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0" fill="none" stroke="#007c70" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="512" y="824" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Browse the library</text>
-<text x="512" y="848" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Entries only</text>
+<text x="512" y="848" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Follows other tabs</text>
 </g>
 <g id="blank">
 <rect x="651" y="769" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
