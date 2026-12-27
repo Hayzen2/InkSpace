@@ -406,6 +406,44 @@ describe('previews', () => {
   })
 })
 
+describe('the size of a preview', () => {
+  const sizeOf = (url: string) => /,(\d+x\d+):/.exec(url)![1]
+
+  it('is the shape of the canvas, also when that is very tall', () => {
+    const { doc, renderer } = setup(1, { width: 8, height: 40 })
+    renderer.attach(doc)
+    expect(sizeOf(renderer.preview(undefined, 36))).toBe('14x72')
+    expect(sizeOf(renderer.preview('l0', 36))).toBe('14x72')
+  })
+
+  it('leaves hidden layers out', () => {
+    const { doc, renderer } = setup()
+    renderer.attach(doc)
+    const before = renderer.preview(undefined, 6)
+    fill(fake(doc, 1), '#ff0000', 0, 0, 12, 9)
+    doc.updateLayer('l1', { visible: false })
+    expect(renderer.preview(undefined, 6)).toBe(before)
+  })
+
+  it('releases its canvas when making the image fails', () => {
+    const { doc, renderer, factory } = setup()
+    renderer.attach(doc)
+    const { live } = factory
+    const { created } = factory.fake
+    const push = created.push.bind(created)
+    created.push = (canvas) => {
+      canvas.toDataURL = () => {
+        throw new Error('No image')
+      }
+      return push(canvas)
+    }
+    expect(() => renderer.preview(undefined, 6)).toThrow('No image')
+    expect(factory.live).toBe(live)
+    created.push = push
+    expect(renderer.preview(undefined, 6)).toMatch(/^data:/)
+  })
+})
+
 describe('counters and instrumentation', () => {
   it('report frames, composited pixels and encodes', () => {
     const { doc, scheduler, renderer } = setup(2)

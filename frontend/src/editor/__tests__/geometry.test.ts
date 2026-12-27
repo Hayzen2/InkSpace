@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  previewSize,
   clientToDocument,
   clipRect,
   footprintBounds,
@@ -115,4 +116,19 @@ describe('clientToDocument', () => {
         ),
       ).toBeNull()
   })
+})
+
+describe('previewSize', () => {
+  it.each([
+    [800, 4000, 144, 720],
+    [1280, 800, 360, 225],
+    [800, 1600, 360, 720],
+    [4096, 1, 360, 1],
+    [1, 4096, 1, 720],
+  ])('fits a %i x %i canvas evenly', (width, height, w, h) =>
+    expect(previewSize({ width, height }, 360)).toEqual({
+      width: w,
+      height: h,
+    }),
+  )
 })
