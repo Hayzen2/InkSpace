@@ -1,5 +1,7 @@
 # F003 — Canvas Creation and Presets: Verification Log
 
+> **Commit hashes:** this log keeps the hashes that its tests and CI runs used. Some of these commits were rewritten later to change their messages only. [The commit history map](../../docs/commit-history-map.md) lists the current hash of each one.
+
 Every result names the commit it was run on. A check that did not run is listed as not run, never as passed.
 
 ## Environment

@@ -1,5 +1,7 @@
 # Codebase organization: verification record
 
+> **Commit hashes:** this log keeps the hashes that its tests and CI runs used. Some of these commits were rewritten later to change their messages only. [The commit history map](commit-history-map.md) lists the current hash of each one.
+
 Results for the branch `refactor/codebase-organization`, compared with `main` at `0c313b9`. The branch moves, renames and splits code. It is not meant to change behavior, stored data, contracts or appearance.
 
 ## Results

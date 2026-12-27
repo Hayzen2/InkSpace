@@ -7,7 +7,7 @@
 | Companion documents | [design.md](design.md) · [implementation-plan.md](implementation-plan.md) |
 | Suggested branch | `feat/004-native-project-format-and-local-persistence` |
 | Status | Revision 2 approved on 2026-12-22, with D1 to D9 and the three final safeguards (§12). Implemented and verified, see [verification-log.md](verification-log.md). The merge into `main` needs a separate approval |
-| Audit | 2026-12-22, `main` at `dae1373` (F001, F002, F003 and the codebase refactor merged, clean tree) |
+| Audit | 2026-12-22, `main` at `0887649` (F001, F002, F003 and the codebase refactor merged, clean tree) |
 
 Status markers: **Works**: present and covered by a check. **Defect**: wrong today, reproduced or read directly from the code. **Missing**: not present.
 
@@ -56,7 +56,7 @@ The preset database `inkspace-presets` has its own version and guard from F003 a
 
 ### 2.3 Confirmed gaps
 
-Reproduced on 2026-12-22 in a production build of `dae1373`, unless marked *code*. The method is in design §2.
+Reproduced on 2026-12-22 in a production build of `0887649`, unless marked *code*. The method is in design §2.
 
 | Gap | Status | Evidence |
 |---|---|---|
@@ -331,7 +331,7 @@ Three kinds of compatibility are kept apart:
 | ID | Criterion | Requirements |
 |---|---|---|
 | AC-01 | A project with transparent background, custom DPI and several layers using every property survives save, reload, export and import: equal metadata, order and properties, byte-identical unedited layers, equal pixels | FR-FMT-01, 02 |
-| AC-02 | Correct fixtures of the first format and of builds before F002, during F002 and F003 open with the documented defaults; the opt-in file check passes in both directions against `c86eec7`, `0c313b9` and `dae1373` on three browsers | FR-FMT-01, 03, 08 |
+| AC-02 | Correct fixtures of the first format and of builds before F002, during F002 and F003 open with the documented defaults; the opt-in file check passes in both directions against `c86eec7`, `562bdf5` and `0887649` on three browsers | FR-FMT-01, 03, 08 |
 | AC-03 | A newer file version is reported as newer even when other fields changed; file and record stay unchanged | FR-FMT-04, 05 |
 | AC-04 | A project with unknown fields asks first; declining changes nothing; accepting opens a copy. Its source is unchanged, also when it was a stored project | FR-FMT-06 |
 | AC-05 | Each invalid document is refused before raster allocation with its own plain message: missing data, invalid values, duplicate or empty ids, over 40 layers, wrong layer size, invalid UTF-8 or JSON | FR-FMT-07, FR-OPN-01, 03, 04, 12 |
@@ -346,7 +346,7 @@ Three kinds of compatibility are kept apart:
 | AC-14 | Export from the library returns the stored bytes, also for a project that cannot be opened | FR-EXP-07, FR-STO-06 |
 | AC-15 | With 20 moved projects, a library start reads no project file and writes nothing; opening, switching and uploading read exactly one | FR-STO-02, 03, 05, NFR-03 |
 | AC-16 | All projects of a version 1 database, including Blob records and records without preview, are listed and open after the move with byte-identical files | FR-DB-01, 06, FR-STO-04 |
-| AC-17 | Real builds `31e7896`, `783652d`, `c86eec7`, `0c313b9` and `dae1373`, open before the upgrade or loaded after it, keep working on their own store; whatever they save leaves the authoritative stores byte-identical and the database version unchanged. The browser matrix is in design §7.4 | FR-DB-02 |
+| AC-17 | Real builds `31e7896`, `783652d`, `c86eec7`, `562bdf5` and `0887649`, open before the upgrade or loaded after it, keep working on their own store; whatever they save leaves the authoritative stores byte-identical and the database version unchanged. The browser matrix is in design §7.4 | FR-DB-02 |
 | AC-18 | An aborted transaction leaves file, title, preview and identifier of the previous revision, and never shows "Saved locally" | FR-INT-01, 02, FR-ERR-02 |
 | AC-19 | Two tabs with waiting saves of the same project: one is stored, the other is refused and reported; different projects are both stored. Also with a clock moved back. Three browsers | FR-INT-03, 04 |
 | AC-20 | A project deleted in one F004 tab stays deleted when another saves, and that tab can keep its work as a copy | FR-INT-05, 06 |

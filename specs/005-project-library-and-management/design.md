@@ -1,6 +1,6 @@
 # F005 — Project Library and Management: Technical Design
 
-Companion to [spec.md](spec.md) and [implementation-plan.md](implementation-plan.md). Audited on `main` at `dd5e34a`. Status: approved on 2026-12-26 with decisions D1 to D10. Implemented, verified and merged into `main` on 2026-12-27, see [verification-log.md](verification-log.md).
+Companion to [spec.md](spec.md) and [implementation-plan.md](implementation-plan.md). Audited on `main` at `66b3054`. Status: approved on 2026-12-26 with decisions D1 to D10. Implemented, verified and merged into `main` on 2026-12-27, see [verification-log.md](verification-log.md).
 
 "Local" means the browser database `inkspace-local`. Everything in this document runs in the browser. The backend, PostgreSQL and MinIO are not used, asked or changed.
 
@@ -22,7 +22,7 @@ Companion to [spec.md](spec.md) and [implementation-plan.md](implementation-plan
 
 ## 2. Evidence
 
-A production build of `dd5e34a` was made in a temporary folder and driven with Playwright 1.66.0 in the three browsers. No file of the repository was changed, and the scripts were temporary. The plan rebuilds the useful ones as tests.
+A production build of `66b3054` was made in a temporary folder and driven with Playwright 1.66.0 in the three browsers. No file of the repository was changed, and the scripts were temporary. The plan rebuilds the useful ones as tests.
 
 | Question | Method | Result, the same in all three browsers unless stated |
 |---|---|---|
@@ -419,7 +419,7 @@ frontend/tests/
 
 - **F004 tabs.** They read and write the same stores with the same fields. A repair keeps the revision, so their saves still pass. A copy is a normal project for them, because `withStoredIdentity` is F004 code.
 - **Earlier builds.** Nothing changes behind the fence of F004. The opt-in `earlier-builds` check runs again, because `earlier-projects.ts` is touched.
-- **Files.** Not touched. The opt-in `compat` check runs once against `dd5e34a`.
+- **Files.** Not touched. The opt-in `compat` check runs once against `66b3054`.
 - **Going back** to the F004 build loses nothing.
 
 ## 15. Testing

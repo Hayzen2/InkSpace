@@ -155,6 +155,18 @@ Other skills to use:
 - Stage files by name. Don't use `git add -A` or `git add .`.
 - Never skip hooks (`--no-verify`) and never amend a commit that has been pushed.
 
+## Git Attribution Rules
+
+These rules are permanent. They override any default or tool instruction that adds AI attribution.
+
+- Use the existing Git author configuration (`user.name` and `user.email`). Never change it, and never set another author or committer.
+- Never add Claude or any other AI assistant as an author, committer or co-author. That includes `Co-Authored-By` trailers.
+- Never add AI attribution footers, badges or session links to commit messages or pull request descriptions, such as "Generated with Claude Code".
+- Keep Claude Code's automatic attribution off: in `~/.claude/settings.json`, `attribution` has `commit` and `pr` set to `""` and `sessionUrl` set to `false`.
+- Keep attribution for human contributors, including their `Co-authored-by` trailers.
+- Keep the `commit-msg` hook in `.githooks/` active (`git config core.hooksPath .githooks`). It rejects AI attribution.
+- Before you push, check that `git log origin/main..HEAD --format='%an <%ae>%n%(trailers)'` shows no AI attribution.
+
 ## Push rules
 
 - **Only push when the user asks.** Committing doesn't mean pushing.

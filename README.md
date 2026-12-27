@@ -138,7 +138,7 @@ Remove-Item Env:PLAYWRIGHT_BASE_URL
 
 CI runs the frontend checks, Playwright on chromium, the Rust tests and WASM build, and `mvn -B clean verify` on every push; the full-stack job runs on pushes to `main` and on manual dispatch.
 
-**Pre-commit check (once per clone).** Lints and format-checks the frontend whenever a commit stages files under `frontend/`:
+**Git hooks (once per clone).** The pre-commit hook lints and format-checks the frontend whenever a commit stages files under `frontend/`. The commit-msg hook rejects commit messages that credit an AI assistant:
 
 ```powershell
 git config core.hooksPath .githooks
@@ -190,7 +190,7 @@ backend/src/main/java/dev/inkspace/api/
 compose.yaml              All services, bound to localhost
 docs/                     Architecture and flow diagrams, feature backlog
 specs/                    Feature specifications, plans and verification logs
-.githooks/                Versioned pre-commit check
+.githooks/                Versioned pre-commit and commit-msg checks
 ```
 
 Where to start:
