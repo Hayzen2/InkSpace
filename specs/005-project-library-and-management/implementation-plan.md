@@ -8,7 +8,15 @@
 
 **Spec:** [spec.md](spec.md) · **Design:** [design.md](design.md)
 
-**Status:** Approved on 2026-12-26 with decisions D1 to D10 (G1). Publishing these documents was authorized separately on the same day (G2). Implementation (G3) is not authorized yet.
+**Status:** Approved on 2026-12-26 with decisions D1 to D10 (G1). Publishing these documents was authorized separately on the same day (G2). Implemented, verified and merged into `main` on 2026-12-27, see [verification-log.md](verification-log.md). All gates are passed.
+
+**Done differently from the plan:**
+
+- T03 to T08 share one commit, `91c17f4`, because parts of it do not build. The plan asked for one commit for each action.
+- Browser specs were written after the interface, not before it. The unit tests came first. `library-actions` and `library-tabs` were proved later with faults put in on purpose.
+- T03: becoming a copy during a repair is covered by a unit test only, not by a browser test.
+- T10: `earlier-builds` cannot run against `dd5e34a`, because F004 uses the current stores. It ran against `dae1373`; temporary specs ran F004 beside this version instead.
+- T11: an independent review was added. Its fixes are in `4036fbc`.
 
 ## Global constraints
 
@@ -93,11 +101,11 @@ Easy to miss, although the requirements imply it:
 
 **Implementation steps**
 
-- [ ] Check `git status` and leave unrelated changes alone. Switch to the existing `feat/005-project-library-and-management` and check that it holds the approved documents and that their CI passed.
-- [ ] If `main` has moved since, report it and ask before bringing it in.
-- [ ] Run the standard checks, the full Playwright suite in three browsers, and the Rust and backend checks (in Docker where the host lacks a tool).
-- [ ] Log commit, environment, free memory and results, with an empty evidence table for AC-01 to AC-67.
-- [ ] Build `dd5e34a` in a temporary folder outside the repository, for the checks against F004.
+- [x] Check `git status` and leave unrelated changes alone. Switch to the existing `feat/005-project-library-and-management` and check that it holds the approved documents and that their CI passed.
+- [x] If `main` has moved since, report it and ask before bringing it in.
+- [x] Run the standard checks, the full Playwright suite in three browsers, and the Rust and backend checks (in Docker where the host lacks a tool).
+- [x] Log commit, environment, free memory and results, with an empty evidence table for AC-01 to AC-67.
+- [x] Build `dd5e34a` in a temporary folder outside the repository, for the checks against F004.
 
 **Tests and verification:** Reference from the F004 log: 537 unit tests; 554 browser tests passed, 2 skipped. Explain any difference first.
 
@@ -112,9 +120,9 @@ Easy to miss, although the requirements imply it:
 
 **Implementation steps**
 
-- [ ] Write failing tests: name cleaning (spaces, line breaks, NFC, empty, 100 and 101 characters, emoji, markup), comparison, copy names (series, copy of a copy, "Hard copy", long names cut without splitting a character), and the empty name shown as "Untitled".
-- [ ] Write failing tests for search and order: the G6 examples, accents, spaces only, all four orders, equal dates, equal names, ids as the last tie-breaker, "Canvas 2" and "Canvas 10" in both directions, samples by date, and the same result for every input order.
-- [ ] Implement both modules without Vue in the rules. Keep the chosen view as one reactive object beside them.
+- [x] Write failing tests: name cleaning (spaces, line breaks, NFC, empty, 100 and 101 characters, emoji, markup), comparison, copy names (series, copy of a copy, "Hard copy", long names cut without splitting a character), and the empty name shown as "Untitled".
+- [x] Write failing tests for search and order: the G6 examples, accents, spaces only, all four orders, equal dates, equal names, ids as the last tie-breaker, "Canvas 2" and "Canvas 10" in both directions, samples by date, and the same result for every input order.
+- [x] Implement both modules without Vue in the rules. Keep the chosen view as one reactive object beside them.
 
 **Tests and verification:** Standard checks.
 
@@ -129,13 +137,13 @@ Easy to miss, although the requirements imply it:
 
 **Implementation steps.** For each operation: a failing unit test for what it compares and writes, a failing browser test for the transaction where the app can reach it, then the code.
 
-- [ ] `copy(sourceId, nameFor)`: own id, revision and date; known entry fields only; same bytes; missing source; an id that exists. Connect *Duplicate* for local projects to it at once. Browser tests: copy after a save in another tab, unreadable and damaged files, full storage, independence in both directions, no cloud link, export of an untouched copy, and its first save.
-- [ ] `replaceThumbnail(seen, preview)`: same revision and date, unknown fields kept, refused after any change, refused for a newer database. Its browser tests come with its only caller in T03.
-- [ ] `entry(id)`: present, missing, damaged row.
-- [ ] Split `rename` into `renamedContent` and `save` with the stored thumbnail kept. A failing unit test repairs the thumbnail between the two. Present behaviour for damaged projects and unknown fields stays.
-- [ ] Take packing out of the write in `storeNewProject`.
-- [ ] Dates: a table test for `save`, `copy`, `replaceThumbnail`, move and recovery.
-- [ ] The channel. Announce after every committed change, and only then. Browser test: a second page counts the messages of a success and of a refusal.
+- [x] `copy(sourceId, nameFor)`: own id, revision and date; known entry fields only; same bytes; missing source; an id that exists. Connect *Duplicate* for local projects to it at once. Browser tests: copy after a save in another tab, unreadable and damaged files, full storage, independence in both directions, no cloud link, export of an untouched copy, and its first save.
+- [x] `replaceThumbnail(seen, preview)`: same revision and date, unknown fields kept, refused after any change, refused for a newer database. Its browser tests come with its only caller in T03.
+- [x] `entry(id)`: present, missing, damaged row.
+- [x] Split `rename` into `renamedContent` and `save` with the stored thumbnail kept. A failing unit test repairs the thumbnail between the two. Present behaviour for damaged projects and unknown fields stays.
+- [x] Take packing out of the write in `storeNewProject`.
+- [x] Dates: a table test for `save`, `copy`, `replaceThumbnail`, move and recovery.
+- [x] The channel. Announce after every committed change, and only then. Browser test: a second page counts the messages of a success and of a refusal.
 
 **Tests and verification:** Standard checks; `library`, `project-storage`, `project-files` and `project-dialogs` in three browsers; `earlier-builds` against `dd5e34a`.
 
@@ -150,12 +158,12 @@ Easy to miss, although the requirements imply it:
 
 **Implementation steps**
 
-- [ ] Write failing tests for the sizes in AC-11, and keep the existing preview tests unchanged. Check hidden layers and that the raster count returns to its start, also after an error.
-- [ ] Implement even scaling. Look at the navigator and layer thumbnails with a tall canvas.
-- [ ] Write failing unit tests for the repair: good, missing, not loading, wrong shape; then, after each wait: another document, the same project opened again, left, drawn on, renamed, became a copy, refused, possibly damaged, newer database; picture fails; storing fails or is refused.
-- [ ] Implement it as in design §6. The check and the picture stay in one step.
-- [ ] Connect it after opening. Write browser tests that hold the check of the stored thumbnail: switching, drawing, leaving, becoming a copy, and opening a damaged project as a copy. Overlap a repair with a save, a rename and a deletion in both orders.
-- [ ] Check existing tests that open a project without a thumbnail and compare whole entries. If one meets a repair, report it before changing it.
+- [x] Write failing tests for the sizes in AC-11, and keep the existing preview tests unchanged. Check hidden layers and that the raster count returns to its start, also after an error.
+- [x] Implement even scaling. Look at the navigator and layer thumbnails with a tall canvas.
+- [x] Write failing unit tests for the repair: good, missing, not loading, wrong shape; then, after each wait: another document, the same project opened again, left, drawn on, renamed, became a copy, refused, possibly damaged, newer database; picture fails; storing fails or is refused.
+- [x] Implement it as in design §6. The check and the picture stay in one step.
+- [x] Connect it after opening. Write browser tests that hold the check of the stored thumbnail: switching, drawing, leaving, becoming a copy, and opening a damaged project as a copy. Overlap a repair with a save, a rename and a deletion in both orders.
+- [x] Check existing tests that open a project without a thumbnail and compare whole entries. If one meets a repair, report it before changing it.
 
 **Tests and verification:** Standard checks; `library`, `studio`, `engine` and `project-storage` in three browsers.
 
@@ -170,11 +178,11 @@ Easy to miss, although the requirements imply it:
 
 **Implementation steps**
 
-- [ ] Write failing unit tests for `project-news.ts`: every order of two answers, a message during a read, a list with newer news, a confirmed deletion.
-- [ ] Write failing browser tests for AC-05 and AC-06, with counted reads, and for AC-56 and AC-57, with one answer held in the page and every card that appears recorded.
-- [ ] Add `applyChange` and the rule of design §4. Let `lastStored` carry the mark, and follow it synchronously. Use a shallow list, so unchanged entries keep their object.
-- [ ] Listen to the channel as in design §5, and to `visibilitychange`. Tell the library whether Home or the library is shown.
-- [ ] Remove list reads that a known result makes unnecessary. After a late answer, read only that project.
+- [x] Write failing unit tests for `project-news.ts`: every order of two answers, a message during a read, a list with newer news, a confirmed deletion.
+- [x] Write failing browser tests for AC-05 and AC-06, with counted reads, and for AC-56 and AC-57, with one answer held in the page and every card that appears recorded.
+- [x] Add `applyChange` and the rule of design §4. Let `lastStored` carry the mark, and follow it synchronously. Use a shallow list, so unchanged entries keep their object.
+- [x] Listen to the channel as in design §5, and to `visibilitychange`. Tell the library whether Home or the library is shown.
+- [x] Remove list reads that a known result makes unnecessary. After a late answer, read only that project.
 
 **Tests and verification:** `library`, `project-storage` and `stability` in three browsers.
 
@@ -189,8 +197,8 @@ Easy to miss, although the requirements imply it:
 
 **Implementation steps**
 
-- [ ] Write failing tests with a controlled clock: each state in order; a slow read stops for good; a silent earlier save; a move that is cancelled, silent, late or fails, after which the action never runs; the message of each case; slow preparing has no limit; cancelling in each state; unknown, then late success, late refusal and late failure, each reported once; a locked project refuses, another project does not.
-- [ ] Implement as in design §8.1.
+- [x] Write failing tests with a controlled clock: each state in order; a slow read stops for good; a silent earlier save; a move that is cancelled, silent, late or fails, after which the action never runs; the message of each case; slow preparing has no limit; cancelling in each state; unknown, then late success, late refusal and late failure, each reported once; a locked project refuses, another project does not.
+- [x] Implement as in design §8.1.
 
 **Tests and verification:** Standard checks.
 
@@ -205,15 +213,15 @@ Easy to miss, although the requirements imply it:
 
 **Implementation steps**
 
-- [ ] Load the `impeccable` skill and compare the plan for dialog and question with the existing dialogs.
-- [ ] Write failing tests for the defects G7, G8, G9, G10, G11 and G14, and for AC-62 to AC-65.
-- [ ] Rename: form, availability, states, refusal.
-- [ ] Duplicate: states for the copy of T04; samples and mock items with *Prepare*; copy names.
-- [ ] Delete: question inside the dialog, repeated question after a refusal, no browser `confirm`.
-- [ ] Let an action close only its own dialog. Report late results once.
-- [ ] Update the tests of D9: new helpers, unchanged expected texts and data. Review their diff on its own.
-- [ ] Give the export the same truthful messages.
-- [ ] Extend the overlap tests of F004 to all pairs of spec §9.
+- [x] Load the `impeccable` skill and compare the plan for dialog and question with the existing dialogs.
+- [x] Write failing tests for the defects G7, G8, G9, G10, G11 and G14, and for AC-62 to AC-65.
+- [x] Rename: form, availability, states, refusal.
+- [x] Duplicate: states for the copy of T04; samples and mock items with *Prepare*; copy names.
+- [x] Delete: question inside the dialog, repeated question after a refusal, no browser `confirm`.
+- [x] Let an action close only its own dialog. Report late results once.
+- [x] Update the tests of D9: new helpers, unchanged expected texts and data. Review their diff on its own.
+- [x] Give the export the same truthful messages.
+- [x] Extend the overlap tests of F004 to all pairs of spec §9.
 
 **Tests and verification:** `library`, `project-storage`, `project-files`, `project-dialogs` and `studio` in three browsers; `earlier-builds` against `dd5e34a`.
 
@@ -228,13 +236,13 @@ Easy to miss, although the requirements imply it:
 
 **Implementation steps**
 
-- [ ] Write failing tests for G4, G5, G12 and G15.
-- [ ] Add `ProjectThumbnail.vue` and use it in card and dialog. Move the checkerboard rule. Samples keep their look.
-- [ ] Connect search, order and kept view settings. Add "Modified", "Open", "Untitled", canvas size and time.
-- [ ] Add the short text to the dropdown, and the four orders (D10). Test that the full name of the chosen order is announced and that the toolbar keeps its size. Change only the listed texts and the two open-list screenshots.
-- [ ] Return the focus as in design §12. Name both navigations.
-- [ ] Remove the card of a project that is missing when it is opened.
-- [ ] Write the table of FR-DAT-01 as one browser test.
+- [x] Write failing tests for G4, G5, G12 and G15.
+- [x] Add `ProjectThumbnail.vue` and use it in card and dialog. Move the checkerboard rule. Samples keep their look.
+- [x] Connect search, order and kept view settings. Add "Modified", "Open", "Untitled", canvas size and time.
+- [x] Add the short text to the dropdown, and the four orders (D10). Test that the full name of the chosen order is announced and that the toolbar keeps its size. Change only the listed texts and the two open-list screenshots.
+- [x] Return the focus as in design §12. Name both navigations.
+- [x] Remove the card of a project that is missing when it is opened.
+- [x] Write the table of FR-DAT-01 as one browser test.
 
 **Tests and verification:** `library`, `studio`, `stability`, `project-storage`, `project-dialogs`, `dropdown` and `canvas` in three browsers; `visual` must pass **without** new screenshots for existing names.
 
@@ -249,11 +257,11 @@ Easy to miss, although the requirements imply it:
 
 **Implementation steps**
 
-- [ ] Go through AC-01 to AC-67 and add what has no test yet, especially AC-10, AC-20, AC-37, AC-50, AC-51 and AC-52.
-- [ ] Run each state of the dialog at the sizes of AC-48 in both themes, and axe in Chromium.
-- [ ] Add the screenshots of D6 with fixed names, dates and pictures. Make the Linux set, also for the two open-list screenshots of D10, in the Playwright image of CI.
-- [ ] Record timings with 200 projects, one browser at a time.
-- [ ] Break each protection once on purpose (lock, `same()` in the repair, news numbers, stored thumbnail in the rename, cancel check after a move) and see its test fail.
+- [x] Go through AC-01 to AC-67 and add what has no test yet, especially AC-10, AC-20, AC-37, AC-50, AC-51 and AC-52.
+- [x] Run each state of the dialog at the sizes of AC-48 in both themes, and axe in Chromium.
+- [x] Add the screenshots of D6 with fixed names, dates and pictures. Make the Linux set, also for the two open-list screenshots of D10, in the Playwright image of CI.
+- [x] Record timings with 200 projects, one browser at a time.
+- [x] Break each protection once on purpose (lock, `same()` in the repair, news numbers, stored thumbnail in the rename, cancel check after a move) and see its test fail.
 
 **Tests and verification:** The full suite in three browsers.
 
@@ -268,11 +276,11 @@ Easy to miss, although the requirements imply it:
 
 **Implementation steps**
 
-- [ ] Update diagrams through their JSON and `render.mjs`, and look at the result.
-- [ ] Update `README.md`, `STUDIO.md` and `CLAUDE.md`. Explain dates, permanent deletion, and the name inside an exported untouched copy.
-- [ ] From a clean export of the commit: install, lint, format, build, unit tests.
-- [ ] Full Playwright suite in three browsers; the Chromium suite in the CI image; `earlier-builds` and `compat` against `dd5e34a`; Rust; `mvn -B clean verify`; the Compose stack with `tests/stack`.
-- [ ] Stop servers, browsers and containers of this work, remove temporary builds, and log it. Volumes and projects stay.
+- [x] Update diagrams through their JSON and `render.mjs`, and look at the result.
+- [x] Update `README.md`, `STUDIO.md` and `CLAUDE.md`. Explain dates, permanent deletion, and the name inside an exported untouched copy.
+- [x] From a clean export of the commit: install, lint, format, build, unit tests.
+- [x] Full Playwright suite in three browsers; the Chromium suite in the CI image; `earlier-builds` and `compat` against `dd5e34a`; Rust; `mvn -B clean verify`; the Compose stack with `tests/stack`.
+- [x] Stop servers, browsers and containers of this work, remove temporary builds, and log it. Volumes and projects stay.
 
 **Tests and verification:** All of the above, logged with the commit.
 
@@ -287,11 +295,11 @@ Easy to miss, although the requirements imply it:
 
 **Implementation steps**
 
-- [ ] Review the whole difference: names, comments, file sizes, folders, unused code. Fix findings with a failing test first, then run the affected checks again and log them.
-- [ ] Ask for G4. Push, and dispatch the full-stack run.
-- [ ] Read the log of any failure before changing anything. Record run numbers and results (G5). After any further change to code, tests or configuration, go back to the local checks and G4.
-- [ ] Ask for G6. Merge.
-- [ ] Check CI on `main`, then mark F005 complete in `docs/tasks.md` (G7). That commit needs approval to push, too.
+- [x] Review the whole difference: names, comments, file sizes, folders, unused code. Fix findings with a failing test first, then run the affected checks again and log them.
+- [x] Ask for G4. Push, and dispatch the full-stack run.
+- [x] Read the log of any failure before changing anything. Record run numbers and results (G5). After any further change to code, tests or configuration, go back to the local checks and G4.
+- [x] Ask for G6. Merge.
+- [x] Check CI on `main`, then mark F005 complete in `docs/tasks.md` (G7). That commit needs approval to push, too.
 
 **Tests and verification:** Branch CI, the dispatched full-stack run and CI on `main`, each recorded with commit and run number.
 

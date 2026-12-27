@@ -6,7 +6,7 @@
 | Backlog source | [`docs/tasks.md`](../../docs/tasks.md) |
 | Companion documents | [design.md](design.md) · [implementation-plan.md](implementation-plan.md) |
 | Suggested branch | `feat/005-project-library-and-management` |
-| Status | Approved on 2026-12-26, including decisions D1 to D10 (§16). Implementation needs its own authorization |
+| Status | Approved on 2026-12-26, including decisions D1 to D10 (§16). Implemented, verified and merged into `main` on 2026-12-27, see [verification-log.md](verification-log.md) |
 | Audit | 2026-12-26, `main` at `dd5e34a` (F004 merged, clean tree) |
 
 "F004" with a requirement number means the [F004 specification](../004-native-project-format-and-local-persistence/spec.md). Its rules stay in force and are not repeated here.

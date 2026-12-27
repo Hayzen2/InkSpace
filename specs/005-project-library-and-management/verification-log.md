@@ -149,7 +149,7 @@ Limits of this evidence: Chromium only, one fault at a time. When a silent wait 
 | Full Playwright suite, three browsers, Windows | **952 passed, 2 skipped, 0 failed**, 25.4 min |
 | `earlier-builds` against `dae1373`, three browsers | 3 passed. Earlier tries failed on Firefox and WebKit because the test server used port 4190, which browsers block |
 
-Not repeated: `compat` and the side by side run with F004, because neither the file format nor the storage code changed. Rust, backend, stack and the Linux image ran in the remote CI instead of locally.
+`compat` and the side by side run with F004 were not repeated here, but before the merge (see below). Rust, backend, stack and the Linux image ran in the remote CI instead of locally.
 
 ## Remote verification (2026-12-27, `4036fbc`)
 
@@ -160,6 +160,40 @@ Not repeated: `compat` and the side by side run with F004, because neither the f
 
 Counts, the same in both runs: 665 unit tests, 326 Chromium tests in the Playwright image, 5 Rust tests, 78 unit and 27 integration tests of the backend. The stack job passed its 6 tests. No job was repeated and no run gave a warning.
 
+## Compatibility before the merge (2026-12-27, build of `4036fbc`)
+
+Three browsers, two workers, with real builds of F004 (`dd5e34a`) and of the version before it (`dae1373`). **30 passed, 0 failed.** This Windows machine has no WASM brush, so these builds drew with the Canvas 2D brush.
+
+| Check | Result |
+|---|---|
+| `compat` against F004, both directions | 6 passed |
+| `earlier-builds` against `dae1373` | 3 passed |
+| Temporary spec, builds on one origin with shared storage: 7 tests | 21 passed |
+
+What the 7 tests of the temporary spec check. It is not part of the repository.
+
+- Both versions edit one project: the later save is refused and kept as a copy, in both directions.
+- A project F004 changed is deleted here only after a new question. The save of the F004 tab is then refused, and the project stays deleted.
+- A project F004 changed is not renamed here.
+- F004 neither deletes nor renames a version of this build it has not seen.
+- A project the version before F004 saved again before it was moved is deleted only after a new question. The move keeps its newest bytes and date.
+- A project F004 moved and renamed first is deleted here only after a new question.
+- F004 and this version move five projects at once: each is moved once, with identical bytes.
+
+## Merge and completion (2026-12-27)
+
+[Pull request #6](https://github.com/Hayzen2/InkSpace/pull/6) was merged as `6eb0bce`. `main` had not moved, so the merge holds exactly the content of the branch head `89cafd2`. After `4036fbc`, only documents changed.
+
+| Run | Commit | Started by | Jobs | Result |
+|---|---|---|---|---|
+| 52073255679 | `89cafd2` | push | frontend, e2e, rust, backend | **success** |
+| 52081091102 | `89cafd2` | pull request | frontend, e2e, rust, backend | **success** |
+| 52081758094 | `6eb0bce` | push to `main` | frontend, e2e, rust, backend, stack | **success**, first attempt |
+
+Counts on `main`: 665 unit tests, 326 Chromium tests in the Playwright image, 5 Rust tests, 78 unit and 27 integration tests of the backend, 6 tests against the stack.
+
+**Status: complete.** All 67 acceptance criteria pass. The commit that adds this section changes only documents; its own CI run cannot be named here.
+
 ## Remaining limitations
 
 - Deleting is permanent. There is no trash.
@@ -167,6 +201,7 @@ Counts, the same in both runs: 665 unit tests, 326 Chromium tests in the Playwri
 - Thumbnails that F004 stored with a wrong shape are made again only when their project is opened.
 - Tabs of F004 send no messages. Their changes show up when the library becomes visible again.
 - The Firefox startup stall of the baseline is still unexplained. It did not occur in the three full runs of this feature.
+- A late result can expire after 4.5 s while another question is open, and leaving the page while a duplicate is being stored gives no warning (see the independent review).
 - Performance and memory limits are not calibrated (F029).
 
 ## Evidence by acceptance criterion

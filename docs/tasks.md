@@ -30,9 +30,9 @@ Each top-level checkbox represents one specification. The nested scope items pre
 - [x] **F004 — Native Project Format and Local Persistence**
   - Native Project File Format: Editable document serialization and version compatibility. (Original F006)
   - Local Project Storage: IndexedDB persistence and retrieval. (Original F007) OPFS belongs to F029.
-  - Follow-up from F001: under heavy test load, Firefox occasionally stalls on the first IndexedDB read, leaving the library on "Opening library…" for over 5 s. It also happens on the code from before F001 (see `specs/001-system-foundation/verification-log.md`). F004 measured it again without reproducing it, so the cause is still unknown (see `specs/004-native-project-format-and-local-persistence/verification-log.md`).
+  - Follow-up from F001: under heavy test load, Firefox occasionally stalls on the first IndexedDB read, leaving the library on "Opening library…" for over 5 s. It also happens on the code from before F001 (see `specs/001-system-foundation/verification-log.md`). F004 measured it again without reproducing it, so the cause is still unknown (see `specs/004-native-project-format-and-local-persistence/verification-log.md`). F005 saw what looks like it once, in its baseline run, and could not explain it either.
 
-- [ ] **F005 — Project Library and Management**
+- [x] **F005 — Project Library and Management**
   - Project Library and Management: Real local projects, thumbnails, search, rename, duplicate, delete. (Original F008)
 
 - [ ] **F006 — Multi-Document Workspace**

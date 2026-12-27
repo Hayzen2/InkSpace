@@ -1,6 +1,6 @@
 # F005 — Project Library and Management: Technical Design
 
-Companion to [spec.md](spec.md) and [implementation-plan.md](implementation-plan.md). Audited on `main` at `dd5e34a`. Status: approved on 2026-12-26 with decisions D1 to D10. Implementation needs its own authorization.
+Companion to [spec.md](spec.md) and [implementation-plan.md](implementation-plan.md). Audited on `main` at `dd5e34a`. Status: approved on 2026-12-26 with decisions D1 to D10. Implemented, verified and merged into `main` on 2026-12-27, see [verification-log.md](verification-log.md).
 
 "Local" means the browser database `inkspace-local`. Everything in this document runs in the browser. The backend, PostgreSQL and MinIO are not used, asked or changed.
 
