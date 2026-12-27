@@ -5,6 +5,8 @@ import {
   type DrawingDocument,
   type NewCanvasRequest,
 } from '../editor/document/drawing-document'
+import { shownTitle } from '../features/library/project-title'
+import type { useLibrary } from '../features/library/use-library'
 import { readProject, type Concern } from '../persistence/project-reader'
 import type { ProjectEntry } from '../persistence/project-storage'
 import { services, type Item } from '../services'
@@ -21,6 +23,7 @@ import {
   engine,
   notify,
   openRequests,
+  repairThumbnail,
   save,
   saveAsCopy,
 } from '../session/studio-session'
@@ -28,6 +31,7 @@ import { autosaveEnabled } from '../shared/preferences'
 import {
   copyQuestion,
   openStoredProject,
+  ProjectMissingError,
   readStoredProject,
 } from './stored-projects'
 import { leaveOpenDocument } from './use-leaving'
@@ -55,6 +59,7 @@ function asNewProject(document: DrawingDocument): DrawingDocument {
 export function useDocuments(
   page: Ref<Page>,
   studio: () => Studio | undefined,
+  library: Pick<ReturnType<typeof useLibrary>, 'applyDeletion'>,
 ) {
   const tabs = ref<DocumentTab[]>([])
   // The request that waits for slow storage.
@@ -95,6 +100,8 @@ export function useDocuments(
       documentChanged()
       if (autosaveEnabled.value) void save().catch(notify)
     }
+    // Before anything is awaited, so it knows the document as it was opened.
+    if (stored) void repairThumbnail(stored)
     await studio()?.fit()
   }
 
@@ -178,7 +185,7 @@ export function useDocuments(
 
   // Can be cancelled when storage is slow to answer.
   async function openStored(
-    item: Pick<Item, 'id' | 'revision'>,
+    item: Pick<Item, 'id' | 'revision' | 'title'>,
     options: { discardCurrent?: boolean } = {},
   ) {
     const request = openRequests.start(async (current) => {
@@ -196,7 +203,11 @@ export function useDocuments(
       await open(asNewProject(document), null, current, options)
     })
     const outcome = await request.done
-    if (outcome.kind === 'failed') notify(outcome.error)
+    if (outcome.kind !== 'failed') return
+    if (outcome.error instanceof ProjectMissingError) {
+      library.applyDeletion(item.id)
+      notify(`“${shownTitle(item.title)}” is no longer in this browser.`)
+    } else notify(outcome.error)
   }
   function cancelSlowOpen() {
     slowOpen.value?.cancel()
@@ -234,7 +245,8 @@ export function useDocuments(
       if (busy.value) void openRequests.run(async () => {})
       return
     }
-    return openStored({ id, revision: '' })
+    const tab = tabs.value.find((tab) => tab.id === id)
+    return openStored({ id, revision: '', title: tab?.title ?? '' })
   }
 
   // The tab stays when its document could not be left, for example because saving

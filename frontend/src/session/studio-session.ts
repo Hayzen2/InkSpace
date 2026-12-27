@@ -3,11 +3,12 @@ import type {
   DrawingEngine,
   SessionChange,
 } from '../editor/engine/drawing-engine'
-import type { DrawingDocument } from '../editor/document/drawing-document'
 import type { DocumentMeta } from '../editor/document/document-state'
+import { isNewerDatabase } from '../persistence/project-database'
 import {
   packForStorage,
   storage,
+  type ChangeResult,
   type ProjectContent,
   type ProjectEntry,
 } from '../persistence/project-storage'
@@ -19,8 +20,10 @@ import {
   type DocumentBinding,
 } from './document-binding'
 import { createOpenRequests } from './open-requests'
+import { projectNews } from './project-news'
 import { createCopier } from './save-as-copy'
 import { saveQueue } from './save-queue'
+import { createThumbnailRepair, measureImage } from './thumbnail-repair'
 
 const NOTICE_MS = 4500
 const AUTOSAVE_DELAY_MS = 1200
@@ -58,8 +61,9 @@ export const saveStatus = computed(() =>
 )
 // Writes without an answer, including those of documents that were left.
 export const unfinishedWrites = ref(0)
-// The latest project this tab stored, for the library.
-export const lastStored = shallowRef<ProjectEntry>()
+// The latest project this tab stored, for the library. The mark tells when it was
+// requested (see project-news).
+export const lastStored = shallowRef<{ entry: ProjectEntry; mark: number }>()
 export const cloudStatus = ref('Local only')
 export const notice = ref('')
 // The title of the open dialog, or an empty string.
@@ -93,13 +97,17 @@ export const openRequests = createOpenRequests({
   report: notify,
 })
 
-// Counts a write until storage answers.
+// Counts a write until storage answers, and tells the library about it.
 async function saveProject(
   ...args: Parameters<typeof storage.save>
 ): ReturnType<typeof storage.save> {
   unfinishedWrites.value++
+  const mark = projectNews.start()
   try {
-    return await storage.save(...args)
+    const result = await storage.save(...args)
+    if (result.kind === 'stored')
+      lastStored.value = { entry: result.entry, mark }
+    return result
   } finally {
     unfinishedWrites.value--
   }
@@ -107,7 +115,6 @@ async function saveProject(
 
 const writeBound = createBoundWriter<ProjectContent>({
   save: saveProject,
-  stored: (entry) => (lastStored.value = entry),
   refused: ({ open, current }) =>
     notify(
       `This project was ${current ? 'changed' : 'deleted'} in another tab, so your last changes ${
@@ -159,19 +166,17 @@ export function releaseDocument() {
   dirty.value = false
 }
 
-// Stores a document that is not open as a project of its own.
-export async function storeNewProject(data: DrawingDocument, preview?: string) {
+// Stores a project that is not open, under an id that was never used.
+export async function storeNewProject(content: ProjectContent) {
+  let result!: ChangeResult
   await saveQueue.enqueue({
-    id: data.id,
+    id: content.id,
     seq: saveQueue.nextSeq(),
     async write() {
-      const result = await saveProject(
-        await packForStorage(data, preview),
-        null,
-      )
-      if (result.kind === 'stored') lastStored.value = result.entry
+      result = await saveProject(content, null)
     },
   })
+  return result
 }
 
 export const saveAsCopy = createCopier({
@@ -184,8 +189,21 @@ export const saveAsCopy = createCopier({
   adopted(entry, current) {
     bindOpenDocument(entry)
     documentMeta.value = engine.value!.meta()
-    lastStored.value = entry
     if (!current) documentChanged()
+  },
+})
+
+// Looks at the library picture of a project that was just opened.
+export const repairThumbnail = createThumbnailRepair({
+  engine: () => engine.value,
+  binding: () => binding.value,
+  revision: () => revision.value,
+  isNewerDatabase,
+  measure: measureImage,
+  async store(seen, preview) {
+    const mark = projectNews.start()
+    const entry = await storage.replaceThumbnail(seen, preview)
+    if (entry) lastStored.value = { entry, mark }
   },
 })
 

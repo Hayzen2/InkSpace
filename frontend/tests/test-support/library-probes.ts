@@ -1,0 +1,236 @@
+// Counts and holds what the library does inside the page, so tests need no timers.
+import type { Page } from '@playwright/test'
+
+export interface Work {
+  // Whole lists of entries, single entries and project files that were read.
+  lists: number
+  entries: number
+  files: number
+  // Read-write transactions.
+  writes: number
+  // Stored projects that were unpacked, and projects that were packed.
+  unpacked: number
+  packed: number
+  // Pictures that were made of a canvas.
+  pictures: number
+}
+
+// Counts from the next start of the page.
+export function countWork(p: Page) {
+  return p.addInitScript(() => {
+    const work = {
+      lists: 0,
+      entries: 0,
+      files: 0,
+      writes: 0,
+      unpacked: 0,
+      packed: 0,
+      pictures: 0,
+    }
+    Object.assign(window, { work })
+    const store = IDBObjectStore.prototype
+    for (const name of ['get', 'getAll', 'openCursor'] as const) {
+      const original = store[name] as (...args: unknown[]) => IDBRequest
+      Object.assign(store, {
+        [name](this: IDBObjectStore, ...args: unknown[]) {
+          // Reads inside a change belong to that change.
+          if (this.transaction.mode === 'readonly') {
+            if (this.name === 'files') work.files++
+            if (this.name === 'entries')
+              work[name === 'get' ? 'entries' : 'lists']++
+          }
+          return original.apply(this, args)
+        },
+      })
+    }
+    const transaction = IDBDatabase.prototype.transaction
+    IDBDatabase.prototype.transaction = function (stores, mode, options) {
+      if (mode === 'readwrite') work.writes++
+      return transaction.call(this, stores, mode, options)
+    }
+    const seen = new WeakSet<Blob>()
+    const slice = Blob.prototype.slice
+    Blob.prototype.slice = function (...args) {
+      if (this.type === 'application/zip' && !seen.has(this)) {
+        seen.add(this)
+        work.unpacked++
+      }
+      return slice.apply(this, args)
+    }
+    const { Worker } = window
+    window.Worker = class extends Worker {
+      constructor(...args: ConstructorParameters<typeof Worker>) {
+        super(...args)
+        work.packed++
+      }
+    }
+    const { toDataURL } = HTMLCanvasElement.prototype
+    HTMLCanvasElement.prototype.toDataURL = function (...args) {
+      work.pictures++
+      return toDataURL.apply(this, args)
+    }
+  })
+}
+const readWork = (p: Page) =>
+  p.evaluate(() => ({ ...(window as unknown as { work: Work }).work }))
+export const work = readWork
+
+// The work an action causes. `done` waits until its result is visible.
+export async function workOf(p: Page, act: () => Promise<unknown>) {
+  const before = await readWork(p)
+  await act()
+  const after = await readWork(p)
+  return Object.fromEntries(
+    Object.entries(after)
+      .map(([name, count]) => [name, count - before[name as keyof Work]])
+      .filter(([, count]) => count),
+  ) as Partial<Work>
+}
+
+// Holds the answer to the next read of one kind, with the state it has read. Other
+// requests go on, also changes of the same project.
+export async function holdNextRead(
+  p: Page,
+  store: 'entries' | 'files',
+  method: 'get' | 'getAll' = 'get',
+) {
+  await p.evaluate(
+    ({ store, method }) => {
+      const held = { asked: false, release: () => {} }
+      const released = new Promise<void>(
+        (resolve) => (held.release = () => resolve()),
+      )
+      Object.assign(window, { heldRead: held })
+      const { prototype } = IDBObjectStore
+      const original = prototype[method] as (...args: unknown[]) => IDBRequest
+      Object.assign(prototype, {
+        [method](this: IDBObjectStore, ...args: unknown[]) {
+          const request = original.apply(this, args)
+          if (this.name !== store || this.transaction.mode !== 'readonly')
+            return request
+          Object.assign(prototype, { [method]: original })
+          let listener: ((event: unknown) => void) | null = null
+          Object.defineProperty(request, 'onsuccess', {
+            set: (given) => (listener = given),
+          })
+          request.addEventListener('success', () => {
+            held.asked = true
+            void released.then(() =>
+              // The browser empties the event after its dispatch.
+              listener?.call(request, {
+                target: request,
+                stopPropagation() {},
+                preventDefault() {},
+              }),
+            )
+          })
+          return request
+        },
+      })
+    },
+    { store, method },
+  )
+  type Held = { heldRead: { asked: boolean; release(): void } }
+  return {
+    asked: () =>
+      p.waitForFunction(() => (window as unknown as Held).heldRead.asked),
+    release: () =>
+      p.evaluate(() => (window as unknown as Held).heldRead.release()),
+  }
+}
+
+// Holds the work on whole project files until the test goes on: unpacking and packing.
+export async function holdFileWork(p: Page) {
+  await p.evaluate(() => {
+    const read = Blob.prototype.arrayBuffer
+    const slow = new Promise<void>((resolve) =>
+      Object.assign(window, {
+        goOn() {
+          Blob.prototype.arrayBuffer = read
+          resolve()
+        },
+      }),
+    )
+    Blob.prototype.arrayBuffer = async function () {
+      Object.assign(window, { working: true })
+      await slow
+      return read.call(this)
+    }
+  })
+  return {
+    started: () => p.waitForFunction(() => 'working' in window),
+    release: () =>
+      p.evaluate(() => (window as unknown as { goOn(): void }).goOn()),
+  }
+}
+
+// Holds decoding of the image whose address has this ending. Only images outside the page
+// are held, so what is shown is not affected.
+export async function holdImage(p: Page, ending: string) {
+  await p.evaluate((ending) => {
+    const { decode } = HTMLImageElement.prototype
+    const held = { asked: 0, release: () => {} }
+    const released = new Promise<void>(
+      (resolve) => (held.release = () => resolve()),
+    )
+    Object.assign(window, { heldImage: held })
+    HTMLImageElement.prototype.decode = async function () {
+      if (this.src.endsWith(ending) && !this.isConnected) {
+        held.asked++
+        await released
+      }
+      return decode.call(this)
+    }
+  }, ending)
+  type Held = { heldImage: { asked: number; release(): void } }
+  return {
+    asked: () =>
+      p.waitForFunction(() => (window as unknown as Held).heldImage.asked),
+    release: () =>
+      p.evaluate(() => (window as unknown as Held).heldImage.release()),
+  }
+}
+
+// Remembers the name of every card that appears, even for one frame.
+export async function recordCards(p: Page) {
+  await p.evaluate(() => {
+    const names = new Set<string>()
+    Object.assign(window, { cardNames: names })
+    const note = () =>
+      document
+        .querySelectorAll('article strong')
+        .forEach((name) => names.add(name.textContent!))
+    new MutationObserver(note).observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    })
+  })
+  return () =>
+    p.evaluate(() => [
+      ...(window as unknown as { cardNames: Set<string> }).cardNames,
+    ])
+}
+
+// Marks the cards that exist now, and tells later which of them are still the same.
+export async function markCards(p: Page) {
+  await p
+    .getByRole('article')
+    .evaluateAll((all) =>
+      all.forEach((card) => card.setAttribute('data-kept', '')),
+    )
+  return () =>
+    p
+      .locator('article[data-kept] strong')
+      .evaluateAll((all) => all.map((name) => name.textContent))
+}
+
+export function setHidden(p: Page, hidden: boolean) {
+  return p.evaluate((hidden) => {
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      get: () => hidden,
+    })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
+}

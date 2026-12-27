@@ -5,6 +5,7 @@ import {
   archiveOf,
   pngUrl,
 } from '../src/persistence/test-support/project-samples'
+import { holdImage } from './test-support/library-probes'
 import {
   createEarlierDatabase,
   databaseContent,
@@ -20,11 +21,13 @@ import {
   canvas,
   card,
   chooseFile,
+  confirmDelete,
   contentOf,
   dialog,
   downloadFrom,
   draw,
   isSaved,
+  keepProject,
   manage,
   menu,
   openLibrary,
@@ -189,28 +192,27 @@ test.describe('projects of earlier versions', () => {
         }
       })
       await openLibrary(p)
-      await expect(card(p, 'Sketch')).toBeVisible()
+      // Opened before the change, so the dialog still knows the earlier project.
+      await manage(p, 'Sketch')
       const q = await context.newPage()
       await openProject(q, 'Sketch')
       await draw(q)
       await isSaved(q)
       const before = await storedProjects(tool)
 
-      await manage(p, 'Sketch')
       const file = await downloadFrom(p, () => button(p, 'Export').click())
       expect([...(await bytesOf(file))]).toEqual(before[0].file)
-      const questions: string[] = []
-      p.on('dialog', (question) => {
-        questions.push(question.message())
-        return questions.length === 1 ? question.accept() : question.dismiss()
-      })
       await p.getByLabel('Project name').fill('Renamed')
-      await button(p, action).click()
-      if (action === 'Delete')
-        await expect
-          .poll(() => questions.join())
-          .toContain('“Sketch” was changed in another tab')
-      else await expect(p.getByText('It was not renamed')).toBeVisible()
+      if (action === 'Delete') {
+        await confirmDelete(p)
+        await expect(dialog(p, 'Project information')).toContainText(
+          '“Sketch” was changed in another tab',
+        )
+        await keepProject(p)
+      } else {
+        await button(p, action).click()
+        await expect(p.getByText('It was not renamed')).toBeVisible()
+      }
       expect(await storedProjects(tool)).toEqual(before)
     })
 
@@ -286,8 +288,7 @@ test.describe('projects of earlier versions', () => {
     await openLibrary(p)
     await expect(p.getByRole('article')).toHaveCount(2)
     await manage(p, 'Deleted')
-    p.once('dialog', (question) => question.accept())
-    await button(p, 'Delete').click()
+    await confirmDelete(p)
     await expect(p.getByRole('article')).toHaveCount(1)
     const before = await databaseContent(tool)
 
@@ -355,8 +356,7 @@ test.describe('projects of earlier versions', () => {
     await button(p, 'Duplicate').click()
     await expect(card(p, 'Recovered copy')).toBeVisible()
     await manage(p, 'Recovered')
-    p.once('dialog', (question) => question.accept())
-    await button(p, 'Delete').click()
+    await confirmDelete(p)
     await expect(card(p, 'Recovered')).toHaveCount(0)
     expect(await row(tool, 'Original')).toEqual(original)
     expect(await storedProjects(tool)).toHaveLength(2)
@@ -439,8 +439,7 @@ test.describe('several tabs', () => {
     const q = await secondTab(context)
     await openLibrary(p)
     await manage(p, UNTITLED)
-    p.once('dialog', (question) => question.accept())
-    await button(p, 'Delete').click()
+    await confirmDelete(p)
     await expect.poll(async () => (await storedProjects(p)).length).toBe(0)
     await draw(q)
     await expect(status(q)).toHaveText(CONFLICT, { timeout: 10000 })
@@ -602,16 +601,7 @@ test.describe('several tabs', () => {
         await openLibrary(p)
         await manage(p, UNTITLED)
       },
-      start: async (p) => {
-        const asked = new Promise<void>((resolve) => {
-          p.once('dialog', async (question) => {
-            await question.accept()
-            resolve()
-          })
-        })
-        await button(p, 'Delete').click()
-        await asked
-      },
+      start: confirmDelete,
       refused: async () => {},
     },
   }
@@ -632,12 +622,7 @@ test.describe('several tabs', () => {
         await changes[first].start(p)
         // Lets the first change reach the browser before the second one.
         await p.waitForTimeout(300)
-        const questions: string[] = []
         await changes[second].start(q)
-        q.on('dialog', (question) => {
-          questions.push(question.message())
-          return question.dismiss()
-        })
         await q.waitForTimeout(300)
         await release()
         await changes[second].refused(q)
@@ -660,9 +645,9 @@ test.describe('several tabs', () => {
             )
         }
         if (first !== 'delete' && second === 'delete')
-          await expect
-            .poll(() => questions.join())
-            .toContain(`“${rows[0].title}” was changed`)
+          await expect(dialog(q, 'Project information')).toContainText(
+            `“${rows[0].title}” was changed`,
+          )
       })
 })
 
@@ -759,8 +744,7 @@ test.describe('storage problems', () => {
     await button(p, 'Rename').click()
     const refusal = p.getByRole('alert')
     await expect(refusal).toContainText('updated in another tab')
-    p.once('dialog', (question) => question.accept())
-    await button(p, 'Delete').click()
+    await confirmDelete(p)
     await expect(refusal).toContainText('updated in another tab')
     await p.keyboard.press('Escape')
     await card(p, UNTITLED).getByRole('button').first().click()
@@ -1043,9 +1027,13 @@ test.describe('storage problems', () => {
     await expect(p.getByText('Storage is slow…')).toBeVisible()
     await button(p, 'Cancel').click()
     await expect(p.getByText('Storage is slow…')).toHaveCount(0)
+    await release()
+    // Reading goes on, and only the write gets no answer.
+    release = await holdProjectChanges(tool, 'moved')
     await manage(p, UNTITLED)
     await p.getByLabel('Project name').fill('Late name')
     await button(p, 'Rename').click()
+    await expect(p.getByText('Saving…')).toBeVisible()
     await p.clock.runFor(10100)
     await expect(p.getByRole('alert')).toContainText('does not know yet')
     await release()
@@ -1056,8 +1044,7 @@ test.describe('storage problems', () => {
 
     release = await holdProjectChanges(tool)
     await manage(p, 'Late name')
-    p.once('dialog', (question) => question.accept())
-    await button(p, 'Delete').click()
+    await confirmDelete(p)
     await p.clock.runFor(10100)
     await expect(p.getByRole('alert')).toContainText('does not know yet')
     await p.keyboard.press('Escape')
@@ -1091,7 +1078,7 @@ test.describe('storage problems', () => {
     expect(downloads).toBe(0)
   })
 
-  test('a large project may take long to check and is still duplicated', async ({
+  test('a large project may take long to check and is still renamed', async ({
     page: p,
   }) => {
     await p.clock.install()
@@ -1110,12 +1097,31 @@ test.describe('storage problems', () => {
         return read.call(this)
       }
     })
-    await button(p, 'Duplicate').click()
+    await p.getByLabel('Project name').fill('Renamed')
+    await button(p, 'Rename').click()
     await p.waitForFunction(() => 'checking' in window)
     await p.clock.runFor(11000)
     await expect(p.getByRole('alert')).toHaveCount(0)
     await p.evaluate(() => (window as unknown as { goOn(): void }).goOn())
-    await expect(card(p, UNTITLED + ' copy')).toBeVisible()
+    await expect(card(p, 'Renamed')).toBeVisible()
+  })
+
+  test('a sample may take long to prepare and is still duplicated', async ({
+    page: p,
+  }) => {
+    await p.clock.install()
+    await openLibrary(p)
+    await button(p, 'Samples').click()
+    const image = await holdImage(p, '/1.jpg')
+    await manage(p, 'Red Fuji')
+    await button(p, 'Duplicate').click()
+    await image.asked()
+    await p.clock.runFor(11000)
+    await expect(p.getByRole('alert')).toHaveCount(0)
+    await image.release()
+    await expect(p.getByRole('dialog')).toHaveCount(0, { timeout: 15000 })
+    await button(p, 'Local').click()
+    await expect(card(p, 'Red Fuji copy')).toBeVisible()
   })
 
   test('a cancelled switch asks nothing when the save fails later', async ({

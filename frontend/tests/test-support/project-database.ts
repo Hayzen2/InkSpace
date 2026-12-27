@@ -117,6 +117,54 @@ export function createEarlierDatabase(p: Page, rows: EarlierRow[]) {
   )
 }
 
+export type ProjectRow = Partial<EntryRow> & {
+  id: string
+  title: string
+  file: number[]
+}
+
+// Creates the database as this version does, with projects in it. Run it on a page of
+// the same origin that has not loaded the app.
+export function createDatabase(p: Page, rows: ProjectRow[]) {
+  return p.evaluate(
+    (rows) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('inkspace-local', 20)
+        request.onerror = () => reject(request.error)
+        request.onupgradeneeded = () => {
+          const db = request.result
+          db.createObjectStore('projects', { keyPath: 'id' }).createIndex(
+            'updatedAt',
+            'updatedAt',
+          )
+          for (const name of ['entries', 'files', 'moved'])
+            db.createObjectStore(name, { keyPath: 'id' })
+        }
+        request.onsuccess = () => {
+          const db = request.result
+          const tx = db.transaction(['entries', 'files'], 'readwrite')
+          for (const { file, ...entry } of rows) {
+            tx.objectStore('entries').put({
+              revision: 'first',
+              updatedAt: 1,
+              ...entry,
+            })
+            tx.objectStore('files').put({
+              id: entry.id,
+              file: new Uint8Array(file).buffer,
+            })
+          }
+          tx.oncomplete = () => {
+            db.close()
+            resolve()
+          }
+          tx.onerror = tx.onabort = () => reject(tx.error)
+        }
+      }),
+    rows,
+  )
+}
+
 // What a tab of an earlier version does when it saves: a plain write to its store.
 export function saveAsEarlierVersion(p: Page, row: EarlierRow) {
   return p.evaluate(

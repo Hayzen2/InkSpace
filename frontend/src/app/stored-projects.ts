@@ -33,6 +33,12 @@ export function copyQuestion(
     .join(' ')
 }
 
+export class ProjectMissingError extends Error {
+  constructor() {
+    super('This project is no longer in this browser.')
+  }
+}
+
 export interface StoredProject {
   entry: ProjectEntry
   file: Blob
@@ -46,7 +52,7 @@ export async function readStoredProject(
   await saveQueue.flush(item.id)
   if (item.revision === undefined) await moveEarlierProject(item.id)
   const stored = await storage.read(item.id)
-  if (!stored) throw new Error('Local project no longer available')
+  if (!stored) throw new ProjectMissingError()
   return stored
 }
 
@@ -74,11 +80,10 @@ export async function openStoredProject(
 
 // The stored bytes, whether or not this version can open them.
 export async function readStoredFile(item: LocalItem) {
-  await saveQueue.flush(item.id)
   const earlier =
     item.revision === undefined ? await readEarlierProject(item.id) : null
   // Another tab may have moved it since it was listed.
   const stored = earlier ?? (await storage.read(item.id))
-  if (!stored) throw new Error('Local project no longer available')
+  if (!stored) throw new ProjectMissingError()
   return { ...stored, problem: unreadable.get(item.id) }
 }

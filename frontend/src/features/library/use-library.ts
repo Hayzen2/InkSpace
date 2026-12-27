@@ -1,4 +1,4 @@
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import {
   findEarlierProjects,
   moveEarlierProject,
@@ -9,24 +9,32 @@ import {
   markStartup,
   restartStartupMarks,
 } from '../../persistence/library-startup-marks'
+import { onChangeElsewhere } from '../../persistence/project-changes'
 import {
   isNewerDatabase,
   onDatabaseBlocked,
 } from '../../persistence/project-database'
 import { storage, type ProjectEntry } from '../../persistence/project-storage'
 import { services, type Item } from '../../services'
+import { projectNews } from '../../session/project-news'
 import { lastStored } from '../../session/studio-session'
+import { byNewest } from './library-view'
 
 const SLOW_STORAGE_MS = 4000
 
 // Why the projects are not shown yet.
 export type LibraryWait = 'opening' | 'slow' | 'blocked'
 
-export function useLibrary(account: () => string) {
-  const stored = ref<ProjectEntry[]>([])
+const localItem = (entry: ProjectEntry): Item => ({ ...entry, source: 'Local' })
+
+// The one list of projects, for the lifetime of the app. `shown` tells whether the
+// current page shows it.
+export function useLibrary(account: () => string, shown: () => boolean) {
+  // Unchanged projects keep their object, so their cards are left alone.
+  const stored = shallowRef<Item[]>([])
   // Projects of an earlier version that could not be moved. They are still listed.
-  const stuck = ref<Item[]>([])
-  const cloud = ref<Item[]>([])
+  const stuck = shallowRef<Item[]>([])
+  const cloud = shallowRef<Item[]>([])
   const storageError = ref('')
   const cloudError = ref('')
   // Projects that a tab with an earlier version saved after they were moved.
@@ -38,7 +46,7 @@ export function useLibrary(account: () => string) {
   const slow = ref(false)
 
   const items = computed<Item[]>(() => [
-    ...stored.value.map((entry) => ({ ...entry, source: 'Local' as const })),
+    ...stored.value,
     ...stuck.value,
     ...cloud.value,
   ])
@@ -50,16 +58,73 @@ export function useLibrary(account: () => string) {
 
   onDatabaseBlocked(() => (blocked.value = true))
 
-  // Projects stored while a list is being read, which that list may lack.
-  let storedMeanwhile = new Map<string, ProjectEntry>()
-  function showStored(entry: ProjectEntry) {
-    storedMeanwhile.set(entry.id, entry)
-    stored.value = [
-      entry,
-      ...stored.value.filter((other) => other.id !== entry.id),
-    ].sort((a, b) => b.updatedAt - a.updatedAt)
+  // Shows what is known about one project. Null: it is not stored any more.
+  function applyChange(id: string, entry: ProjectEntry | null) {
+    const others = stored.value.filter((item) => item.id !== id)
+    stored.value = entry ? [localItem(entry), ...others].sort(byNewest) : others
+    if (entry) stuck.value = stuck.value.filter((item) => item.id !== id)
   }
-  watch(lastStored, (entry) => entry && showStored(entry))
+  // For a result of this tab or a single read, requested at `mark`.
+  function applyAnswer(id: string, entry: ProjectEntry | null, mark: number) {
+    if (projectNews.accept(id, mark)) applyChange(id, entry)
+    else readAgain(id)
+  }
+  // A deletion is final, whatever else was requested before.
+  function applyDeletion(id: string) {
+    projectNews.heard(id)
+    applyChange(id, null)
+    stuck.value = stuck.value.filter((item) => item.id !== id)
+  }
+
+  // Projects to read by themselves. Reading one after the other turns many messages
+  // about one project into one read.
+  const waiting = new Set<string>()
+  const isShown = () => shown() && !document.hidden
+  let listing = false
+  let reader = 0
+  let reading = false
+  function readAgain(id: string) {
+    // Every visit reads the whole list, so a hidden library needs nothing else.
+    if (!isShown()) return
+    waiting.add(id)
+    if (!reading && !listing) void readWaiting()
+  }
+  async function readWaiting() {
+    const own = ++reader
+    reading = true
+    try {
+      for (const id of waiting) {
+        if (own !== reader || !isShown()) break
+        // Taken out first: a message during the read must cause another one.
+        waiting.delete(id)
+        const mark = projectNews.start()
+        const entry = await storage.entry(id)
+        if (projectNews.accept(id, mark)) applyChange(id, entry)
+        else readAgain(id)
+      }
+    } catch (error) {
+      // The next visit reads the whole list.
+      console.warn('Inkspace could not read a project.', error)
+    } finally {
+      if (own === reader) reading = false
+    }
+  }
+
+  watch(
+    lastStored,
+    (stored) =>
+      stored && applyAnswer(stored.entry.id, stored.entry, stored.mark),
+    // Two results in the same moment must not become one.
+    { flush: 'sync' },
+  )
+  onChangeElsewhere((id) => {
+    projectNews.heard(id)
+    readAgain(id)
+  })
+  // Tabs with an earlier version send no messages.
+  document.addEventListener('visibilitychange', () => {
+    if (isShown()) void refreshLocal()
+  })
 
   // One project at a time, so a large library does not need room for a second copy.
   // Resolves to true when another tab moved some of them, which are not shown here yet.
@@ -69,8 +134,9 @@ export function useLibrary(account: () => string) {
     let movedElsewhere = false
     for (const id of found.waiting) {
       try {
+        const mark = projectNews.start()
         const entry = await moveEarlierProject(id)
-        if (entry) showStored(entry)
+        if (entry) applyAnswer(id, entry, mark)
         else movedElsewhere = true
       } catch (error) {
         console.warn('Inkspace could not move a project.', error)
@@ -87,11 +153,27 @@ export function useLibrary(account: () => string) {
   let latest = 0
   // Resolves to false when a newer refresh took over.
   async function showList(id: number) {
-    storedMeanwhile = new Map()
-    const entries = await storage.list()
+    listing = true
+    // The list holds what was asked for one by one. A silent read is not waited for.
+    waiting.clear()
+    reader++
+    reading = false
+    const mark = projectNews.start()
+    let entries: ProjectEntry[]
+    try {
+      entries = await storage.list()
+    } finally {
+      if (id === latest) listing = false
+    }
     if (id !== latest) return false
-    stored.value = entries
-    for (const entry of storedMeanwhile.values()) showStored(entry)
+    const outdated = projectNews.outdatedSince(mark)
+    projectNews.acceptList()
+    // Of these projects, something newer is shown already.
+    stored.value = [
+      ...entries.filter((entry) => !outdated.includes(entry.id)).map(localItem),
+      ...stored.value.filter((item) => outdated.includes(item.id)),
+    ].sort(byNewest)
+    outdated.forEach(readAgain)
     return true
   }
   async function refreshLocal() {
@@ -145,11 +227,23 @@ export function useLibrary(account: () => string) {
   // Stores what an earlier version saved late as projects of their own.
   async function recoverLate() {
     for (const id of late.value) {
+      const mark = projectNews.start()
       const entry = await recoverEarlierProject(id)
-      if (entry) showStored(entry)
+      if (entry) applyAnswer(entry.id, entry, mark)
       late.value = late.value.filter((other) => other !== id)
     }
   }
 
-  return { items, wait, error, late, newer, refresh, recoverLate }
+  return {
+    items,
+    wait,
+    error,
+    late,
+    newer,
+    refresh,
+    recoverLate,
+    applyAnswer,
+    applyDeletion,
+    readAgain,
+  }
 }

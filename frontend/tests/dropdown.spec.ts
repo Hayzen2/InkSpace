@@ -25,7 +25,7 @@ for (const width of [1280, 390]) {
       await sort.click()
       await expect(list).toBeInViewport({ ratio: 1 })
       await expect(list.getByRole('option', { selected: true })).toHaveText(
-        'Newest',
+        'Last modified — newest first',
       )
       if (browserName === 'chromium') {
         const file = 'drop-' + width + '.png'
@@ -42,7 +42,7 @@ for (const width of [1280, 390]) {
       await sort.press('n')
       await sort.press('a')
       await sort.press('Enter')
-      await expect(sort).toHaveText('Name')
+      await expect(sort).toHaveText('A to Z')
       expect(await sort.boundingBox()).toEqual(bounds)
       await expect(page.locator('.work strong').first()).toHaveText(
         'Almond Blossom',
