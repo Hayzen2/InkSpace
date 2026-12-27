@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Switching between retained documents",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "04-switch.html"
+  },
+  "participants": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "Artist"
+    },
+    {
+      "id": "req",
+      "type": "frontend",
+      "label": "Request",
+      "sublabel": "latest wins"
+    },
+    {
+      "id": "ws",
+      "type": "frontend",
+      "label": "Workspace",
+      "sublabel": "open documents"
+    },
+    {
+      "id": "engine",
+      "type": "frontend",
+      "label": "Engine",
+      "sublabel": "pixels, screen"
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "Storage",
+      "sublabel": "IndexedDB"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "from": "user",
+      "to": "req",
+      "y": 160,
+      "label": "choose tab B",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m2",
+      "from": "req",
+      "to": "engine",
+      "y": 194,
+      "label": "end stroke in A",
+      "variant": "default"
+    },
+    {
+      "id": "m3",
+      "from": "engine",
+      "to": "req",
+      "y": 228,
+      "label": "idle",
+      "variant": "return"
+    },
+    {
+      "id": "m4",
+      "from": "req",
+      "to": "ws",
+      "y": 262,
+      "label": "keep view of A",
+      "variant": "default"
+    },
+    {
+      "id": "m5",
+      "from": "ws",
+      "to": "engine",
+      "y": 296,
+      "label": "attach B, draw once",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m6",
+      "from": "engine",
+      "to": "user",
+      "y": 330,
+      "label": "B with its view and undo",
+      "variant": "return"
+    },
+    {
+      "id": "m7",
+      "from": "ws",
+      "to": "store",
+      "y": 364,
+      "label": "request save of A",
+      "variant": "dashed"
+    },
+    {
+      "id": "m8",
+      "from": "ws",
+      "to": "store",
+      "y": 398,
+      "label": "B changed elsewhere?",
+      "variant": "dashed"
+    }
+  ]
+}

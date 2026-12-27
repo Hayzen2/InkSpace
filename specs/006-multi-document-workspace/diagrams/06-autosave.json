@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Saving two documents",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "06-autosave.html"
+  },
+  "participants": [
+    {
+      "id": "a",
+      "type": "frontend",
+      "label": "Document A",
+      "sublabel": "inactive"
+    },
+    {
+      "id": "b",
+      "type": "frontend",
+      "label": "Document B",
+      "sublabel": "active"
+    },
+    {
+      "id": "q",
+      "type": "frontend",
+      "label": "Save queue",
+      "sublabel": "turns per project"
+    },
+    {
+      "id": "p",
+      "type": "frontend",
+      "label": "Preparation",
+      "sublabel": "one place"
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "Storage",
+      "sublabel": "IndexedDB"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "from": "a",
+      "to": "q",
+      "y": 160,
+      "label": "request A",
+      "variant": "default"
+    },
+    {
+      "id": "m2",
+      "from": "b",
+      "to": "q",
+      "y": 194,
+      "label": "request B",
+      "variant": "default"
+    },
+    {
+      "id": "m3",
+      "from": "q",
+      "to": "p",
+      "y": 228,
+      "label": "A: snapshot, pack",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m4",
+      "from": "p",
+      "to": "q",
+      "y": 262,
+      "label": "A packed, place free",
+      "variant": "return"
+    },
+    {
+      "id": "m5",
+      "from": "q",
+      "to": "store",
+      "y": 296,
+      "label": "write A, if still revision 4",
+      "variant": "default"
+    },
+    {
+      "id": "m6",
+      "from": "q",
+      "to": "p",
+      "y": 330,
+      "label": "B: snapshot, pack",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m7",
+      "from": "p",
+      "to": "q",
+      "y": 364,
+      "label": "B packed, place free",
+      "variant": "return"
+    },
+    {
+      "id": "m8",
+      "from": "q",
+      "to": "store",
+      "y": 398,
+      "label": "write B, if still revision 9",
+      "variant": "default"
+    },
+    {
+      "id": "m9",
+      "from": "store",
+      "to": "a",
+      "y": 432,
+      "label": "refused: only A is marked",
+      "variant": "return"
+    },
+    {
+      "id": "m10",
+      "from": "store",
+      "to": "b",
+      "y": 466,
+      "label": "stored: B is saved",
+      "variant": "return"
+    }
+  ]
+}

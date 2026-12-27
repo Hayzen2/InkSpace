@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "One screen, one brush, one active document",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "09-input.html"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "pointer",
+      "type": "external",
+      "label": "Pen, mouse, touch",
+      "sublabel": "pointer events"
+    },
+    {
+      "id": "input",
+      "type": "frontend",
+      "label": "Canvas input",
+      "sublabel": "one set of listeners"
+    },
+    {
+      "id": "engine",
+      "type": "frontend",
+      "label": "Engine",
+      "sublabel": "pins document and layer"
+    },
+    {
+      "id": "wasm",
+      "type": "backend",
+      "label": "Rust/WASM",
+      "sublabel": "keeps no document"
+    },
+    {
+      "id": "active",
+      "type": "frontend",
+      "label": "Active document",
+      "sublabel": "its layers"
+    },
+    {
+      "id": "inactive",
+      "type": "frontend",
+      "label": "Inactive documents",
+      "sublabel": "no input, no frames"
+    },
+    {
+      "id": "renderer",
+      "type": "frontend",
+      "label": "Renderer",
+      "sublabel": "one frame at most"
+    },
+    {
+      "id": "screen",
+      "type": "frontend",
+      "label": "Screen canvas",
+      "sublabel": "active document only"
+    }
+  ],
+  "connections": [
+    {
+      "id": "pointer-input",
+      "from": "pointer",
+      "to": "input",
+      "label": "draw",
+      "variant": "emphasis"
+    },
+    {
+      "id": "input-engine",
+      "from": "input",
+      "to": "engine",
+      "label": "stroke",
+      "variant": "emphasis"
+    },
+    {
+      "id": "engine-wasm",
+      "from": "engine",
+      "to": "wasm",
+      "label": "compute",
+      "variant": "default"
+    },
+    {
+      "id": "engine-active",
+      "from": "engine",
+      "to": "active",
+      "label": "commit",
+      "variant": "emphasis"
+    },
+    {
+      "id": "active-renderer",
+      "from": "active",
+      "to": "renderer",
+      "label": "changed area",
+      "variant": "default"
+    },
+    {
+      "id": "renderer-screen",
+      "from": "renderer",
+      "to": "screen",
+      "label": "compose",
+      "variant": "emphasis"
+    },
+    {
+      "id": "engine-inactive",
+      "from": "engine",
+      "to": "inactive",
+      "label": "retain",
+      "variant": "dashed"
+    }
+  ]
+}

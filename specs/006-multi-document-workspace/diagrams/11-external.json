@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "A project changed in another tab",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "11-external.html"
+  },
+  "participants": [
+    {
+      "id": "other",
+      "type": "external",
+      "label": "Other tab"
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "Storage",
+      "sublabel": "IndexedDB"
+    },
+    {
+      "id": "doc",
+      "type": "frontend",
+      "label": "Document",
+      "sublabel": "keeps its work"
+    },
+    {
+      "id": "user",
+      "type": "external",
+      "label": "Artist"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "from": "other",
+      "to": "store",
+      "y": 160,
+      "label": "store revision 5",
+      "variant": "default"
+    },
+    {
+      "id": "m2",
+      "from": "other",
+      "to": "doc",
+      "y": 194,
+      "label": "message: only a hint",
+      "variant": "dashed"
+    },
+    {
+      "id": "m3",
+      "from": "doc",
+      "to": "store",
+      "y": 228,
+      "label": "read the entry",
+      "variant": "default"
+    },
+    {
+      "id": "m4",
+      "from": "store",
+      "to": "doc",
+      "y": 262,
+      "label": "revision 5, not 4",
+      "variant": "return"
+    },
+    {
+      "id": "m5",
+      "from": "doc",
+      "to": "user",
+      "y": 296,
+      "label": "mark: changed elsewhere",
+      "variant": "security"
+    },
+    {
+      "id": "m6",
+      "from": "user",
+      "to": "doc",
+      "y": 330,
+      "label": "copy, download or keep",
+      "variant": "default"
+    },
+    {
+      "id": "m7",
+      "from": "user",
+      "to": "doc",
+      "y": 364,
+      "label": "or open newer, confirmed",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m8",
+      "from": "doc",
+      "to": "store",
+      "y": 398,
+      "label": "read the project",
+      "variant": "default"
+    },
+    {
+      "id": "m9",
+      "from": "store",
+      "to": "doc",
+      "y": 432,
+      "label": "complete: replace now",
+      "variant": "return"
+    }
+  ]
+}

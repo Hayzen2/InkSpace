@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Opening an additional project",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "03-open.html"
+  },
+  "participants": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "Artist"
+    },
+    {
+      "id": "req",
+      "type": "frontend",
+      "label": "Request",
+      "sublabel": "latest wins"
+    },
+    {
+      "id": "ws",
+      "type": "frontend",
+      "label": "Workspace",
+      "sublabel": "open documents"
+    },
+    {
+      "id": "engine",
+      "type": "frontend",
+      "label": "Engine",
+      "sublabel": "pixels, screen"
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "Storage",
+      "sublabel": "IndexedDB"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "from": "user",
+      "to": "req",
+      "y": 160,
+      "label": "choose a project",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m2",
+      "from": "req",
+      "to": "ws",
+      "y": 194,
+      "label": "already open?",
+      "variant": "default"
+    },
+    {
+      "id": "m3",
+      "from": "ws",
+      "to": "req",
+      "y": 228,
+      "label": "no",
+      "variant": "return"
+    },
+    {
+      "id": "m4",
+      "from": "req",
+      "to": "store",
+      "y": 262,
+      "label": "read one project",
+      "variant": "default"
+    },
+    {
+      "id": "m5",
+      "from": "store",
+      "to": "req",
+      "y": 296,
+      "label": "checked document",
+      "variant": "return"
+    },
+    {
+      "id": "m6",
+      "from": "req",
+      "to": "engine",
+      "y": 330,
+      "label": "fits? then decode",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m7",
+      "from": "engine",
+      "to": "ws",
+      "y": 364,
+      "label": "attach and add tab",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m8",
+      "from": "ws",
+      "to": "user",
+      "y": 398,
+      "label": "new tab is active",
+      "variant": "return"
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "A newer choice replaces an older one",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "08-cancel.html"
+  },
+  "participants": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "Artist"
+    },
+    {
+      "id": "r1",
+      "type": "frontend",
+      "label": "Request B",
+      "sublabel": "older"
+    },
+    {
+      "id": "r2",
+      "type": "frontend",
+      "label": "Request C",
+      "sublabel": "newer"
+    },
+    {
+      "id": "engine",
+      "type": "frontend",
+      "label": "Engine",
+      "sublabel": "pixels, screen"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "from": "user",
+      "to": "r1",
+      "y": 160,
+      "label": "choose B",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m2",
+      "from": "r1",
+      "to": "engine",
+      "y": 194,
+      "label": "decode B",
+      "variant": "default"
+    },
+    {
+      "id": "m3",
+      "from": "user",
+      "to": "r2",
+      "y": 228,
+      "label": "choose C",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m4",
+      "from": "r2",
+      "to": "engine",
+      "y": 262,
+      "label": "stop B, free its pixels",
+      "variant": "security"
+    },
+    {
+      "id": "m5",
+      "from": "r2",
+      "to": "engine",
+      "y": 296,
+      "label": "attach C",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m6",
+      "from": "engine",
+      "to": "user",
+      "y": 330,
+      "label": "C is active",
+      "variant": "return"
+    },
+    {
+      "id": "m7",
+      "from": "engine",
+      "to": "r1",
+      "y": 364,
+      "label": "late image is dropped",
+      "variant": "dashed"
+    }
+  ]
+}
