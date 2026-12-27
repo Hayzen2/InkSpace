@@ -1,5 +1,6 @@
 import type { DrawingDocument } from '../editor/document/drawing-document'
 import type { OpenResult } from '../editor/engine/drawing-engine'
+import type { EngineDocument } from '../editor/engine/engine-document'
 import { toMiB, type CapacityEstimate } from '../editor/raster/memory-budget'
 import type { Current } from './open-requests'
 
@@ -13,13 +14,15 @@ export function overBudgetQuestion(estimate: CapacityEstimate) {
 export interface OpenEngine {
   readonly disposed: boolean
   whenIdle(): Promise<void>
+  documents(): EngineDocument[]
+  close(document: EngineDocument): void
   estimateOpen(data: DrawingDocument): CapacityEstimate
   open(
     data: DrawingDocument,
     options: {
       growth?: boolean
       allowOverBudget?: boolean
-      onCommitted?: () => void
+      onCommitted?: (document: EngineDocument) => void
     },
   ): Promise<OpenResult>
 }
@@ -66,8 +69,10 @@ export async function openInEditor(
     await engine.open(data, {
       growth: options.growth,
       allowOverBudget,
-      onCommitted() {
+      onCommitted(document) {
         swapped = true
+        for (const other of engine.documents())
+          if (other !== document) engine.close(other)
         current.committed()
       },
     })

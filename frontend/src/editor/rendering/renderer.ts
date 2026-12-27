@@ -1,9 +1,8 @@
-import { clipRect, previewSize, unionRect, type Rect } from '../geometry'
+import { clipRect, unionRect, type Rect } from '../geometry'
 import type { DocumentState } from '../document/document-state'
 import { rasterBytes } from '../raster/memory-budget'
 import type { RasterFactory } from '../raster/raster-factory'
 import { compositeRegion } from './compositor'
-import { PreviewCache } from './preview-cache'
 
 export interface FrameScheduler {
   request(cb: () => void): number
@@ -37,8 +36,7 @@ export class Renderer {
   private frame = 0
   private disposed = false
   private readonly scheduler: FrameScheduler
-  private readonly previews = new PreviewCache()
-  private readonly stats = { frames: 0, compositedPixels: 0, encodes: 0 }
+  private readonly stats = { frames: 0, compositedPixels: 0 }
   private measures = 0
 
   constructor(
@@ -55,10 +53,11 @@ export class Renderer {
     if (this.disposed) throw new Error('The renderer was disposed')
     this.cancelFrame()
     this.pending = null
-    this.previews.clear()
     this.doc = doc
     if (!doc) {
-      this.ctx.clearRect(0, 0, this.display.width, this.display.height)
+      // Frees the pixels of the display, as nothing is shown.
+      this.display.width = this.display.height = 0
+      this.options.factory.setDisplayBytes(0)
       return
     }
     const { width, height, background } = doc.meta
@@ -127,50 +126,6 @@ export class Renderer {
     this.frame = 0
   }
 
-  // A data URL of one layer, or of the document without a layer id. With
-  // `keepCached`, an outdated cached image is returned instead of a new one.
-  preview(
-    layerId: string | undefined,
-    width: number,
-    keepCached = false,
-  ): string {
-    const doc = this.doc
-    if (!doc) throw new Error('No document is open')
-    const layer = layerId ? doc.layers.find((l) => l.id === layerId) : undefined
-    if (layerId && !layer) throw new Error('Unknown layer')
-    this.previews.keepOnly(new Set(doc.layers.map((l) => l.id)))
-    const version = layer ? layer.version : doc.visualVersion
-    const cached = this.previews.get(layerId ?? '', width)
-    if (cached && (cached.version === version || keepCached)) return cached.url
-    const { width: dw, height: dh, background } = doc.meta
-    const size = previewSize(doc.meta, width)
-    const target = this.options.factory.create(size.width, size.height, 'temp')
-    try {
-      const scale = { x: size.width / dw, y: size.height / dh }
-      const whole = { x: 0, y: 0, width: dw, height: dh }
-      if (layer)
-        compositeRegion(target.ctx, [layer], 'transparent', whole, scale)
-      else compositeRegion(target.ctx, doc.layers, background, whole, scale)
-      const png = !!layer || background === 'transparent'
-      const url = png
-        ? target.canvas.toDataURL('image/png')
-        : target.canvas.toDataURL('image/jpeg', 0.82)
-      this.stats.encodes++
-      this.previews.set(layerId ?? '', width, { version, url })
-      return url
-    } finally {
-      target.release()
-    }
-  }
-
-  evict(layerId: string) {
-    this.previews.evict(layerId)
-  }
-
-  cacheSize() {
-    return this.previews.size
-  }
-
   counters() {
     return { ...this.stats }
   }
@@ -182,7 +137,6 @@ export class Renderer {
   dispose() {
     this.cancelFrame()
     this.pending = null
-    this.previews.clear()
     this.doc = null
     this.disposed = true
   }

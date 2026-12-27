@@ -242,6 +242,8 @@ describe('cancelling and committing', () => {
               whenIdle: () => (hold.idle ? at('idle') : t.engine.whenIdle()),
               estimateOpen: (d) => t.engine.estimateOpen(d),
               open: (d, o) => t.engine.open(d, o),
+              documents: () => t.engine.documents(),
+              close: (d) => t.engine.close(d),
             },
             saveCurrent: () => (hold.save ? at('save') : Promise.resolve()),
             confirm: () => true,
@@ -347,8 +349,8 @@ describe('cancelling and committing', () => {
     const session = t.engine.onSessionChange
     let newer: ReturnType<typeof start> | undefined
     // The engine announces the new session while its open has not returned.
-    t.engine.onSessionChange = (change) => {
-      session?.(change)
+    t.engine.onSessionChange = (change, document) => {
+      session?.(change, document)
       if (change === 'session') newer ??= start(project('b', ['']))
     }
     const older = start(project('a', ['']))

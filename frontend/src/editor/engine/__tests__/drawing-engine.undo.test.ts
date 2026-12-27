@@ -76,7 +76,9 @@ describe('DrawingEngine undo and redo', () => {
   it('a restore overtaken by an open changes nothing', async () => {
     const t = setup()
     await openNow(t, project('a', ['#ff0000']))
+    const a = t.engine.activeDocument!
     stroke(t)
+    const drawn = pixels(t, 0)
     const undo = t.engine.undo()
     const open = t.engine.open(project('b', ['']))
     await expect(open).resolves.toBe('opened')
@@ -85,7 +87,10 @@ describe('DrawingEngine undo and redo', () => {
     expect(t.engine.meta()?.id).toBe('b')
     expect(t.engine.canRedo()).toBe(false)
     expect(t.engine.state()).toBe('idle')
-    expect(t.rasters.live).toBe(1)
+    expect(t.rasters.live).toBe(2)
+    t.engine.show(a)
+    expect(pixels(t, 0)).toBe(drawn)
+    expect(t.engine.canUndo()).toBe(true)
   })
 
   it('a restore overtaken by dispose changes nothing', async () => {

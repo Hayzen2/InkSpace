@@ -323,124 +323,12 @@ describe('attach', () => {
     expect(Array.from(display.data.subarray(0, 4))).toEqual([255, 0, 0, 255])
   })
 
-  it('attach(null) clears the display', () => {
-    const { doc, display, renderer } = setup(1)
+  it('attach(null) frees the display', () => {
+    const { doc, factory, display, renderer } = setup(1)
     renderer.attach(doc)
     renderer.attach(null)
-    expect(Array.from(display.data.subarray(0, 4))).toEqual([0, 0, 0, 0])
-  })
-})
-
-describe('previews', () => {
-  it('are reused until the layer version changes', () => {
-    const { doc, renderer, factory } = setup()
-    renderer.attach(doc)
-    const a = renderer.preview('l0', 6)
-    expect(renderer.preview('l0', 6)).toBe(a)
-    expect(renderer.counters().encodes).toBe(1)
-    fill(fake(doc, 0), '#ff0000', 0, 0, 12, 9)
-    doc.markPixels('l0', { x: 0, y: 0, width: 12, height: 9 })
-    expect(renderer.preview('l0', 6)).not.toBe(a)
-    expect(renderer.counters().encodes).toBe(2)
-    // Preview canvases are temporary and released at once.
-    expect(factory.live).toBe(2)
-  })
-
-  it('reuse the document preview until the visual version changes', () => {
-    const { doc, renderer } = setup()
-    renderer.attach(doc)
-    const a = renderer.preview(undefined, 6)
-    doc.updateMeta({ title: 'Renamed' })
-    doc.setActive('l0')
-    expect(renderer.preview(undefined, 6)).toBe(a)
-    expect(renderer.counters().encodes).toBe(1)
-    doc.updateLayer('l1', { opacity: 0.5 })
-    renderer.preview(undefined, 6)
-    expect(renderer.counters().encodes).toBe(2)
-  })
-
-  it('use PNG for layers and transparent documents, JPEG otherwise', () => {
-    const opaque = setup()
-    opaque.renderer.attach(opaque.doc)
-    expect(opaque.renderer.preview(undefined, 6)).toMatch(/^data:image\/jpeg/)
-    expect(opaque.renderer.preview('l0', 6)).toMatch(/^data:image\/png/)
-    const clear = setup(1, { background: 'transparent' })
-    clear.renderer.attach(clear.doc)
-    expect(clear.renderer.preview(undefined, 6)).toMatch(/^data:image\/png/)
-  })
-
-  it('are removed by evict, attach and dispose', () => {
-    const { doc, renderer } = setup()
-    renderer.attach(doc)
-    renderer.preview('l0', 6)
-    renderer.preview('l1', 6)
-    renderer.preview(undefined, 6)
-    expect(renderer.cacheSize()).toBe(3)
-    renderer.evict('l0')
-    expect(renderer.cacheSize()).toBe(2)
-    renderer.attach(doc)
-    expect(renderer.cacheSize()).toBe(0)
-    renderer.preview('l1', 6)
-    renderer.dispose()
-    expect(renderer.cacheSize()).toBe(0)
-  })
-
-  it('never hold more than two widths per layer plus two for the document', () => {
-    const { doc, renderer } = setup(2)
-    renderer.attach(doc)
-    for (const w of [4, 5, 6, 7, 8]) {
-      renderer.preview('l0', w)
-      renderer.preview('l1', w)
-      renderer.preview(undefined, w)
-    }
-    expect(renderer.cacheSize()).toBeLessThanOrEqual(2 * 2 + 2)
-  })
-
-  it('drop entries of layers that left the document', () => {
-    const { doc, renderer } = setup(2)
-    renderer.attach(doc)
-    renderer.preview('l0', 6)
-    doc.removeLayer('l0').removed.raster.release()
-    renderer.preview('l1', 6)
-    expect(renderer.cacheSize()).toBe(1)
-  })
-})
-
-describe('the size of a preview', () => {
-  const sizeOf = (url: string) => /,(\d+x\d+):/.exec(url)![1]
-
-  it('is the shape of the canvas, also when that is very tall', () => {
-    const { doc, renderer } = setup(1, { width: 8, height: 40 })
-    renderer.attach(doc)
-    expect(sizeOf(renderer.preview(undefined, 36))).toBe('14x72')
-    expect(sizeOf(renderer.preview('l0', 36))).toBe('14x72')
-  })
-
-  it('leaves hidden layers out', () => {
-    const { doc, renderer } = setup()
-    renderer.attach(doc)
-    const before = renderer.preview(undefined, 6)
-    fill(fake(doc, 1), '#ff0000', 0, 0, 12, 9)
-    doc.updateLayer('l1', { visible: false })
-    expect(renderer.preview(undefined, 6)).toBe(before)
-  })
-
-  it('releases its canvas when making the image fails', () => {
-    const { doc, renderer, factory } = setup()
-    renderer.attach(doc)
-    const { live } = factory
-    const { created } = factory.fake
-    const push = created.push.bind(created)
-    created.push = (canvas) => {
-      canvas.toDataURL = () => {
-        throw new Error('No image')
-      }
-      return push(canvas)
-    }
-    expect(() => renderer.preview(undefined, 6)).toThrow('No image')
-    expect(factory.live).toBe(live)
-    created.push = push
-    expect(renderer.preview(undefined, 6)).toMatch(/^data:/)
+    expect([display.width, display.height]).toEqual([0, 0])
+    expect(factory.displayBytes).toBe(0)
   })
 })
 
@@ -454,7 +342,6 @@ describe('counters and instrumentation', () => {
     expect(renderer.counters()).toEqual({
       frames: start.frames + 1,
       compositedPixels: start.compositedPixels + 3 * 2 * 2,
-      encodes: 0,
     })
   })
 

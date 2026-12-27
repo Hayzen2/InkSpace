@@ -32,8 +32,11 @@ describe('DrawingEngine opening', () => {
   it('gives each open a new session, even for the same project', async () => {
     const t = setup()
     await openNow(t, project('a', ['']))
+    const first = t.engine.activeDocument!
     await openNow(t, project('a', ['']))
     expect(t.engine.session()).toBe(2)
+    expect(first.session).toBe(1)
+    t.engine.close(first)
     expect(t.rasters.live).toBe(1)
   })
 

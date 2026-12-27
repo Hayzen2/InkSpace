@@ -54,17 +54,23 @@ import {
 } from '../raster/raster-factory'
 import { compositeRegion } from '../rendering/compositor'
 import { Renderer, type FrameScheduler } from '../rendering/renderer'
-import { toDrawingDocument, toMeta, toNewLayer } from './document-conversion'
-import { StrokeHistory } from './stroke-history'
+import { toMeta, toNewLayer } from './document-conversion'
+import {
+  BUSY_MESSAGE,
+  EngineDocument,
+  CLOSED_MESSAGE,
+  type DocumentHost,
+  type Integrity,
+} from './engine-document'
+
+export { BUSY_MESSAGE, type Integrity }
 
 export type EngineState =
   'empty' | 'idle' | 'opening' | 'drawing' | 'restoring' | 'disposed'
 export type OpenResult = 'opened' | 'superseded' | 'disposed'
 export type SessionChange =
   'active-layer' | 'state' | 'history' | 'brush-mode' | 'integrity' | 'session'
-export type Integrity = 'ok' | 'suspect'
 
-export const BUSY_MESSAGE = 'Wait for the current edit to finish'
 export const NO_DOCUMENT_MESSAGE = 'No document is open'
 const DISPOSED_MESSAGE = 'The drawing engine was closed'
 export const STROKE_UNDONE_MESSAGE =
@@ -73,6 +79,7 @@ export const STROKE_NOT_UNDONE_MESSAGE =
   'The brush failed and the stroke could not be undone. Autosave is paused so your saved copy stays as it was. Export a PNG or download the project to keep what is on screen.'
 
 type Stroke = {
+  document: EngineDocument
   layerId: string
   before: string
   settings: BrushSettings
@@ -117,10 +124,6 @@ const sizeOf = (doc: { width: number; height: number; layers: unknown[] }) => ({
   layers: doc.layers.length,
 })
 
-function releaseLayers(doc: DocumentState) {
-  for (const layer of doc.layers) layer.raster.release()
-}
-
 function encodePNG(canvas: HTMLCanvasElement) {
   return new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(
@@ -145,8 +148,10 @@ function createDefaultFactory() {
   return createCanvasRasterFactory(budgetFor(RASTER_BUDGET_CEILING, memory))
 }
 
-// The only drawing object the Vue app talks to. Each asynchronous operation takes
-// a new generation number and stops, changing nothing, once a newer one started.
+// Holds the pixels of all open documents and shows one of them. Which documents are
+// open is decided by the caller; nothing is opened, shown or closed by itself. Each
+// asynchronous operation takes a new generation number and stops, changing nothing,
+// once a newer one started.
 export class DrawingEngine {
   private readonly viewer: HTMLCanvasElement
   private readonly display: CanvasRenderingContext2D
@@ -154,21 +159,26 @@ export class DrawingEngine {
   private readonly renderer: Renderer
   private readonly decode: ImageDecoder
   private readonly checksInvariants: boolean
-  private doc: DocumentState | null = null
+  private readonly held = new Set<EngineDocument>()
+  private active: EngineDocument | null = null
+  private readonly host: DocumentHost
   private _state: EngineState = 'empty'
   private generation = 0
   private inflight: RasterSurface[] | null = null
   private activeStroke: Stroke | null = null
-  private readonly history = new StrokeHistory()
   private rasterBrush: RasterBrush | null = null
-  private _session = 0
-  private _integrity: Integrity = 'ok'
+  private sessions = 0
+  private encodes = 0
   private lastPeak = 0
   private idleWaiters: (() => void)[] = []
   private memoryReport = { queued: false, bytes: 0 }
 
-  onDocumentChange: ((change: DocumentChange) => void) | null = null
-  onSessionChange: ((change: SessionChange) => void) | null = null
+  // Changes come with the document they belong to, which may not be the shown one.
+  onDocumentChange:
+    ((change: DocumentChange, document: EngineDocument) => void) | null = null
+  onSessionChange:
+    ((change: SessionChange, document: EngineDocument | null) => void) | null =
+    null
   // Messages for the user.
   onNotice: ((message: string) => void) | null = null
   // Kept apart from session changes, which redraw panels: their previews change
@@ -191,6 +201,15 @@ export class DrawingEngine {
       fullFrames: flag === 'full',
       instrument: flag !== 'off',
     })
+    this.host = {
+      rasters: this.rasters,
+      isEditing: (document) =>
+        document === this.active &&
+        (this._state === 'drawing' || this._state === 'restoring'),
+      whenIdle: () => this.whenIdle(),
+      changed: (document, change) => this.emitDocument(change, document),
+      previewMade: () => void this.encodes++,
+    }
   }
 
   state(): EngineState {
@@ -199,13 +218,19 @@ export class DrawingEngine {
   get disposed() {
     return this._state === 'disposed'
   }
-  // Increases on every open, so saves can tell a reopened project from its
-  // earlier session.
+  // The shown document.
+  get activeDocument(): EngineDocument | null {
+    return this.active
+  }
+  // Every document whose pixels are in memory.
+  documents(): EngineDocument[] {
+    return [...this.held]
+  }
   session() {
-    return this._session
+    return this.active?.session ?? 0
   }
   integrity(): Integrity {
-    return this._integrity
+    return this.active?.integrity ?? 'ok'
   }
 
   // Resolves when no open, stroke or restore is running.
@@ -224,12 +249,21 @@ export class DrawingEngine {
     for (const resolve of waiters) resolve()
   }
 
-  private emitDocument(change: DocumentChange) {
+  private emitDocument(change: DocumentChange, document = this.shown) {
     this.assertConsistent()
-    this.onDocumentChange?.(change)
+    this.onDocumentChange?.(change, document)
   }
-  private emitSession(change: SessionChange) {
-    this.onSessionChange?.(change)
+  private emitSession(change: SessionChange, document = this.active) {
+    this.onSessionChange?.(change, document)
+  }
+  private emitShown() {
+    for (const change of [
+      'session',
+      'active-layer',
+      'history',
+      'integrity',
+    ] as const)
+      this.emitSession(change)
   }
 
   // Waits for the current step to end, so a short-lived raster such as a preview
@@ -247,10 +281,18 @@ export class DrawingEngine {
   }
 
   private assertConsistent() {
-    if (!this.checksInvariants || !this.doc) return
-    this.doc.checkInvariants(this.rasters)
-    const expected = this.doc.layers.length + (this.inflight?.length ?? 0)
-    if (this._state === 'idle' && this.rasters.live !== expected)
+    if (!this.checksInvariants) return
+    if (this.active && !this.held.has(this.active))
+      throw new Error('The shown document was closed')
+    let expected = this.inflight?.length ?? 0
+    for (const { content } of this.held) {
+      content.checkInvariants(this.rasters)
+      expected += content.layers.length
+    }
+    if (
+      (this._state === 'idle' || this._state === 'empty') &&
+      this.rasters.live !== expected
+    )
       throw new Error(
         `Raster leak: ${this.rasters.live} live, ${expected} expected`,
       )
@@ -269,7 +311,7 @@ export class DrawingEngine {
     if (state === 'idle') return true
     if (state === 'opening') {
       if (operation !== 'serialize') throw new Error(BUSY_MESSAGE)
-      if (!this.doc) throw new Error(NO_DOCUMENT_MESSAGE)
+      if (!this.active) throw new Error(NO_DOCUMENT_MESSAGE)
       return true
     }
     // While drawing or restoring.
@@ -278,9 +320,12 @@ export class DrawingEngine {
     return true
   }
 
+  private get shown(): EngineDocument {
+    if (!this.active) throw new Error(NO_DOCUMENT_MESSAGE)
+    return this.active
+  }
   private get document(): DocumentState {
-    if (!this.doc) throw new Error(NO_DOCUMENT_MESSAGE)
-    return this.doc
+    return this.shown.content
   }
 
   private documentSize(): DocSize {
@@ -328,7 +373,7 @@ export class DrawingEngine {
     if (this._state !== 'opening') return
     this.generation++
     this.releaseInflight()
-    this.setState(this.doc ? 'idle' : 'empty')
+    this.setState(this.active ? 'idle' : 'empty')
   }
 
   async open(
@@ -336,9 +381,9 @@ export class DrawingEngine {
     options: {
       growth?: boolean
       allowOverBudget?: boolean
-      // The new document has replaced the old one, so the open can no longer be
-      // cancelled. Must not throw.
-      onCommitted?: () => void
+      // The new document is shown, so the open can no longer be cancelled. Runs in
+      // the same step. Must not throw.
+      onCommitted?: (document: EngineDocument) => void
     } = {},
   ): Promise<OpenResult> {
     if (this._state === 'disposed') throw new Error(DISPOSED_MESSAGE)
@@ -373,91 +418,126 @@ export class DrawingEngine {
           throw new Error(UNDECODABLE_LAYER)
         drawLayerImage(raster, image, layer.png)
       }
-      const doc = DocumentState.fromLayers(
-        toMeta(data),
-        layers.map((layer, i) => toNewLayer(layer, inflight[i])),
+      const document = new EngineDocument(
+        this.sessions + 1,
+        DocumentState.fromLayers(
+          toMeta(data),
+          layers.map((layer, i) => toNewLayer(layer, inflight[i])),
+        ),
+        this.host,
       )
+      this.attach(document)
       this.inflight = null
-      const previous = this.doc
-      this.show(doc, previous)
-      this.doc = doc
-      options.onCommitted?.()
-      this.activeStroke = null
-      this.history.clear()
-      if (previous) releaseLayers(previous)
-      this._session++
-      this._integrity = 'ok'
+      this.sessions++
+      this.held.add(document)
+      this.active = document
+      options.onCommitted?.(document)
       this.setState('idle')
       this.assertConsistent()
-      this.emitSession('session')
-      this.emitSession('active-layer')
-      this.emitSession('history')
-      this.emitSession('integrity')
+      this.emitShown()
       this.renderer.markStats(this.stats())
       return 'opened'
     } catch (error) {
       if (this.isStale(generation)) return this.staleResult()
       this.releaseInflight()
-      this.setState(this.doc ? 'idle' : 'empty')
+      this.setState(this.active ? 'idle' : 'empty')
       throw error
     }
   }
 
-  // On failure, the previous document returns to the screen and the new one is
-  // released.
-  private show(doc: DocumentState, previous: DocumentState | null) {
+  // On failure, the shown document returns to the screen.
+  private attach(next: EngineDocument | null) {
     try {
-      this.renderer.attach(doc)
+      this.renderer.attach(next?.content ?? null)
     } catch (error) {
       try {
-        this.renderer.attach(previous)
+        this.renderer.attach(this.active?.content ?? null)
       } catch {
-        // Only the display is outdated; the engine still has the previous one.
+        // Only the display is outdated; the engine still has the document.
       }
-      releaseLayers(doc)
       throw error
     }
+  }
+
+  // Shows a document that is already in memory. Ends a stroke of the previous one, but
+  // cannot interrupt an undo step. On failure, the previous one stays.
+  show(document: EngineDocument) {
+    this.assertHeld(document)
+    if (this._state === 'restoring') throw new Error(BUSY_MESSAGE)
+    if (this._state === 'drawing') this.end()
+    if (document === this.active) return
+    this.cancelPendingOpen()
+    this.attach(document)
+    this.active = document
+    this.assertConsistent()
+    this.emitShown()
+  }
+
+  // Releases a document. If it is the shown one, `next` is shown first, and nothing is
+  // released if that fails. Operations of it that are still running stop.
+  close(document: EngineDocument, next: EngineDocument | null = null) {
+    if (document.closed) return
+    this.assertHeld(document)
+    const shown = document === this.active
+    if (shown) {
+      if (next) this.assertHeld(next)
+      if (next === document) throw new Error(CLOSED_MESSAGE)
+      if (this._state === 'opening') this.cancelPendingOpen()
+      this.attach(next)
+      this.generation++
+      this.activeStroke = null
+      this.active = next
+    }
+    this.held.delete(document)
+    document.release()
+    if (!shown) return
+    this.setState(next ? 'idle' : 'empty')
+    this.assertConsistent()
+    this.emitShown()
+  }
+
+  private assertHeld(document: EngineDocument) {
+    if (this._state === 'disposed') throw new Error(DISPOSED_MESSAGE)
+    if (!this.held.has(document)) throw new Error(CLOSED_MESSAGE)
   }
 
   get width() {
-    return this.doc?.meta.width ?? 1280
+    return this.active?.content.meta.width ?? 1280
   }
   get height() {
-    return this.doc?.meta.height ?? 800
+    return this.active?.content.meta.height ?? 800
   }
   meta(): DocumentMeta | undefined {
-    return this.doc?.meta
+    return this.active?.meta()
   }
   list(): LayerInfo[] {
-    return this.doc?.info() ?? []
+    return this.active?.content.info() ?? []
   }
   activeLayerId() {
-    return this.doc?.activeLayer.id ?? ''
+    return this.active?.content.activeLayer.id ?? ''
   }
   canUndo() {
-    return this._state === 'idle' && this.history.canUndo
+    return this._state === 'idle' && !!this.active?.history.canUndo
   }
   canRedo() {
-    return this._state === 'idle' && this.history.canRedo
+    return this._state === 'idle' && !!this.active?.history.canRedo
   }
   strokes() {
-    return this.history.entries.map(
-      ({ layerId }) => this.doc?.layers.find((l) => l.id === layerId)?.name,
+    if (!this.active) return []
+    const { history, content } = this.active
+    return history.entries.map(
+      ({ layerId }) => content.layers.find((l) => l.id === layerId)?.name,
     )
   }
 
-  preview(id?: string, width = 360): string | undefined {
+  preview(id?: string, width?: number): string | undefined {
     if (this._state === 'disposed') throw new Error(DISPOSED_MESSAGE)
-    if (!this.doc) return undefined
-    // Panels keep the last image during a stroke or undo, because encoding
-    // would only repeat at the end.
-    const busy = this._state === 'drawing' || this._state === 'restoring'
-    return this.renderer.preview(id, width, busy)
+    return this.active?.preview(id, width)
   }
 
   pick(event: PointerEvent): string | undefined {
     if (this._state === 'disposed') throw new Error(DISPOSED_MESSAGE)
-    if (!this.doc) return undefined
+    if (!this.active) return undefined
     this.renderer.flush()
     const point = this.toDocument(event) ?? { x: 0, y: 0 }
     const x = Math.min(this.width - 1, Math.max(0, Math.floor(point.x)))
@@ -472,26 +552,24 @@ export class DrawingEngine {
     return {
       live: this.rasters.live,
       liveBytes: this.rasters.liveBytes,
-      steadyBytes: this.doc ? steadyBytes(this.documentSize()) : 0,
+      steadyBytes: this.active ? steadyBytes(this.documentSize()) : 0,
       peakBytes: this.lastPeak,
       budget: this.rasters.budget,
-      historyBytes: this.history.bytes,
-      layers: this.doc?.layers.length ?? 0,
+      historyBytes: this.active?.history.bytes ?? 0,
+      layers: this.active?.content.layers.length ?? 0,
+      encodes: this.encodes,
       ...this.renderer.counters(),
     }
   }
 
   updateMeta(patch: { title?: string; cloudId?: string | null }) {
     this.allow('property')
-    const change = this.document.updateMeta(patch)
-    if (change) this.emitDocument(change)
-    return !!change
+    return this.shown.updateMeta(patch)
   }
 
-  // Pixels, undo steps, the session and a warning about damage stay as they are.
   becomeCopy(id: string, title: string) {
     this.allow('property')
-    this.emitDocument(this.document.becomeCopy(id, title))
+    this.shown.becomeCopy(id, title)
   }
 
   private updateLayer(id: string, patch: Partial<LayerProps>) {
@@ -541,8 +619,9 @@ export class DrawingEngine {
 
   // Used when a layer goes away, because stored strokes refer to it.
   private clearHistory() {
-    const had = this.history.canUndo || this.history.canRedo
-    this.history.clear()
+    const { history } = this.shown
+    const had = history.canUndo || history.canRedo
+    history.clear()
     if (had) this.emitSession('history')
   }
 
@@ -600,7 +679,7 @@ export class DrawingEngine {
     this.allow('structural')
     const { change, removed } = this.document.removeLayer(id)
     removed.raster.release()
-    this.renderer.evict(id)
+    this.shown.previews.evict(id)
     this.renderer.invalidate()
     this.clearHistory()
     this.emitDocument(change)
@@ -652,7 +731,7 @@ export class DrawingEngine {
     doc.setActive(lower.id)
     old.release()
     removed.raster.release()
-    this.renderer.evict(top.id)
+    this.shown.previews.evict(top.id)
     this.renderer.invalidate()
     this.clearHistory()
     this.emitDocument(change)
@@ -700,6 +779,7 @@ export class DrawingEngine {
     const point = this.sample(event, settings)
     if (!point) return false
     const stroke: Stroke = {
+      document: this.shown,
       layerId: layer.id,
       before: encodeLayer(layer.raster),
       settings,
@@ -732,13 +812,16 @@ export class DrawingEngine {
 
   end() {
     const stroke = this.activeStroke
-    if (!stroke || !this.doc) return
+    if (!stroke) return
     this.activeStroke = null
     this.setState('idle')
     // A stroke beside the canvas leaves no undo step and nothing to save.
     if (stroke.region) {
-      const layer = this.doc.layers.find((l) => l.id === stroke.layerId)!
-      this.history.add({
+      const { document } = stroke
+      const layer = document.content.layers.find(
+        (l) => l.id === stroke.layerId,
+      )!
+      document.history.add({
         layerId: layer.id,
         before: stroke.before,
         after: encodeLayer(layer.raster),
@@ -760,7 +843,7 @@ export class DrawingEngine {
     from: BrushSample,
     to: BrushSample,
   ): boolean {
-    const doc = this.document
+    const doc = stroke.document.content
     const layer = doc.layers.find((l) => l.id === stroke.layerId)!
     const { width, height } = doc.meta
     const brush = stroke.settings
@@ -796,25 +879,31 @@ export class DrawingEngine {
   // Puts the layer back as it was before a stroke whose brush write failed.
   private async abortStroke(stroke: Stroke) {
     this.activeStroke = null
-    let restored: boolean
+    const { document } = stroke
+    let restored = false
+    let failed = false
     try {
-      restored = await this.restore(stroke.layerId, stroke.before)
+      restored = await this.restore(document, stroke.layerId, stroke.before)
     } catch {
-      // Saving the damaged layer would overwrite the last good copy, so autosave
-      // pauses.
-      this._integrity = 'suspect'
-      this.emitSession('integrity')
-      this.onNotice?.(STROKE_NOT_UNDONE_MESSAGE)
-      return
+      failed = true
     }
-    if (restored) this.onNotice?.(STROKE_UNDONE_MESSAGE)
+    if (restored) return this.onNotice?.(STROKE_UNDONE_MESSAGE)
+    if (document.closed) return
+    // Saving the damaged layer would overwrite the last good copy, so autosave pauses.
+    document.markSuspect()
+    this.emitSession('integrity', document)
+    if (failed) this.onNotice?.(STROKE_NOT_UNDONE_MESSAGE)
   }
 
   // Puts earlier pixels back on a layer. They are drawn into a new raster first,
   // so a failure leaves the layer as it was. Returns false when a newer operation
   // took over.
-  private async restore(layerId: string, png: string): Promise<boolean> {
-    const doc = this.document
+  private async restore(
+    document: EngineDocument,
+    layerId: string,
+    png: string,
+  ): Promise<boolean> {
+    const doc = document.content
     const generation = ++this.generation
     this.setState('restoring')
     let image: DecodedImage | null
@@ -825,7 +914,7 @@ export class DrawingEngine {
       this.setState('idle')
       throw error
     }
-    if (this.isStale(generation) || this.doc !== doc) return false
+    if (this.isStale(generation) || document.closed) return false
     const { width, height } = doc.meta
     let temp: RasterSurface | null = null
     try {
@@ -849,34 +938,35 @@ export class DrawingEngine {
 
   async undo() {
     if (!this.allow('undo')) return
-    const entry = this.history.nextUndo()
-    if (!entry || !this.hasLayer(entry.layerId)) return
-    if (!(await this.restore(entry.layerId, entry.before))) return
-    this.history.confirmUndo()
-    this.emitRestored(entry.layerId)
+    const document = this.shown
+    const entry = document.history.nextUndo()
+    if (!entry) return
+    if (!(await this.restore(document, entry.layerId, entry.before))) return
+    document.history.confirmUndo()
+    this.emitRestored(document, entry.layerId)
   }
 
   async redo() {
     if (!this.allow('undo')) return
-    const entry = this.history.nextRedo()
-    if (!entry || !this.hasLayer(entry.layerId)) return
-    if (!(await this.restore(entry.layerId, entry.after))) return
-    this.history.confirmRedo()
-    this.emitRestored(entry.layerId)
+    const document = this.shown
+    const entry = document.history.nextRedo()
+    if (!entry) return
+    if (!(await this.restore(document, entry.layerId, entry.after))) return
+    document.history.confirmRedo()
+    this.emitRestored(document, entry.layerId)
   }
 
-  private hasLayer(id: string) {
-    return !!this.doc?.layers.some((l) => l.id === id)
-  }
-
-  private emitRestored(layerId: string) {
-    this.emitDocument({ kind: 'pixels', layerId, rect: this.wholeCanvas() })
-    this.emitSession('history')
+  private emitRestored(document: EngineDocument, layerId: string) {
+    this.emitDocument(
+      { kind: 'pixels', layerId, rect: this.wholeCanvas() },
+      document,
+    )
+    this.emitSession('history', document)
   }
 
   serialize(): DrawingDocument {
     this.allow('serialize')
-    return toDrawingDocument(this.document, encodeLayer)
+    return this.shown.serialize()
   }
 
   async exportPNG() {
@@ -904,9 +994,9 @@ export class DrawingEngine {
     this.releaseInflight()
     this.renderer.dispose()
     this.activeStroke = null
-    this.history.clear()
-    if (this.doc) releaseLayers(this.doc)
-    this.doc = null
+    for (const document of this.held) document.release()
+    this.held.clear()
+    this.active = null
     this.setState('disposed')
     this.onDocumentChange = null
     this.onSessionChange = null
