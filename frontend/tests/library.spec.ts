@@ -438,7 +438,7 @@ test.describe('thumbnails', () => {
       expect(await storedProjects(tool)).toEqual(before)
     })
 
-  test('drawing, renaming or a copy during the check store their own picture only', async ({
+  test('drawing or renaming during the check stores the new picture only', async ({
     page: p,
     context,
   }) => {

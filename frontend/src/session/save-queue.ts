@@ -49,5 +49,6 @@ export function createSaveQueue(): SaveQueue {
   }
 }
 
-// Every project write must use this queue, or the order is not guaranteed.
+// Every save of an open document must use this queue, or the order is not guaranteed.
+// Other changes of a project wait for it with `flush`, and storage checks the revision.
 export const saveQueue = createSaveQueue()

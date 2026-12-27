@@ -31,7 +31,7 @@ import { saveQueue } from '../session/save-queue'
 import { answerInTime, NOTHING_DONE } from '../session/storage-answer'
 import {
   activeDialog,
-  binding,
+  notice,
   notify,
   runExclusive,
   storeNewProject,
@@ -45,7 +45,7 @@ export const PROJECT_INFORMATION = 'Project information'
 
 type Documents = Pick<
   ReturnType<typeof useDocuments>,
-  'removeTab' | 'renameTab'
+  'isOnScreen' | 'removeTab' | 'renameTab'
 >
 type Library = Pick<
   ReturnType<typeof useLibrary>,
@@ -65,6 +65,10 @@ interface Arrival {
   show(current: ProjectEntry): boolean
   report(message: string): void
 }
+
+// Projects of earlier versions have no revision. Moving one keeps its date.
+const isSameVersion = (shown: Item, moved: ProjectEntry) =>
+  shown.updatedAt === moved.updatedAt
 
 const quoted = (title: string) => {
   const name = shownTitle(title)
@@ -91,8 +95,11 @@ export function useProjectActions(documents: Documents, library: Library) {
     moved(id, entry, mark) {
       if (!entry) return library.readAgain(id)
       library.applyAnswer(id, entry, mark)
-      if (selected.value?.id === id && selected.value.revision === undefined)
-        selected.value = { ...entry, source: 'Local' }
+      const shown = selected.value
+      if (shown?.id !== id || shown.revision !== undefined) return
+      if (question.value && !isSameVersion(shown, entry))
+        question.value = 'delete-changed'
+      selected.value = { ...entry, source: 'Local' }
     },
   })
   const isLocked = computed(
@@ -100,6 +107,8 @@ export function useProjectActions(documents: Documents, library: Library) {
   )
 
   function open(item: Item) {
+    // The dialog would show an older message as if it were about this project.
+    notice.value = ''
     selected.value = item
     question.value = null
     opening.value++
@@ -138,6 +147,7 @@ export function useProjectActions(documents: Documents, library: Library) {
     })
 
     return runExclusive(async () => {
+      notice.value = ''
       const change = changes.start({
         id: item.id,
         title: quoted(item.title),
@@ -173,17 +183,15 @@ export function useProjectActions(documents: Documents, library: Library) {
     })
   }
 
-  // The project as the user saw it. Null when another tab moved it, so it may have been
-  // changed since.
+  // The project as the user saw it. Null when it may have been changed since: another
+  // tab moved it, or a tab with an earlier version saved it again before the move.
   const seenIn = (
     item: Item,
     moved: ProjectEntry | null | undefined,
-  ): Seen | null =>
-    item.revision ? { id: item.id, revision: item.revision } : (moved ?? null)
-
-  // The document on screen keeps its tab and name; its next save is refused.
-  const isOpen = (id: string) =>
-    !!binding.value?.open && binding.value.projectId === id
+  ): Seen | null => {
+    if (item.revision) return { id: item.id, revision: item.revision }
+    return moved && isSameVersion(item, moved) ? moved : null
+  }
 
   function showStored(entry: ProjectEntry, mark: number | null) {
     if (mark === null) library.readAgain(entry.id)
@@ -191,7 +199,7 @@ export function useProjectActions(documents: Documents, library: Library) {
   }
   function showDeleted(id: string) {
     library.applyDeletion(id)
-    if (!isOpen(id)) documents.removeTab(id)
+    if (!documents.isOnScreen(id)) documents.removeTab(id)
   }
 
   function rename(item: Item, text: string) {
@@ -217,7 +225,8 @@ export function useProjectActions(documents: Documents, library: Library) {
       (result, { mark, close, show, report }) => {
         if (result.kind === 'stored') {
           showStored(result.entry, mark)
-          if (!isOpen(item.id)) documents.renameTab(item.id, title)
+          if (!documents.isOnScreen(item.id))
+            documents.renameTab(item.id, title)
           close()
           if (mark === null) report(`${quoted(item.title)} was renamed.`)
           return
@@ -229,7 +238,7 @@ export function useProjectActions(documents: Documents, library: Library) {
           report(`${project} was changed in another tab. It was not renamed.`)
           return
         }
-        library.applyDeletion(item.id)
+        showDeleted(item.id)
         close()
         report(
           `${quoted(item.title)} was deleted in another tab. It was not renamed.`,
@@ -260,7 +269,7 @@ export function useProjectActions(documents: Documents, library: Library) {
           if (mark === null) report(`${quoted(copy.title)} was added.`)
           return
         }
-        library.applyDeletion(item.id)
+        showDeleted(item.id)
         report(
           `${quoted(item.title)} was deleted in another tab. It was not duplicated.`,
         )

@@ -20,8 +20,10 @@ watch(
   () => keep.value?.focus(),
 )
 
-function confirmDelete() {
-  if (!props.blocked) emit('delete')
+function confirmDelete(event: MouseEvent) {
+  // After a refusal, another question appears at once in the same place. The second
+  // half of a double click must not answer it.
+  if (!props.blocked && event.detail < 2) emit('delete')
 }
 </script>
 
