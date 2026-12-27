@@ -3,7 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "Artist journey",
-    "subtitle": "Guests and signed-in artists can keep drawing without a connection once the editor is loaded.",
+    "subtitle": "Every document has its own tab and stays as it is until it is closed. Drawing needs no connection once the editor is loaded.",
     "locale": "en",
     "quality_profile": "showcase",
     "output": "01-user-journey.html"
@@ -44,7 +44,7 @@
       "col": 2,
       "type": "database",
       "label": "Open document",
-      "sublabel": "From the library"
+      "sublabel": "In a tab of its own"
     },
     {
       "id": "edit",
@@ -60,7 +60,7 @@
       "col": 4,
       "type": "database",
       "label": "Autosave locally",
-      "sublabel": "Checks other tabs first"
+      "sublabel": "Also after switching"
     },
     {
       "id": "again",
@@ -68,7 +68,7 @@
       "col": 5,
       "type": "frontend",
       "label": "Manage in library",
-      "sublabel": "Find, rename, copy"
+      "sublabel": "Others stay open"
     },
     {
       "id": "offline",

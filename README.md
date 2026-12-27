@@ -8,6 +8,7 @@ The default Docker build includes a small **Rust → WebAssembly raster brush**;
 - **Vue 3 + Vite + TypeScript + Pinia + Tailwind 4:** studio layout, responsive controls, editable document title, brush/eraser, color/size/opacity/stabilization, zoom, raster layers (add/delete/visibility/opacity), PNG export.
 - **Wacom-style tablet input:** browser Pointer Events (`pressure`, coalesced samples when available); mouse input also works. Basic touch strokes are disabled to reduce palm interference. Test actual tablet/driver/browser compatibility.
 - **Rust/WASM drawing path:** a stamp-based, pressure-dependent brush performs bounded patch-based RGBA compositing with basic procedural grain; built into the browser bundle by Docker. When unavailable, the app falls back to its Canvas 2D implementation. The studio footer shows the active engine: `Rust / WASM` or `Canvas 2D`.
+- **Several open documents:** each tab keeps its own layers, undo steps, zoom and save status. Switching reads and decodes nothing, and all documents share one memory limit.
 - **Project library:** search, sorting, rename, duplicate, export and permanent delete for the projects in this browser. It follows changes made in other tabs.
 - **Local editing:** bounded undo/redo, IndexedDB local autosave/recovery, downloadable/editable `.inkproj` ZIP files, ZIP import. No account and no backend required.
 - **Cloud UI is a labelled mock.** The *Mock cloud* dialog, demo sign-in and *Simulate upload* run entirely in the browser session ("Session preview only"); no account or project data is sent to a server. The dialog also shows whether the Inkspace server is reachable, which never means cloud saving is active.
@@ -163,18 +164,18 @@ git config core.hooksPath .githooks
 ```text
 frontend/
   src/
-    app/                  Page shell, dialogs, opening documents, project actions
+    app/                  Page shell, dialogs, opening and closing documents, project actions
     features/
       canvas-creation/    New canvas dialog, sizes and units; presets/ has the catalog and saved presets
-      studio/             Workspace, inspector panels, pointer input, shortcuts, tool settings
+      studio/             Workspace, document tabs, inspector panels, pointer input, shortcuts, tool settings
       library/            Project gallery, search and order, project information
       account/, cloud/    Demo sign-in and mock cloud dialog
-    session/              The open document: autosave, save order, open requests; steps of project changes
+    session/              The open documents: autosave, save order, open requests, closing; steps of project changes
     persistence/          Projects in IndexedDB and .inkproj archives
     services/             Service contracts, mock/ adapters (selected) and http/ adapters
     editor/               Drawing engine, independent of Vue
       document/           Project format and the state of the open document
-      engine/             The engine's public class, stroke history, document conversion
+      engine/             The engine's public class, its documents, stroke history, document conversion
       raster/             Pixel buffers, memory budget, layer images
       rendering/          Compositing, redraws, previews
       brush/              Canvas 2D brush and the Rust / WASM adapter
@@ -198,7 +199,9 @@ Where to start:
 | To change | Look in |
 |---|---|
 | How a canvas size or preset works | `features/canvas-creation/` |
+| Which documents are open, and which one is shown | `session/workspace.ts` |
 | When a project is saved or opened | `session/`, then `app/use-documents.ts` |
+| What happens when a document is closed | `session/leave-document.ts`, `app/use-closing.ts` |
 | What an `.inkproj` file contains, and how it is checked | `editor/document/drawing-document.ts`, `persistence/project-reader.ts` |
 | How projects are kept in the browser | `persistence/project-database.ts`, `persistence/project-storage.ts` |
 | How the library finds and orders projects | `features/library/library-view.ts`, `features/library/use-library.ts` |

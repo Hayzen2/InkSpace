@@ -3,7 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "Local autosave and recovery",
-    "subtitle": "Every save compares the stored revision first, so two tabs cannot overwrite each other. Retaining older checkpoints is planned.",
+    "subtitle": "Every open document saves by itself. Each save compares the stored revision first, so tabs cannot overwrite each other. Older checkpoints are planned.",
     "locale": "en",
     "quality_profile": "showcase",
     "output": "04-autosave-recovery.html"
@@ -49,7 +49,7 @@
       "col": 2,
       "type": "frontend",
       "label": "Capture snapshot",
-      "sublabel": "Session + revision"
+      "sublabel": "At its turn, one at a time"
     },
     {
       "id": "pack",
@@ -90,7 +90,7 @@
       "col": 1,
       "type": "frontend",
       "label": "Keep unsaved edits",
-      "sublabel": "This project only"
+      "sublabel": "This document only"
     },
     {
       "id": "quota",
@@ -202,7 +202,7 @@
       "col": 5,
       "type": "frontend",
       "label": "Changed elsewhere",
-      "sublabel": "Copy or other version"
+      "sublabel": "Copy or newer version"
     },
     {
       "id": "silent",
@@ -210,7 +210,7 @@
       "col": 0,
       "type": "frontend",
       "label": "No answer in 10 s",
-      "sublabel": "Wait, export or leave"
+      "sublabel": "Other documents go on"
     }
   ],
   "edges": [

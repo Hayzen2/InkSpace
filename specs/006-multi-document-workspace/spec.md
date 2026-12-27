@@ -6,7 +6,7 @@
 | Backlog source | [`docs/tasks.md`](../../docs/tasks.md) |
 | Companion documents | [design.md](design.md) · [implementation-plan.md](implementation-plan.md) |
 | Suggested branch | `feat/006-multi-document-workspace` |
-| Status | Approved on 2026-12-27: decisions D1 to D13 and E1 to E6, with the clarifications in §17.3. Implementation is not authorized |
+| Status | Approved on 2026-12-27: decisions D1 to D13 and E1 to E6, with the clarifications in §17.3. Implementation was authorized separately on the same day (G4) and is recorded in [verification-log.md](verification-log.md) |
 | Audit | 2026-12-27, `main` at `c73275d` (F005 merged, clean tree) |
 
 "F002", "F004" or "F005" with a requirement number means the specification of that feature. Those rules stay in force and are not repeated here, unless §13 says that one changes.

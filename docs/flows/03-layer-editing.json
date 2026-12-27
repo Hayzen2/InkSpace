@@ -3,7 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "Layer editing and history",
-    "subtitle": "Visibility and lock gate painting. Adding, removing, reordering and merging wait while a stroke or undo runs. The history holds up to 12 strokes.",
+    "subtitle": "Visibility and lock gate painting. Adding, removing, reordering and merging wait while a stroke or undo runs. Each open document keeps its last 12 strokes.",
     "locale": "en",
     "quality_profile": "showcase",
     "output": "03-layer-editing.html"

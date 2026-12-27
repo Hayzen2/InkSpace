@@ -40,7 +40,7 @@
 <rect x="548" y="224" width="208" height="94" rx="13" fill="white" stroke="#7442be" stroke-width="1.6"/>
 <g transform="translate(563 242) scale(0.9583333333333334)"><path d="M3 7h18M3 17h18M8 4v6M16 14v6" fill="none" stroke="#7442be" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="595" y="261" font-size="18" font-weight="700" fill="#142941" text-anchor="start">Drawing engine</text>
-<text x="563" y="295" font-size="16" font-weight="500" fill="#475d74" text-anchor="start">Lifecycle · strokes</text>
+<text x="563" y="295" font-size="16" font-weight="500" fill="#475d74" text-anchor="start">Shows one document</text>
 </g>
 <g id="brush">
 <rect x="792" y="224" width="208" height="94" rx="13" fill="white" stroke="#7442be" stroke-width="1.6"/>
@@ -56,13 +56,13 @@
 <rect x="60" y="400" width="208" height="94" rx="13" fill="white" stroke="#225cc9" stroke-width="1.6"/>
 <g transform="translate(75 418) scale(0.9583333333333334)"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v6l4 2" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="107" y="437" font-size="18" font-weight="700" fill="#142941" text-anchor="start">Undo / redo</text>
-<text x="75" y="471" font-size="16" font-weight="500" fill="#475d74" text-anchor="start">12 strokes · atomic</text>
+<text x="75" y="471" font-size="16" font-weight="500" fill="#475d74" text-anchor="start">12 strokes per tab</text>
 </g>
 <g id="doc">
 <rect x="304" y="400" width="208" height="94" rx="13" fill="white" stroke="#225cc9" stroke-width="1.6"/>
 <g transform="translate(319 418) scale(0.9583333333333334)"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="351" y="437" font-size="18" font-weight="700" fill="#142941" text-anchor="start">Document state</text>
-<text x="319" y="471" font-size="16" font-weight="500" fill="#475d74" text-anchor="start">Layers · metadata</text>
+<text x="351" y="437" font-size="18" font-weight="700" fill="#142941" text-anchor="start">Open documents</text>
+<text x="319" y="471" font-size="16" font-weight="500" fill="#475d74" text-anchor="start">One in each tab</text>
 </g>
 <g id="rasters">
 <rect x="548" y="400" width="208" height="94" rx="13" fill="white" stroke="#7442be" stroke-width="1.6"/>
@@ -105,7 +105,7 @@
 <rect x="548" y="590" width="208" height="94" rx="13" fill="white" stroke="#225cc9" stroke-width="1.6"/>
 <g transform="translate(563 608) scale(0.9583333333333334)"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="595" y="627" font-size="18" font-weight="700" fill="#142941" text-anchor="start">Vue workspace</text>
-<text x="563" y="661" font-size="16" font-weight="500" fill="#475d74" text-anchor="start">Panels · status</text>
+<text x="563" y="661" font-size="16" font-weight="500" fill="#475d74" text-anchor="start">Tabs · panels · status</text>
 </g>
 <g id="cloud">
 <rect x="792" y="590" width="208" height="94" rx="13" fill="white" stroke="#225cc9" stroke-width="1.6"/>

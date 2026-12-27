@@ -8,7 +8,7 @@
 
 **Spec:** [spec.md](spec.md) · **Design:** [design.md](design.md)
 
-**Status:** Approved on 2026-12-27 with decisions D1 to D13 and E1 to E6 and the clarifications in spec §17.3 (G1). Publishing these documents was authorized separately on the same day (G2). Implementation is not authorized; it needs G4 in a separate chat. Nothing is implemented.
+**Status:** Approved on 2026-12-27 with decisions D1 to D13 and E1 to E6 and the clarifications in spec §17.3 (G1). Publishing these documents was authorized separately on the same day (G2). Implementation was authorized separately on the same day (G4) in a separate chat, without publishing. Results are in [verification-log.md](verification-log.md). F006 is not complete before G9.
 
 ## Global constraints
 
@@ -34,8 +34,8 @@
 | G1 Documents | Passed on 2026-12-27 | Specification, design and plan approved, including D1 to D13, E1 to E6 and spec §17.3 |
 | G2 Publish documents | Authorized on 2026-12-27 | Separate authorization to create `feat/006-multi-document-workspace` from `main` at `c73275d`, commit only these documents and the F029 entry in `docs/tasks.md`, and push |
 | G3 Documentation CI | After G2 | CI passes on that commit |
-| G4 Start | Before T01, in a new chat | Explicit authorization to implement on that same branch |
-| G5 Local | End of T12 | All tasks done, all local checks pass and are logged |
+| G4 Start | Authorized on 2026-12-27 | Explicit authorization to implement on that same branch |
+| G5 Local | Reached on 2026-12-27 | All tasks done, all local checks pass and are logged |
 | G6 Publish code | T13 | Authorization to push and to dispatch CI |
 | G7 Branch CI | T13 | CI and the dispatched full-stack run pass on the commit to be merged |
 | G8 Merge | T13 | Separate approval |
@@ -88,12 +88,12 @@ T02 to T05 do not change what the user sees: until T06, the app closes the previ
 
 **Implementation steps**
 
-- [ ] Check branch, documentation commit, clean tree and its distance to `main`. Do not recreate the branch.
-- [ ] Record free memory, disk space, running containers and used ports. Keep a build of `c73275d` outside the repository for T12.
-- [ ] Run all suites once: unit, browser (three browsers), Rust. Backend and full stack are unchanged; note the last CI run instead.
-- [ ] Record the counts and times of a switch for 1280 × 800 and A4, 300 DPI, in three browsers.
-- [ ] Reproduce the *Resize canvas* follow-up of spec §2.5 and log it.
-- [ ] Go through the list of spec §17.4 in the code. Report every difference before T02.
+- [x] Check branch, documentation commit, clean tree and its distance to `main`. Do not recreate the branch.
+- [x] Record free memory, disk space, running containers and used ports. Keep a build of `c73275d` outside the repository for T12.
+- [x] Run all suites once: unit, browser (three browsers), Rust. Backend and full stack are unchanged; note the last CI run instead.
+- [x] Record the counts and times of a switch for 1280 × 800 and A4, 300 DPI, in three browsers.
+- [x] Reproduce the *Resize canvas* follow-up of spec §2.5 and log it.
+- [x] Go through the list of spec §17.4 in the code. Report every difference before T02.
 
 **Verification steps:** all suites pass; results are in the log.
 
@@ -108,12 +108,12 @@ T02 to T05 do not change what the user sees: until T06, the app closes the previ
 
 **Implementation steps**
 
-- [ ] Failing tests with two and three documents: independent layers, active layer, undo, redo and integrity; equal pixels after switching; equal layer ids with separate previews; showing without decode, encode, raster or repeated preview.
-- [ ] Failing tests for overlaps: showing during a stroke, a held undo and a pending frame; a failing `attach`; a failing brush in one document; undo and stroke recovery that end after their document was closed.
-- [ ] Failing tests for closing: active, inactive, last, neighbour that cannot be shown; display bytes and size 0 without a document.
-- [ ] Move document state, history, integrity, previews and serialization into `EngineDocument`. Then add `show` and `close`, and let events carry their document.
-- [ ] Extend the consistency check to all documents. Add the seeded random sequence.
-- [ ] Let the app close the previous document after opening, so that behaviour stays the same.
+- [x] Failing tests with two and three documents: independent layers, active layer, undo, redo and integrity; equal pixels after switching; equal layer ids with separate previews; showing without decode, encode, raster or repeated preview.
+- [x] Failing tests for overlaps: showing during a stroke, a held undo and a pending frame; a failing `attach`; a failing brush in one document; undo and stroke recovery that end after their document was closed.
+- [x] Failing tests for closing: active, inactive, last, neighbour that cannot be shown; display bytes and size 0 without a document.
+- [x] Move document state, history, integrity, previews and serialization into `EngineDocument`. Then add `show` and `close`, and let events carry their document.
+- [x] Extend the consistency check to all documents. Add the seeded random sequence.
+- [x] Let the app close the previous document after opening, so that behaviour stays the same.
 
 **Verification steps:** standard checks; `engine` and `studio` in Chromium.
 
@@ -128,11 +128,11 @@ T02 to T05 do not change what the user sees: until T06, the app closes the previ
 
 **Implementation steps**
 
-- [ ] Failing table tests for estimates with several documents, the display reserve, pending openings and temporary rasters.
-- [ ] Failing tests for refusals before allocation: opening, new canvas, resize, layer, duplicate, merge. Everything stays as it was, and repeated attempts add nothing.
-- [ ] Failing tests for the exception: only alone, and nothing further while over the budget. A confirmed opening with a failing allocation leaves nothing behind.
-- [ ] Failing tests for the figures beside rasters: known example, redo included, shared images counted once.
-- [ ] Implement reserve, estimates and figures. The budget stays injected.
+- [x] Failing table tests for estimates with several documents, the display reserve, pending openings and temporary rasters.
+- [x] Failing tests for refusals before allocation: opening, new canvas, resize, layer, duplicate, merge. Everything stays as it was, and repeated attempts add nothing.
+- [x] Failing tests for the exception: only alone, and nothing further while over the budget. A confirmed opening with a failing allocation leaves nothing behind.
+- [x] Failing tests for the figures beside rasters: known example, redo included, shared images counted once.
+- [x] Implement reserve, estimates and figures. The budget stays injected.
 
 **Verification steps:** standard checks; `engine` in three browsers.
 
@@ -147,11 +147,11 @@ T02 to T05 do not change what the user sees: until T06, the app closes the previ
 
 **Implementation steps**
 
-- [ ] Failing tests for the list: add, order, activate, neighbour, replace in place, remove, search by project, one entry per project. The rules of design §3.3 after every step.
-- [ ] Failing table test for identity: save, copy, repair, timer and entry read, each held across close, close and reopen, copy, and replacement. Success, refusal and failure.
-- [ ] Failing tests with two documents and a held storage: results, failures, refusals and missing answers stay with their document.
-- [ ] Create autosaver, copier and repair per session. Add the owner note, and keep every existing session, binding and revision check.
-- [ ] Derive what components read (`documentMeta`, `dirty`, `saveStatus`, `binding`) from the active document.
+- [x] Failing tests for the list: add, order, activate, neighbour, replace in place, remove, search by project, one entry per project. The rules of design §3.3 after every step.
+- [x] Failing table test for identity: save, copy, repair, timer and entry read, each held across close, close and reopen, copy, and replacement. Success, refusal and failure.
+- [x] Failing tests with two documents and a held storage: results, failures, refusals and missing answers stay with their document.
+- [x] Create autosaver, copier and repair per session. Add the owner note, and keep every existing session, binding and revision check.
+- [x] Derive what components read (`documentMeta`, `dirty`, `saveStatus`, `binding`) from the active document.
 
 **Verification steps:** standard checks; `project-storage`, `project-dialogs`, `library` in Chromium.
 
@@ -166,11 +166,11 @@ T02 to T05 do not change what the user sees: until T06, the app closes the previ
 
 **Implementation steps**
 
-- [ ] Failing tests for places: limit one and two, order, failure, cancellation, never held during a write.
-- [ ] Failing tests for turns: a change that is not a save waits and is never skipped; a failure does not stop the next; a missing answer keeps the turn.
-- [ ] Failing tests for late snapshots: many changes and one snapshot, no copy while waiting, last state and title, unchanged afterwards, never during a stroke or undo, always from the document of the request, and none after its session or binding changed.
-- [ ] Change the autosaver to requests. Move reading the archive's bytes into the preparation. Send copies and downloads through it. A download is captured at the moment of the choice, before it waits.
-- [ ] Keep the tests about older snapshots and results from F002 and F004. They must pass without a weaker assertion.
+- [x] Failing tests for places: limit one and two, order, failure, cancellation, never held during a write.
+- [x] Failing tests for turns: a change that is not a save waits and is never skipped; a failure does not stop the next; a missing answer keeps the turn.
+- [x] Failing tests for late snapshots: many changes and one snapshot, no copy while waiting, last state and title, unchanged afterwards, never during a stroke or undo, always from the document of the request, and none after its session or binding changed.
+- [x] Change the autosaver to requests. Move reading the archive's bytes into the preparation. Send copies and downloads through it. A download is captured at the moment of the choice, before it waits.
+- [x] Keep the tests about older snapshots and results from F002 and F004. They must pass without a weaker assertion.
 
 **Verification steps:** standard checks; `project-storage`, `project-files`, `engine` in three browsers.
 
@@ -185,14 +185,14 @@ T02 to T05 do not change what the user sees: until T06, the app closes the previ
 
 **Implementation steps**
 
-- [ ] Failing browser tests: undo, view, active layer and exact pixels; counts of a switch; quick choices; a held and a failing opening; a switch during a stroke with the pointer still down; storage full, silent and conflicting; autosave off; several unsaved documents when the page is hidden.
-- [ ] Failing browser tests with a small budget: refusal in studio, library and dialogs, closing one, trying again; the question when alone.
-- [ ] Move zoom and position to the document. Fit once. Release captured pointers.
-- [ ] Remove "save and ask" from opening. Request the save after the switch.
-- [ ] Bind exports to their session.
-- [ ] Write the refusal text and the way to the tabs. Check *Resize canvas* against AC-66.
-- [ ] Look for a remaining way to the settings that *New canvas* keeps after *Stay*. Remove the code only if there is none.
-- [ ] Change the tests listed in spec §17.4 for `canvas` and `engine`, and the read count.
+- [x] Failing browser tests: undo, view, active layer and exact pixels; counts of a switch; quick choices; a held and a failing opening; a switch during a stroke with the pointer still down; storage full, silent and conflicting; autosave off; several unsaved documents when the page is hidden.
+- [x] Failing browser tests with a small budget: refusal in studio, library and dialogs, closing one, trying again; the question when alone.
+- [x] Move zoom and position to the document. Fit once. Release captured pointers.
+- [x] Remove "save and ask" from opening. Request the save after the switch.
+- [x] Bind exports to their session.
+- [x] Write the refusal text and the way to the tabs. Check *Resize canvas* against AC-66.
+- [x] Look for a remaining way to the settings that *New canvas* keeps after *Stay*. Remove the code only if there is none.
+- [x] Change the tests listed in spec §17.4 for `canvas` and `engine`, and the read count.
 
 **Verification steps:** standard checks; `workspace`, `canvas`, `engine`, `studio`, `recovery`, `project-files` in three browsers; full suite in Chromium.
 
@@ -207,12 +207,12 @@ T02 to T05 do not change what the user sees: until T06, the app closes the previ
 
 **Implementation steps**
 
-- [ ] Failing table tests: same, newer, gone, no answer × saved, unsaved, own write waiting or running, closed, reopened, copied meanwhile. The known revision never changes.
-- [ ] Failing browser tests with a second page: rename, change and delete, for active and inactive documents, with undo and redo steps. Then save, autosave and close against the newer and the deleted project.
-- [ ] Failing browser tests for *Open the newer version*: decline, hold, cancel, damaged file, budget, stroke during loading, success.
-- [ ] Implement the check, the marks and the replacement. Remove every automatic reload and removal of a tab.
-- [ ] Use the `impeccable` skill for text and layout of the dialog.
-- [ ] Change the tests listed in spec §17.4 for deleted and renamed projects.
+- [x] Failing table tests: same, newer, gone, no answer × saved, unsaved, own write waiting or running, closed, reopened, copied meanwhile. The known revision never changes.
+- [x] Failing browser tests with a second page: rename, change and delete, for active and inactive documents, with undo and redo steps. Then save, autosave and close against the newer and the deleted project.
+- [x] Failing browser tests for *Open the newer version*: decline, hold, cancel, damaged file, budget, stroke during loading, success.
+- [x] Implement the check, the marks and the replacement. Remove every automatic reload and removal of a tab.
+- [x] Use the `impeccable` skill for text and layout of the dialog.
+- [x] Change the tests listed in spec §17.4 for deleted and renamed projects.
 
 **Verification steps:** standard checks; `workspace-storage`, `library-tabs`, `project-storage`, `project-dialogs` in three browsers.
 
@@ -227,12 +227,12 @@ T02 to T05 do not change what the user sees: until T06, the app closes the previ
 
 **Implementation steps**
 
-- [ ] Failing unit tests for "safe to close", and for the closing loop: each reason and choice, late answer, change during the question, second close, dropped request, started write. Possible damage together with each other reason.
-- [ ] Failing unit tests for reload: order, noted decisions, change of an earlier document, cancelling at each place, a save that is already confirmed.
-- [ ] Failing browser tests: safe, autosave on and off, active and inactive, each reason, neighbour, last document, held opening, close and reopen while an old save ends, three documents on reload, the browser's warning.
-- [ ] Implement closing, the neighbour rule, reload and the warning with the one shared rule.
-- [ ] Extend the existing questions. Use the `impeccable` skill for text and layout.
-- [ ] Change the tests listed in spec §17.4 for `project-storage` and `project-dialogs`.
+- [x] Failing unit tests for "safe to close", and for the closing loop: each reason and choice, late answer, change during the question, second close, dropped request, started write. Possible damage together with each other reason.
+- [x] Failing unit tests for reload: order, noted decisions, change of an earlier document, cancelling at each place, a save that is already confirmed.
+- [x] Failing browser tests: safe, autosave on and off, active and inactive, each reason, neighbour, last document, held opening, close and reopen while an old save ends, three documents on reload, the browser's warning.
+- [x] Implement closing, the neighbour rule, reload and the warning with the one shared rule.
+- [x] Extend the existing questions. Use the `impeccable` skill for text and layout.
+- [x] Change the tests listed in spec §17.4 for `project-storage` and `project-dialogs`.
 
 **Verification steps:** standard checks; `workspace-closing`, `workspace`, `project-storage`, `project-dialogs`, `controls` in three browsers; full suite in Chromium.
 
@@ -247,13 +247,13 @@ T02 to T05 do not change what the user sees: until T06, the app closes the previ
 
 **Implementation steps**
 
-- [ ] Failing unit tests for rename: saved, unsaved, marked, closed, reopened, copied and replaced document; success, refusal, failure, cancelling, late answer. Own lineage: one save, several, and a foreign change at each place of the chain.
-- [ ] Failing browser tests for rename while a save is requested, preparing and writing. Read the stored title after every write. With autosave on, off, and with a failing next save.
-- [ ] Failing unit and browser tests for delete: change of revision or content before the start, during the deletion and before a late answer; own save of the confirmed and of other content; own save after a foreign change; neighbour that cannot be shown; other documents; double click; later saves.
-- [ ] Failing browser tests for library and back, duplicate and export of other content.
-- [ ] Remove the question on the way to the library. Add *Studio* to the header, and check it at 360 px.
-- [ ] Run rename and delete in the project's turn, and adopt or close as designed.
-- [ ] Change the tests listed in spec §17.4 for `library` and `library-actions`.
+- [x] Failing unit tests for rename: saved, unsaved, marked, closed, reopened, copied and replaced document; success, refusal, failure, cancelling, late answer. Own lineage: one save, several, and a foreign change at each place of the chain.
+- [x] Failing browser tests for rename while a save is requested, preparing and writing. Read the stored title after every write. With autosave on, off, and with a failing next save.
+- [x] Failing unit and browser tests for delete: change of revision or content before the start, during the deletion and before a late answer; own save of the confirmed and of other content; own save after a foreign change; neighbour that cannot be shown; other documents; double click; later saves.
+- [x] Failing browser tests for library and back, duplicate and export of other content.
+- [x] Remove the question on the way to the library. Add *Studio* to the header, and check it at 360 px.
+- [x] Run rename and delete in the project's turn, and adopt or close as designed.
+- [x] Change the tests listed in spec §17.4 for `library` and `library-actions`.
 
 **Verification steps:** standard checks; `library`, `library-actions`, `library-tabs`, `workspace-storage`, `stability` in three browsers.
 
@@ -268,10 +268,10 @@ T02 to T05 do not change what the user sees: until T06, the app closes the previ
 
 **Implementation steps**
 
-- [ ] Load the `impeccable` skill and review the tab strip with ten documents at 360, 390, 768, 1024 and 1440 px in both themes.
-- [ ] Failing browser tests for markers and their texts, keyboard, focus after closing, tab in view after resizing, menu list, unchanged boxes.
-- [ ] Move the strip into its component. Add markers, keyboard, `ResizeObserver` and menu entries.
-- [ ] Run the accessibility scan. Make the changed and new screenshots of spec §17.4 for Windows, and for Linux in the CI image.
+- [x] Load the `impeccable` skill and review the tab strip with ten documents at 360, 390, 768, 1024 and 1440 px in both themes.
+- [x] Failing browser tests for markers and their texts, keyboard, focus after closing, tab in view after resizing, menu list, unchanged boxes.
+- [x] Move the strip into its component. Add markers, keyboard, `ResizeObserver` and menu entries.
+- [x] Run the accessibility scan. Make the changed and new screenshots of spec §17.4 for Windows, and for Linux in the CI image.
 
 **Verification steps:** standard checks; `workspace`, `controls`, `stability` in three browsers; `visual` in Chromium. All screenshots not listed are identical.
 
@@ -286,10 +286,10 @@ T02 to T05 do not change what the user sees: until T06, the app closes the previ
 
 **Implementation steps**
 
-- [ ] Compare the AC list with the tests and add what is missing: 50 switches, 20 openings and closings, idle time, listeners, six documents with held packing, a blocked database, offline, API failures.
-- [ ] WASM with two documents of different size in the stack specs. Canvas 2D stays in the normal run.
-- [ ] Put one fault at a time into the code, see the right test fail, and take it out again: no session check in a save, no binding check after a copy, known revision taken from a message, snapshot at the request, place held during the write, missing release, view not restored, shared previews, decisions of a reload not checked again, content not compared before deleting.
-- [ ] Record switching times again, next to those of T01.
+- [x] Compare the AC list with the tests and add what is missing: 50 switches, 20 openings and closings, idle time, listeners, six documents with held packing, a blocked database, offline, API failures.
+- [x] WASM with two documents of different size in the stack specs. Canvas 2D stays in the normal run.
+- [x] Put one fault at a time into the code, see the right test fail, and take it out again: no session check in a save, no binding check after a copy, known revision taken from a message, snapshot at the request, place held during the write, missing release, view not restored, shared previews, decisions of a reload not checked again, content not compared before deleting.
+- [x] Record switching times again, next to those of T01.
 
 **Verification steps:** standard checks; full suite in three browsers; opt-in `tests/perf` with one worker, without the F029 workloads.
 
@@ -304,11 +304,11 @@ T02 to T05 do not change what the user sees: until T06, the app closes the previ
 
 **Implementation steps**
 
-- [ ] Update texts and diagrams. Render them with `render.mjs` and look at each one.
-- [ ] Review names, comments, file sizes, folders and imports against `CLAUDE.md`. Search comments for ids.
-- [ ] Run every job of `ci.yml` from a clean state, one after the other: frontend, browser suite in three browsers, Rust, backend, full stack with the real WASM brush.
-- [ ] Run `earlier-builds` and `compat` against the build of T01.
-- [ ] Stop only what this work started. Remove its temporary builds. Keep volumes, images and useful caches. Record resources.
+- [x] Update texts and diagrams. Render them with `render.mjs` and look at each one.
+- [x] Review names, comments, file sizes, folders and imports against `CLAUDE.md`. Search comments for ids.
+- [x] Run every job of `ci.yml` from a clean state, one after the other: frontend, browser suite in three browsers, Rust, backend, full stack with the real WASM brush.
+- [x] Run `earlier-builds` and `compat` against the build of T01.
+- [x] Stop only what this work started. Remove its temporary builds. Keep volumes, images and useful caches. Record resources.
 
 **Verification steps:** all suites pass on the final commit; log complete.
 
@@ -323,7 +323,7 @@ T02 to T05 do not change what the user sees: until T06, the app closes the previ
 
 **Implementation steps**
 
-- [ ] Review the whole change against the review focus. Fix confirmed findings with a failing test first.
+- [x] Review the whole change against the review focus. Fix confirmed findings with a failing test first.
 - [ ] After G6: push, open a pull request, dispatch CI with the full-stack job, and read the results.
 - [ ] After G7 and G8: merge. Check CI on `main`.
 - [ ] After G9: mark F006 complete in `docs/tasks.md` and publish with separate approval.

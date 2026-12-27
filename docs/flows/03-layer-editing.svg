@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="792" viewBox="0 0 1600 792" font-family="Segoe UI, Arial, sans-serif" role="img" aria-labelledby="title desc">
-<title id="title">Inkspace · Layer editing and history</title><desc id="desc">Visibility and lock gate painting. Adding, removing, reordering and merging wait while a stroke or undo runs. The history holds up to 12 strokes. Undo and redo prepare the pixels in a temporary layer and swap it in only when complete. Opacity and visibility edits bypass stroke history.</desc><defs>
+<title id="title">Inkspace · Layer editing and history</title><desc id="desc">Visibility and lock gate painting. Adding, removing, reordering and merging wait while a stroke or undo runs. Each open document keeps its last 12 strokes. Undo and redo prepare the pixels in a temporary layer and swap it in only when complete. Opacity and visibility edits bypass stroke history.</desc><defs>
 <marker id="a225cc9" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#225cc9"/></marker>
 <marker id="a007c70" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#007c70"/></marker>
 <marker id="abb4c0a" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#bb4c0a"/></marker>
@@ -9,7 +9,7 @@
 <rect x="0" y="0" width="1600" height="792" rx="0" fill="#fbfcfe" stroke="none" stroke-width="1.6"/>
 <text x="36" y="36" text-anchor="start" font-size="17" font-weight="700" fill="#225cc9">INKSPACE   /   FLOW 03</text>
 <text x="34" y="84" text-anchor="start" font-size="38" font-weight="700" fill="#142941">Layer editing and history</text>
-<text x="36" y="120" text-anchor="start" font-size="19" font-weight="500" fill="#475d74">Visibility and lock gate painting. Adding, removing, reordering and merging wait while a stroke or undo runs. The history holds up to 12 strokes.</text>
+<text x="36" y="120" text-anchor="start" font-size="19" font-weight="500" fill="#475d74">Visibility and lock gate painting. Adding, removing, reordering and merging wait while a stroke or undo runs. Each open document keeps its last 12 strokes.</text>
 <polyline points="837,69 879,69" fill="none" stroke="#225cc9" stroke-width="3.3" stroke-linejoin="round" marker-end="url(#a225cc9)"/>
 <text x="890" y="75" text-anchor="start" font-size="17" font-weight="600" fill="#142941">Main path</text>
 <polyline points="994,69 1036,69" fill="none" stroke="#49627d" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#a49627d)"/>

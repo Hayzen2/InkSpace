@@ -2,7 +2,7 @@
 
 How the rules in [spec.md](spec.md) are built. Order of work: [implementation-plan.md](implementation-plan.md).
 
-**Status:** Approved on 2026-12-27 with decisions D1 to D13 and E1 to E6 and the clarifications in spec §17.3. Implementation is not authorized.
+**Status:** Approved on 2026-12-27 with decisions D1 to D13 and E1 to E6 and the clarifications in spec §17.3. Implementation was authorized separately on the same day (G4). Differences from this design are listed in [verification-log.md](verification-log.md).
 
 Diagrams were made with Archify; the JSON next to each SVG is its source.
 
