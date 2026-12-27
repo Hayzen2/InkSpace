@@ -17,7 +17,7 @@ import {
 import { samples } from '../../services/sample-artworks'
 import type { Item } from '../../services'
 import { FILTERS, findProjects, libraryView, ORDERS } from './library-view'
-import { shownTitle } from './project-title'
+import { shownTitle } from '../../shared/shown-title'
 import ProjectThumbnail from './ProjectThumbnail.vue'
 import type { LibraryWait } from './use-library'
 const props = defineProps<{
@@ -109,6 +109,7 @@ watch(visible, (_, before) => {
   if (place >= 0) managed.place = place
 })
 defineExpose({
+  focusNewCanvas: () => newCanvas.value?.focus(),
   focusManaged: () => focusCard(managed.key, managed.place, '.more'),
 })
 

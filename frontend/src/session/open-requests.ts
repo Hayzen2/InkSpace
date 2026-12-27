@@ -37,18 +37,25 @@ export function createOpenRequests(hooks: OpenRequestHooks) {
   let running = 0
   // The interface steps of a request whose document is already open.
   let finishing: Promise<unknown> | null = null
+  let ended: Promise<unknown> = Promise.resolve()
 
-  function start(action: (current: Current) => Promise<unknown>): OpenRequest {
-    if (hooks.busy() && !running)
+  function start(
+    action: (current: Current) => Promise<unknown>,
+    // For documents in memory: it runs beside other actions and is not shown as work.
+    options: { switching?: boolean } = {},
+  ): OpenRequest {
+    if (hooks.busy() && !running && !options.switching)
       return { done: Promise.resolve({ kind: 'busy' }), cancel: () => false }
     const token = ++latest
-    running = token
+    // Whether requests, and not another action, are what the app is busy with.
+    const isWork = !options.switching || !!running
+    if (isWork) running = token
     let committed = false
     let finished = () => {}
     // Stop an older open before awaiting anything, so it cannot complete later,
     // even if this request fails.
     hooks.engine()?.cancelPendingOpen()
-    hooks.setBusy(true)
+    if (isWork) hooks.setBusy(true)
     const alive = () => !hooks.engine()?.disposed
     const current = Object.assign(() => token === latest && alive(), {
       committed() {
@@ -74,14 +81,16 @@ export function createOpenRequests(hooks: OpenRequestHooks) {
           finishing = null
           finished()
         }
-        if (token === latest) {
+        if (token === latest && isWork) {
           running = 0
           hooks.setBusy(false)
         }
       }
     }
+    const done = perform()
+    ended = done
     return {
-      done: perform(),
+      done,
       cancel() {
         if (token !== latest || running !== token || committed) return false
         latest++
@@ -96,9 +105,17 @@ export function createOpenRequests(hooks: OpenRequestHooks) {
   return {
     start,
     // For callers without a place of their own to show a failure.
-    async run(action: (current: Current) => Promise<unknown>): Promise<void> {
-      const outcome = await start(action).done
+    async run(...request: Parameters<typeof start>): Promise<void> {
+      const outcome = await start(...request).done
       if (outcome.kind === 'failed') hooks.report(outcome.error)
+    },
+    // Stops the latest request, if that is still possible.
+    replace() {
+      void start(async () => {}, { switching: true })
+    },
+    // Resolves when no document is being opened.
+    async settled() {
+      while (running) await ended
     },
   }
 }

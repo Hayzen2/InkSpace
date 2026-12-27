@@ -25,9 +25,9 @@ export function startEngine(
     return
   }
   engine.value = started
-  started.onDocumentChange = documentChanged
-  started.onSessionChange = (change) => {
-    sessionChanged(change)
+  started.onDocumentChange = (_change, document) => documentChanged(document)
+  started.onSessionChange = (change, document) => {
+    sessionChanged(change, document)
     if (change === 'brush-mode') onBrushMode(started.brushMode())
   }
   started.onNotice = notify

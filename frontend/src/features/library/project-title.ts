@@ -1,3 +1,5 @@
+import { shownTitle } from '../../shared/shown-title'
+
 // As counted by a text field, where an emoji can count as two or more.
 export const MAX_TITLE_LENGTH = 100
 
@@ -10,8 +12,6 @@ export function isNewTitle(text: string, stored: string) {
   const title = cleanTitle(text)
   return !!title && title.length <= MAX_TITLE_LENGTH && title !== stored
 }
-
-export const shownTitle = (title: string) => (title.trim() ? title : 'Untitled')
 
 // Equal for names that differ only in case, spaces or Unicode form.
 export const comparable = (text: string) =>

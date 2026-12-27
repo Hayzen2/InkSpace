@@ -109,7 +109,7 @@ describe('previews', () => {
 })
 
 describe('the size of a preview', () => {
-  const sizeOf = (url: string) => /,(\d+x\d+):/.exec(url)![1]
+  const sizeOf = (url: string) => /fake-(\d+x\d+)-/.exec(url)![1]
 
   it('is the shape of the canvas, also when that is very tall', () => {
     const { previews } = setup(1, { width: 8, height: 40 })

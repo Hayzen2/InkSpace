@@ -157,4 +157,48 @@ describe('save queue', () => {
     const a = q.nextSeq()
     expect(q.nextSeq()).toBeGreaterThan(a)
   })
+
+  it('another change takes its turn between saves and is never skipped', async () => {
+    const q = createSaveQueue()
+    const log: string[] = []
+    const first = gate()
+    const save = (name: string, held?: Promise<void>) =>
+      q.enqueue({
+        id: 'p',
+        seq: q.nextSeq(),
+        write: async () => {
+          await held
+          log.push(name)
+        },
+      })
+    const running = save('save 1', first.promise)
+    const rename = q.inTurn('p', async () => {
+      log.push('rename')
+      return 'done'
+    })
+    const last = save('save 2')
+    await tick()
+    expect(log).toEqual([])
+    first.open()
+    await expect(rename).resolves.toBe('done')
+    await Promise.all([running, last])
+    expect(log).toEqual(['save 1', 'rename', 'save 2'])
+  })
+
+  it('a failed change does not stop the next, and a silent one keeps its turn', async () => {
+    const q = createSaveQueue()
+    const log: string[] = []
+    const failed = q.inTurn('p', () => Promise.reject(new Error('full')))
+    await expect(failed).rejects.toThrow('full')
+    const silent = gate()
+    void q.inTurn('p', () => silent.promise)
+    const next = q.inTurn('p', async () => void log.push('next'))
+    await tick()
+    expect(log).toEqual([])
+    await q.inTurn('other', async () => void log.push('other'))
+    expect(log).toEqual(['other'])
+    silent.open()
+    await next
+    expect(log).toEqual(['other', 'next'])
+  })
 })

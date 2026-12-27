@@ -1,3 +1,4 @@
+import { holdLayerImages } from './test-support/open-documents'
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { unzipSync, strFromU8, strToU8, zipSync } from 'fflate'
@@ -478,41 +479,6 @@ test.describe('cancelled and failed creation', () => {
           }
         }),
     )
-  // Keeps project saves waiting until the returned function is called.
-  async function holdSaves(p: Page) {
-    await p.evaluate(
-      () =>
-        new Promise<void>((resolve) => {
-          const open = indexedDB.open('inkspace-local')
-          open.onsuccess = () => {
-            const tx = open.result.transaction('entries', 'readwrite')
-            let released = false
-            const ended = new Promise<void>((done) => {
-              tx.oncomplete = () => {
-                open.result.close()
-                done()
-              }
-            })
-            Object.assign(window, {
-              release: () => {
-                released = true
-                return ended
-              },
-            })
-            const next = () => {
-              if (!released)
-                tx.objectStore('entries').get('none').onsuccess = next
-            }
-            next()
-            resolve()
-          }
-        }),
-    )
-    return () =>
-      p.evaluate(() =>
-        (window as unknown as { release: () => Promise<void> }).release(),
-      )
-  }
   async function make(p: Page, title: string, width = '320') {
     await field(p, 'Project name').fill(title)
     await field(p, 'Width').fill(width)
@@ -528,19 +494,23 @@ test.describe('cancelled and failed creation', () => {
     await p.mouse.move(box.x + 90, box.y + 60, { steps: 4 })
     await p.mouse.up()
   }
-  // An open project with a change whose save cannot finish yet.
-  async function slowSave(p: Page) {
+  // An open project with an undo step that waits for its picture until the returned
+  // function is called. No other document opens before the step has ended.
+  async function slowUndo(p: Page) {
     await make(p, 'First')
     await expect(p.getByText('Saved locally')).toBeVisible()
-    const release = await holdSaves(p)
     await draw(p)
+    await draw(p)
+    await expect(p.getByText('Saved locally')).toBeVisible()
+    const { release } = await holdLayerImages(p)
+    await p.getByTitle('Undo').click()
     await button(p, 'New canvas').click()
     return release
   }
 
   for (const way of ['Escape', 'Cancel', 'Close dialog'])
     test(`closing with ${way} leaves no trace`, async ({ page: p }) => {
-      const release = await slowSave(p)
+      const release = await slowUndo(p)
       const before = await recent(p)
       await make(p, 'Second', '64')
       await expect(create(p)).toBeDisabled()
@@ -557,7 +527,7 @@ test.describe('cancelled and failed creation', () => {
     })
 
   test('a dialog knows nothing of the one before it', async ({ page: p }) => {
-    const release = await slowSave(p)
+    const release = await slowUndo(p)
     await make(p, 'Second', '64')
     await expect(create(p)).toBeDisabled()
     await p.keyboard.press('Escape')
@@ -578,7 +548,7 @@ test.describe('cancelled and failed creation', () => {
     await make(p, 'Other', '128')
     await expect(p.getByText('Saved locally')).toBeVisible()
     await button(p, 'New canvas').click()
-    const release = await slowSave(p)
+    const release = await slowUndo(p)
     await make(p, 'Second', '64')
     await expect(create(p)).toBeDisabled()
     // The dialog covers the tab, so it is activated from script.
@@ -632,55 +602,31 @@ test.describe('cancelled and failed creation', () => {
     await expect(p.locator('canvas')).toHaveAttribute('width', '64')
   })
 
-  for (const back of ['Keep drawing', 'Escape'])
-    test(`staying in an unsaved document with ${back} keeps the entered settings`, async ({
-      page: p,
-    }) => {
-      await make(p, 'First')
-      await expect(p.getByText('Saved locally')).toBeVisible()
-      await p.evaluate(() => {
-        const real = IDBObjectStore.prototype.put
-        Object.assign(window, {
-          repair: () => (IDBObjectStore.prototype.put = real),
-        })
-        IDBObjectStore.prototype.put = () => {
-          throw new DOMException('Demo storage full', 'QuotaExceededError')
-        }
-      })
-      await draw(p)
-      await button(p, 'New canvas').click()
-      await button(p, 'Transparent').click()
-      await make(p, 'Second', '777')
-      await expect(p.getByText('If you leave now')).toBeVisible()
-      if (back === 'Escape') await p.keyboard.press('Escape')
-      else await button(p, back).click()
-      await expect(p.getByRole('dialog')).toHaveCount(0)
-
-      await button(p, 'New canvas').click()
-      await expect(field(p, 'Project name')).toHaveValue('Second')
-      await expect(field(p, 'Width')).toHaveValue('777')
-      await expect(field(p, 'Height')).toHaveValue('240')
-      await expect(button(p, 'Transparent')).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      )
-      await p.evaluate(() =>
-        (window as unknown as { repair: () => void }).repair(),
-      )
-      await create(p).click()
-      await expect(p.locator('canvas')).toHaveAttribute('width', '777')
-      // Settings that were used or dismissed do not come back.
-      await button(p, 'New canvas').click()
-      await expect(field(p, 'Project name')).toHaveValue(
-        'Untitled illustration',
-      )
-      await field(p, 'Project name').fill('Dismissed')
-      await p.keyboard.press('Escape')
-      await button(p, 'New canvas').click()
-      await expect(field(p, 'Project name')).toHaveValue(
-        'Untitled illustration',
-      )
+  test('a new canvas needs no question about a document that cannot be saved', async ({
+    page: p,
+  }) => {
+    await make(p, 'First')
+    await expect(p.getByText('Saved locally')).toBeVisible()
+    await p.evaluate(() => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException('Demo storage full', 'QuotaExceededError')
+      }
     })
+    await draw(p)
+    await expect(p.getByText('Save failed')).toBeVisible()
+    await button(p, 'New canvas').click()
+    await make(p, 'Second', '777')
+    await expect(p.locator('canvas')).toHaveAttribute('width', '777')
+    await expect(p.getByRole('dialog')).toHaveCount(0)
+    await expect(tabs(p)).toContainText('First')
+    // Settings that were used do not come back.
+    await button(p, 'New canvas').click()
+    await expect(field(p, 'Project name')).toHaveValue('Untitled illustration')
+    await field(p, 'Project name').fill('Dismissed')
+    await p.keyboard.press('Escape')
+    await button(p, 'New canvas').click()
+    await expect(field(p, 'Project name')).toHaveValue('Untitled illustration')
+  })
 
   test('storage failures before and after the new canvas opens', async ({
     page: p,
@@ -698,18 +644,16 @@ test.describe('cancelled and failed creation', () => {
         return real.apply(this, args)
       }
     })
-    // The open project cannot be saved, so it is not left.
+    // The open project cannot be saved. It stays open and holds nothing up.
     await draw(p)
     await button(p, 'New canvas').click()
-    await make(p, 'Second', '64')
-    await expect(p.getByRole('dialog').getByRole('alert')).toContainText(
-      'storage full',
-    )
-    await expect(p.locator('canvas')).toHaveAttribute('width', '320')
-    await p.keyboard.press('Escape')
+    await make(p, 'Between', '128')
+    await expect(p.getByRole('dialog')).toHaveCount(0)
+    await expect(p.locator('canvas')).toHaveAttribute('width', '128')
     await p.evaluate(() =>
       (window as unknown as { repair: () => void }).repair(),
     )
+    await tabs(p).getByRole('button', { name: 'First', exact: true }).click()
     await draw(p)
     await expect(p.getByText('Saved locally')).toBeVisible()
     // Nothing is left to save, but the first save of the new one fails.
@@ -818,7 +762,7 @@ test.describe('on a device with little memory', () => {
     // Fits next to a project with one layer, not with two.
     await field(p, 'Width').fill('2200')
     await field(p, 'Height').fill('2150')
-    await expect(alert).toContainText('with the open project loaded')
+    await expect(alert).toContainText('1 document is open')
     await expect(create(p)).toBeDisabled()
     // The dialog covers the panel, so its button is pressed from script.
     const press = (title: string) =>
@@ -828,7 +772,7 @@ test.describe('on a device with little memory', () => {
     await expect(alert).toHaveCount(0)
     await expect(create(p)).toBeEnabled()
     await press('Add layer')
-    await expect(alert).toContainText('with the open project loaded')
+    await expect(alert).toContainText('1 document is open')
     await expect(create(p)).toBeDisabled()
   })
 })

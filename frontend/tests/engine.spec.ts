@@ -140,6 +140,15 @@ async function importFile(p: Page, name: string, data: Buffer) {
     .setInputFiles({ name, mimeType: 'application/zip', buffer: data })
 }
 
+async function importFromLibrary(p: Page, data: Buffer) {
+  await button(p, 'Import').click()
+  await p.locator('input[type=file]').setInputFiles({
+    name: 'big.inkproj',
+    mimeType: 'application/zip',
+    buffer: data,
+  })
+}
+
 function project(width: number, height: number, layers: number, png = '') {
   return {
     version: 1,
@@ -347,20 +356,29 @@ test.describe('memory budget', () => {
     const before = await rows(p)
     const big = pack(project(2048, 2048, 3))
     const questions: string[] = []
+    // Next to another document it is refused without a question.
+    await importFile(p, 'big.inkproj', big)
+    await expect(p.getByRole('alert')).toContainText(
+      '1 document is open. Close it and try again.',
+    )
+    expect(await rows(p)).toEqual(before)
+    await p.keyboard.press('Escape')
+    await title(p, 'Close ' + (await currentId(p))).click()
+    await expect(canvas(p)).toBeHidden()
     p.once('dialog', (d) => {
       questions.push(d.message())
       void d.dismiss()
     })
-    await importFile(p, 'big.inkproj', big)
+    await importFromLibrary(p, big)
     await expect.poll(() => questions.length).toBe(1)
-    await expect(canvas(p)).toHaveAttribute('width', '1280')
+    await expect(canvas(p)).toBeHidden()
     expect(await rows(p)).toEqual(before)
     await p.keyboard.press('Escape')
     p.once('dialog', (d) => {
       questions.push(d.message())
       void d.accept()
     })
-    await importFile(p, 'big.inkproj', big)
+    await importFromLibrary(p, big)
     await expect(canvas(p)).toHaveAttribute('width', '2048')
     expect(questions).toHaveLength(2)
     expect(questions[1]).toMatch(

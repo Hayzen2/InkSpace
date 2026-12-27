@@ -84,7 +84,7 @@ describe('DrawingEngine structure', () => {
     stroke(t)
     const { layers } = t.engine.serialize()
     const live = t.rasters.live
-    t.engine.becomeCopy('b', 'Project a copy')
+    t.engine.activeDocument!.becomeCopy('b', 'Project a copy')
     expect(t.engine.serialize()).toMatchObject({
       id: 'b',
       title: 'Project a copy',

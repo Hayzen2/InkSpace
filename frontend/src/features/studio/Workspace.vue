@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   Brush,
   Download,
@@ -19,12 +19,12 @@ import {
   Scan,
   Undo2,
   Wind,
-  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-vue-next'
 import {
   activeDialog,
+  activeDocument,
   binding,
   busy,
   cloudStatus,
@@ -36,21 +36,20 @@ import {
   sessionChanges,
 } from '../../session/studio-session'
 import { inspectorOnLeft } from '../../shared/preferences'
+import type { WorkspaceDocument } from '../../session/workspace-document'
+import DocumentTabs from './DocumentTabs.vue'
 import Inspector from './Inspector.vue'
 import { useCanvasInput } from './canvas-input'
 import { createShortcuts } from './keyboard-shortcuts'
 import { startEngine, stopEngine } from './start-engine'
 import { useToolSettings } from './tool-settings-store'
 
-const props = defineProps<{
-  tabs: { id: string; title: string }[]
-  visible: boolean
-}>()
+const props = defineProps<{ visible: boolean }>()
 const emit = defineEmits<{
-  switch: [id: string]
+  activate: [document: WorkspaceDocument]
+  close: [document: WorkspaceDocument]
   export: []
   conflict: []
-  close: [id: string]
 }>()
 
 const tools = {
@@ -67,20 +66,28 @@ const tools = {
 const settings = useToolSettings()
 const viewport = ref<HTMLElement>()
 const canvas = ref<HTMLCanvasElement>()
+const tabs = ref<InstanceType<typeof DocumentTabs>>()
 const canvasMode = ref(false)
 const brushEngine = ref('Canvas 2D')
-const input = useCanvasInput(viewport)
+const input = useCanvasInput(viewport, () => {
+  // On narrow screens it would hide the new document.
+  if (narrow.value) inspectorOpen.value = false
+})
 const handleShortcut = createShortcuts(input, canvasMode, () => emit('export'))
 
 const cursors: Partial<Record<string, string>> = {
   hand: 'grab',
   zoom: 'zoom-in',
 }
-const canvasStyle = computed(() => ({
-  width: ((documentMeta.value?.width || 1) * settings.zoom) / 100 + 'px',
-  transform: `translate(${input.x.value}px,${input.y.value}px)`,
-  cursor: cursors[settings.tool] ?? 'crosshair',
-}))
+const zoom = computed(() => activeDocument.value?.view.zoom ?? 100)
+const canvasStyle = computed(() => {
+  const { x, y } = activeDocument.value?.view ?? { x: 0, y: 0 }
+  return {
+    width: ((documentMeta.value?.width || 1) * zoom.value) / 100 + 'px',
+    transform: `translate(${x}px,${y}px)`,
+    cursor: cursors[settings.tool] ?? 'crosshair',
+  }
+})
 const history = computed(() => {
   void revision.value
   void sessionChanges.value
@@ -89,16 +96,6 @@ const history = computed(() => {
     canRedo: engine.value?.canRedo(),
   }
 })
-
-const tabStrip = ref<HTMLElement>()
-watch(
-  () => [documentMeta.value?.id, props.visible, props.tabs.length],
-  () =>
-    tabStrip.value
-      ?.querySelector('.current')
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
-  { flush: 'post' },
-)
 
 type PanelName = InstanceType<typeof Inspector>['$props']['panel']
 const panel = ref<PanelName>('Layers')
@@ -136,12 +133,7 @@ watch(activeDialog, () => input.finish())
 
 defineExpose({
   finish: input.finish,
-  async fit() {
-    if (narrow.value) inspectorOpen.value = false
-    await nextTick()
-    // The viewport reports its new size only after the next frame.
-    requestAnimationFrame(() => requestAnimationFrame(input.fit))
-  },
+  focusActiveTab: () => tabs.value?.focusActive(),
 })
 </script>
 
@@ -155,28 +147,12 @@ defineExpose({
       <button title="Studio menu" @click="activeDialog = 'Studio menu'">
         <img src="/ink.svg" alt="" /><Menu />
       </button>
-      <nav ref="tabStrip" class="tabs" aria-label="Open documents">
-        <div
-          v-for="tab in tabs"
-          :key="tab.id"
-          :class="{ current: tab.id === documentMeta?.id }"
-        >
-          <button
-            @click="emit('switch', tab.id)"
-            :title="tab.title"
-            :aria-pressed="tab.id === documentMeta?.id"
-          >
-            <span>{{ tab.title }}</span></button
-          ><button
-            :aria-label="'Close ' + tab.title"
-            class="tab-close"
-            :title="'Close ' + tab.title"
-            @click="emit('close', tab.id)"
-          >
-            <X />
-          </button>
-        </div>
-      </nav>
+      <DocumentTabs
+        ref="tabs"
+        :visible="visible"
+        @activate="emit('activate', $event)"
+        @close="emit('close', $event)"
+      />
       <button
         class="desktop"
         title="New canvas"
@@ -279,9 +255,7 @@ defineExpose({
         @pointerup="input.up"
         @lostpointercapture.self="input.up"
         @pointercancel="input.up"
-        @wheel.prevent="
-          input.zoom(settings.zoom * ($event.deltaY > 0 ? 0.9 : 1.1))
-        "
+        @wheel.prevent="input.zoomBy($event.deltaY > 0 ? 0.9 : 1.1)"
       >
         <canvas ref="canvas" aria-label="Artwork" :style="canvasStyle" />
       </div>
@@ -307,10 +281,10 @@ defineExpose({
       <span class="desktop"
         >{{ documentMeta?.width }} × {{ documentMeta?.height }} px ·
         {{ settings.tool }} · {{ brushEngine }}</span
-      ><button title="Zoom out" @click="input.zoom(settings.zoom * 0.8)">
+      ><button title="Zoom out" @click="input.zoomBy(0.8)">
         <ZoomOut /></button
-      ><output>{{ settings.zoom }}%</output
-      ><button title="Zoom in" @click="input.zoom(settings.zoom * 1.25)">
+      ><output>{{ zoom }}%</output
+      ><button title="Zoom in" @click="input.zoomBy(1.25)">
         <ZoomIn /></button
       ><button title="Fit canvas" @click="input.fit"><Scan /></button
       ><span class="end" role="status"

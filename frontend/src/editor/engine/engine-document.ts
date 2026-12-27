@@ -4,7 +4,11 @@ import type {
   DocumentState,
 } from '../document/document-state'
 import type { DrawingDocument } from '../document/drawing-document'
-import { encodeLayer, knownEncoding } from '../raster/layer-image'
+import {
+  encodeLayer,
+  knownEncoding,
+  markLayerChanged,
+} from '../raster/layer-image'
 import type { RasterFactory } from '../raster/raster-factory'
 import { DocumentPreviews } from '../rendering/document-previews'
 import { toDrawingDocument } from './document-conversion'
@@ -110,7 +114,10 @@ export class EngineDocument {
   release() {
     if (this._closed) return
     this._closed = true
-    for (const layer of this.content.layers) layer.raster.release()
+    for (const { raster } of this.content.layers) {
+      markLayerChanged(raster)
+      raster.release()
+    }
     this.previews.clear()
     this.history.clear()
   }

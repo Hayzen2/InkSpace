@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { pngUrl } from '../src/persistence/test-support/project-samples'
 import {
+  countKept,
   countWork,
   holdImage,
   markCards,
@@ -389,6 +390,22 @@ test.describe('thumbnails', () => {
     expect(used).not.toHaveProperty('writes')
   })
 
+  // Resolves when every change that was requested before has ended.
+  const changesEnded = (p: Page) =>
+    p.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const open = indexedDB.open('inkspace-local')
+          open.onsuccess = () => {
+            const tx = open.result.transaction('entries', 'readwrite')
+            tx.objectStore('entries').get('x')
+            tx.oncomplete = () => {
+              open.result.close()
+              resolve()
+            }
+          }
+        }),
+    )
   const meanwhile: Record<string, (p: Page) => Promise<unknown>> = {
     'another project is opened': async (p) => {
       await menu(p, 'Library')
@@ -396,13 +413,13 @@ test.describe('thumbnails', () => {
       await expect(title(p, 'Close other')).toBeVisible()
       await isSaved(p)
     },
-    'the document is left': async (p) => {
+    'the library is shown': async (p) => {
       await menu(p, 'Library')
       await expect(card(p, 'broken')).toBeVisible()
     },
   }
   for (const [name, happen] of Object.entries(meanwhile))
-    test(`are not repaired when ${name} before the picture is taken`, async ({
+    test(`are repaired for their own project when ${name} meanwhile`, async ({
       page: p,
       context,
     }) => {
@@ -410,33 +427,42 @@ test.describe('thumbnails', () => {
         fullRow('broken', { preview: damaged }),
         fullRow('other', {}, { background: '#ff0000' }),
       ])
-      const before = await storedProjects(tool)
+      const [broken, other] = await storedProjects(tool)
       await openLibrary(p)
       const check = await holdImage(p, ',AAAA')
       await openCard(p, 'broken')
       await check.asked()
       await happen(p)
       await check.release()
-      // A repair would write before this change of the same store.
-      await p.evaluate(
-        () => new Promise((done) => requestAnimationFrame(() => done(null))),
-      )
-      await p.evaluate(
-        () =>
-          new Promise<void>((resolve) => {
-            const open = indexedDB.open('inkspace-local')
-            open.onsuccess = () => {
-              const tx = open.result.transaction('entries', 'readwrite')
-              tx.objectStore('entries').get('x')
-              tx.oncomplete = () => {
-                open.result.close()
-                resolve()
-              }
-            }
-          }),
-      )
-      expect(await storedProjects(tool)).toEqual(before)
+      await expect
+        .poll(async () => (await storedProjects(tool))[0].preview)
+        .toMatch(/^data:image\/jpeg;base64,.{100}/)
+      const after = await storedProjects(tool)
+      expect(after[0]).toEqual({ ...broken, preview: after[0].preview })
+      expect(after[1]).toEqual(other)
+      expect(after[0].preview).not.toBe(other.preview)
     })
+
+  test('are not repaired when the document is closed before the picture is taken', async ({
+    page: p,
+    context,
+  }) => {
+    const tool = await seed(context, [fullRow('broken', { preview: damaged })])
+    const before = await storedProjects(tool)
+    await openLibrary(p)
+    const check = await holdImage(p, ',AAAA')
+    await openCard(p, 'broken')
+    await check.asked()
+    await title(p, 'Close broken').click()
+    await expect(card(p, 'broken')).toBeVisible()
+    await check.release()
+    // A repair would write before this change of the same store.
+    await p.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => done(null))),
+    )
+    await changesEnded(p)
+    expect(await storedProjects(tool)).toEqual(before)
+  })
 
   test('drawing or renaming during the check stores the new picture only', async ({
     page: p,
@@ -588,48 +614,7 @@ test.describe('opening', () => {
     context,
   }) => {
     await seed(context, [fullRow('a'), row('b')])
-    await p.addInitScript(() => {
-      const kept = { listeners: 0, urls: 0 }
-      Object.assign(window, { kept })
-      // Code may also remove listeners that were never added.
-      const active = new Map<object, Set<string>>()
-      const numbers = new Map<unknown, number>()
-      const keyOf = ([type, listener]: unknown[]) => {
-        if (!numbers.has(listener)) numbers.set(listener, numbers.size)
-        return `${type} ${numbers.get(listener)}`
-      }
-      const count = () =>
-        (kept.listeners = [...active.values()].reduce((n, s) => n + s.size, 0))
-      for (const target of [window, document, BroadcastChannel.prototype]) {
-        const { addEventListener, removeEventListener } = target
-        target.addEventListener = function (...args: unknown[]) {
-          const owner = this ?? target
-          active.set(owner, (active.get(owner) ?? new Set()).add(keyOf(args)))
-          count()
-          return Reflect.apply(addEventListener, owner, args)
-        }
-        target.removeEventListener = function (...args: unknown[]) {
-          const owner = this ?? target
-          active.get(owner)?.delete(keyOf(args))
-          count()
-          return Reflect.apply(removeEventListener, owner, args)
-        }
-      }
-      const { createObjectURL, revokeObjectURL } = URL
-      URL.createObjectURL = (...args) => {
-        kept.urls++
-        return createObjectURL.apply(URL, args)
-      }
-      URL.revokeObjectURL = (...args) => {
-        kept.urls--
-        return revokeObjectURL.apply(URL, args)
-      }
-    })
-    const kept = () =>
-      p.evaluate(() => ({
-        ...(window as unknown as { kept: Record<string, number> }).kept,
-        canvases: document.querySelectorAll('canvas').length,
-      }))
+    const kept = await countKept(p)
     const visit = async () => {
       await openCard(p, 'a')
       await isSaved(p)

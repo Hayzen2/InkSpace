@@ -4,13 +4,16 @@ import {
   packProject,
 } from '../persistence/project-archive'
 import { projectFilename } from '../persistence/project-filename'
+import { noteOwner, sameContent, type Owner } from '../session/document-owner'
+import { savePreparation } from '../session/save-preparation'
 import {
   activeDialog,
-  documentMeta,
   engine,
-  mayBeDamaged,
+  memory,
   notify,
+  textLength,
 } from '../session/studio-session'
+import type { WorkspaceDocument } from '../session/workspace-document'
 import { download } from '../shared/download'
 
 // An export can also start from a dialog that must stay open, such as the one shown
@@ -19,39 +22,69 @@ function closeExportDialog() {
   if (activeDialog.value === 'Export artwork') activeDialog.value = ''
 }
 
-// Downloads of the open document. They never change its save status.
+// Downloads of an open document. They never change its save status.
 export function useExport(studio: () => { finish(): void } | undefined) {
   // Packed once, so an emergency download holds the moment the user exported.
-  const tooLarge = shallowRef<{ file: Blob; title: string } | null>(null)
+  const tooLarge = shallowRef<{
+    file: Blob
+    title: string
+    document: WorkspaceDocument
+  } | null>(null)
 
-  async function downloadPNG() {
+  async function downloadPNG(document: WorkspaceDocument) {
     try {
       studio()?.finish()
-      const { title } = documentMeta.value!
-      download(await engine.value!.exportPNG(), projectFilename(title, 'png'))
+      const { title } = document.meta
+      const picture = await engine.value!.exportPNG()
+      if (document.editor.closed) return
+      download(picture, projectFilename(title, 'png'))
       closeExportDialog()
     } catch (error) {
       notify(error)
     }
   }
 
-  async function downloadProject() {
+  // The latest download of each document. Choosing it again for the same content adds
+  // no work.
+  const running = new WeakMap<
+    WorkspaceDocument,
+    { owner: Owner; done: Promise<void> }
+  >()
+  function downloadProject(document: WorkspaceDocument): Promise<void> {
+    studio()?.finish()
+    const same = running.get(document)
+    if (same && sameContent(same.owner)) return same.done
+    const own = { owner: noteOwner(document), done: packAndDownload(document) }
+    running.set(document, own)
+    void own.done.finally(() => {
+      if (running.get(document) === own) running.delete(document)
+    })
+    return own.done
+  }
+
+  async function packAndDownload(document: WorkspaceDocument) {
+    const { editor } = document
     try {
-      const open = engine.value!
-      const session = open.session()
-      const isOpen = () => !open.disposed && open.session() === session
-      // Ends a stroke, and waits for an undo or redo.
-      do {
+      // Waits for an undo or redo.
+      while (!editor.closed && editor.busy) {
+        await editor.whenIdle()
         studio()?.finish()
-        await open.whenIdle()
-      } while (isOpen() && open.state() !== 'idle')
-      if (!isOpen()) return
-      const data = open.serialize()
-      const damaged = mayBeDamaged.value
-      const { file, reopenable } = await packProject(data)
-      if (!isOpen()) return
+      }
+      if (editor.closed) return
+      // Taken now: the user chose this moment, and packing may have to wait.
+      const data = editor.serialize()
+      const { damaged } = document
+      const packed = await savePreparation.run(async () =>
+        editor.closed
+          ? null
+          : memory.whileHolding('archives', textLength(data), () =>
+              packProject(data),
+            ),
+      )
+      if (!packed || editor.closed) return
+      const { file, reopenable } = packed
       if (!reopenable) {
-        tooLarge.value = { file, title: data.title }
+        tooLarge.value = { file, title: data.title, document }
         closeExportDialog()
         return
       }

@@ -14,6 +14,8 @@ import { flushPromises } from '../../test-support/scheduling'
 import { seeded } from '../../test-support/seeded-random'
 import { wasmBrush } from '../../brush/wasm-brush'
 import type { DrawingDocument } from '../../document/drawing-document'
+import { knownEncoding } from '../../raster/layer-image'
+import type { RasterSurface } from '../../raster/raster-factory'
 import type { EngineDocument } from '../engine-document'
 
 const LAYER = W * H * 4
@@ -253,6 +255,19 @@ describe('showing another document', () => {
 })
 
 describe('closing a document', () => {
+  it('forgets the pictures of its layers', async () => {
+    const t = setup()
+    const a = await add(t, project('a', ['#ff0000']))
+    const { raster } = a.content.layers[0]
+    // A released raster no longer gives access to its canvas.
+    const { canvas } = raster
+    const known = () => knownEncoding({ canvas } as RasterSurface)
+    a.serialize()
+    expect(known()).toBeTruthy()
+    t.engine.close(a)
+    expect(known()).toBeUndefined()
+  })
+
   it('that is not shown releases only its own rasters', async () => {
     const t = setup()
     const a = await add(t, project('a', ['', '']))

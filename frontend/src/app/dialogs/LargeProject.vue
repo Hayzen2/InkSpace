@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { notice } from '../../session/studio-session'
 
+// Only the document on the canvas can be exported as a picture.
+defineProps<{ active: boolean }>()
 const emit = defineEmits<{ png: []; recovery: []; close: [] }>()
 
 function downloadRecovery() {
@@ -27,7 +29,7 @@ function downloadRecovery() {
     <button class="primary" autofocus @click="emit('close')">
       Back to the document
     </button>
-    <button @click="emit('png')">Download PNG</button>
+    <button v-if="active" @click="emit('png')">Download PNG</button>
     <button @click="downloadRecovery">Download recovery file</button>
   </nav>
 </template>

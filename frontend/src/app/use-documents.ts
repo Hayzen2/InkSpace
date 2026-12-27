@@ -1,53 +1,46 @@
-import { ref, shallowRef, type Ref } from 'vue'
+import { shallowRef, type Ref } from 'vue'
 import {
   blankDocument,
   withoutCloudLink,
   type DrawingDocument,
   type NewCanvasRequest,
 } from '../editor/document/drawing-document'
-import { shownTitle } from '../features/library/project-title'
+import type { EngineDocument } from '../editor/engine/engine-document'
 import type { useLibrary } from '../features/library/use-library'
 import { readProject, type Concern } from '../persistence/project-reader'
 import type { ProjectEntry } from '../persistence/project-storage'
 import { services, type Item } from '../services'
+import { noteOwner, sameContent } from '../session/document-owner'
+import { explainRefusal } from '../session/memory-refusal'
 import { ENGINE_MISSING_MESSAGE, openInEditor } from '../session/open-document'
 import type { Current, OpenRequest } from '../session/open-requests'
 import {
   activeDialog,
-  binding,
-  bindOpenDocument,
-  busy,
-  cloudStatus,
-  documentChanged,
-  documentMeta,
+  activeDocument,
+  createDocument,
   engine,
+  memory,
   notify,
   openRequests,
-  repairThumbnail,
-  save,
-  saveAsCopy,
+  versionCheck,
+  workspace,
 } from '../session/studio-session'
-import { autosaveEnabled } from '../shared/preferences'
+import { bytesOf, type WorkspaceDocument } from '../session/workspace-document'
+import { shownTitle } from '../shared/shown-title'
 import {
   copyQuestion,
   openStoredProject,
   ProjectMissingError,
   readStoredProject,
 } from './stored-projects'
-import { leaveOpenDocument } from './use-leaving'
 
 // Storage that takes longer to open a project is shown as slow, with a way out.
 const SLOW_OPEN_MS = 4000
 
 export type Page = 'Home' | 'Library' | 'Studio'
-export interface DocumentTab {
-  id: string
-  title: string
-}
 interface Studio {
-  // Ends a stroke that is still being drawn.
+  // Ends a stroke that is still being drawn, and lets go of the pointers.
   finish(): void
-  fit(): Promise<void>
 }
 
 // Imports and copies never replace the project they come from.
@@ -55,82 +48,104 @@ function asNewProject(document: DrawingDocument): DrawingDocument {
   return { ...withoutCloudLink(document), id: crypto.randomUUID() }
 }
 
-// Every way to open a document in the studio, and the tabs of open documents.
+// Saving encodes changed layers, which would hold up the picture of the document that
+// was just chosen. A hidden page paints nothing, and saves by itself.
+export function saveAfterPaint(document: WorkspaceDocument | null) {
+  if (document) requestAnimationFrame(() => setTimeout(document.autosave))
+}
+
+// Every way to open a document in the studio, and to go from one to another.
 export function useDocuments(
   page: Ref<Page>,
   studio: () => Studio | undefined,
   library: Pick<ReturnType<typeof useLibrary>, 'applyDeletion'>,
 ) {
-  const tabs = ref<DocumentTab[]>([])
   // The request that waits for slow storage.
   const slowOpen = shallowRef<OpenRequest | null>(null)
+  let newerVersion: OpenRequest | null = null
 
-  function removeTab(id: string) {
-    tabs.value = tabs.value.filter((tab) => tab.id !== id)
-  }
-  function renameTab(id: string | undefined, title: string) {
-    const tab = tabs.value.find((tab) => tab.id === id)
-    if (tab) tab.title = title
-  }
-
-  // The document on screen keeps its tab and name when its stored project changes. Its
-  // next save is refused, and its work can still be kept.
-  const isOnScreen = (id: string) =>
-    !!binding.value?.open && binding.value.projectId === id
-
-  // Stores the open document as a new project, and continues in that one.
-  async function continueAsCopy() {
-    const { id } = documentMeta.value!
-    const outcome = await saveAsCopy()
-    if (outcome === 'copied') {
-      const meta = documentMeta.value!
-      const tab = tabs.value.find((tab) => tab.id === id)
-      if (tab) Object.assign(tab, { id: meta.id, title: meta.title })
-      cloudStatus.value = 'Local only'
-    }
-    return outcome
-  }
-
-  async function showOpened(stored: ProjectEntry | null) {
-    const meta = engine.value!.meta()!
-    documentMeta.value = meta
-    bindOpenDocument(stored)
-    if (tabs.value.some((tab) => tab.id === meta.id))
-      renameTab(meta.id, meta.title)
-    else tabs.value.push({ id: meta.id, title: meta.title })
+  function showStudio() {
     page.value = 'Studio'
     activeDialog.value = ''
     slowOpen.value = null
-    cloudStatus.value = 'Local only'
-    if (!stored) {
-      documentChanged()
-      if (autosaveEnabled.value) void save().catch(notify)
+  }
+
+  // Runs in the step in which the engine shows the new document.
+  function addOpened(
+    editor: EngineDocument,
+    stored: ProjectEntry | null,
+    replaced?: WorkspaceDocument,
+  ) {
+    const previous = activeDocument.value
+    const same = workspace.byProject(editor.meta().id)
+    if (same && same !== replaced) {
+      // A copy took this project meanwhile, and a project is open only once.
+      engine.value!.close(editor, same.editor)
+      workspace.activate(same)
+    } else {
+      const opened = createDocument(editor, stored, replaced?.key)
+      if (replaced) workspace.replace(replaced, opened)
+      else workspace.add(opened)
+      if (stored) void opened.repairThumbnail(stored)
+      else opened.autosave()
     }
-    // Before anything is awaited, so it knows the document as it was opened.
-    if (stored) void repairThumbnail(stored)
-    await studio()?.fit()
+    showStudio()
+    if (previous !== replaced) saveAfterPaint(previous)
   }
 
   // `stored` is the project this browser already has exactly as it is opened.
-  function open(
+  async function open(
     data: DrawingDocument,
     stored: ProjectEntry | null,
     current: Current,
-    options: { growth?: boolean; discardCurrent?: boolean } = {},
+    options: {
+      growth?: boolean
+      replaced?: WorkspaceDocument
+      // The open document it was made of.
+      source?: WorkspaceDocument
+      mayShow?: () => void
+    } = {},
   ) {
+    const { growth, replaced, source, mayShow } = options
     studio()?.finish()
-    return openInEditor(
-      {
-        engine: engine.value,
-        saveCurrent: async () =>
-          options.discardCurrent || leaveOpenDocument(current),
-        confirm: (question) => confirm(question),
-        commit: () => showOpened(stored),
-      },
-      data,
-      current,
-      options,
+    await fitting(
+      data.title,
+      () =>
+        openInEditor(
+          {
+            engine: engine.value,
+            hasOthers: () => othersThan(replaced) > 0,
+            confirm: (question) => confirm(question),
+            mayShow,
+            commit: (editor) => addOpened(editor, stored, replaced),
+          },
+          data,
+          current,
+          { growth, replaces: !!replaced },
+        ),
+      { growth, needed: replaced ?? source },
     )
+  }
+
+  const othersThan = (replaced?: WorkspaceDocument) =>
+    workspace.documents.value.filter((document) => document !== replaced).length
+  // Says that closing documents helps, if something does not fit beside them.
+  async function fitting<T>(
+    title: string,
+    work: () => T | Promise<T>,
+    // `needed` cannot be closed to make room.
+    { growth, needed }: { growth?: boolean; needed?: WorkspaceDocument },
+  ): Promise<T> {
+    try {
+      return await work()
+    } catch (error) {
+      const documents = {
+        open: workspace.documents.value.length,
+        closable: othersThan(needed),
+        kept: growth ? (needed ? bytesOf(needed) : 0) : undefined,
+      }
+      throw explainRefusal(error, documents, title)
+    }
   }
 
   // Null when a newer request took over while waiting.
@@ -142,6 +157,30 @@ export function useDocuments(
     return current() ? ready : null
   }
 
+  // Shows a document that is already open. Nothing is read, decoded or saved first.
+  async function activate(document: WorkspaceDocument) {
+    if (document === activeDocument.value && page.value === 'Studio') {
+      // Choosing the open document while another one is loading cancels that load.
+      openRequests.replace()
+      activeDialog.value = ''
+      return
+    }
+    await openRequests.run(
+      async (current) => {
+        if (!(await readyEngine(current)) || !workspace.has(document)) return
+        const previous = activeDocument.value
+        if (document !== previous) {
+          workspace.activate(document)
+          saveAfterPaint(previous)
+        }
+        current.committed()
+        showStudio()
+        versionCheck.check(document)
+      },
+      { switching: true },
+    )
+  }
+
   // The caller gets the request, so it can cancel exactly this creation and show
   // its failure in the right place.
   function create(settings: NewCanvasRequest): OpenRequest {
@@ -149,8 +188,17 @@ export function useDocuments(
       const ready = await readyEngine(current)
       if (!ready) return
       // Refuse before the document is built.
-      const { width, height } = settings
-      ready.checkCapacity({ kind: 'new', next: { width, height, layers: 1 } })
+      const { width, height, title } = settings
+      await fitting(
+        title,
+        () =>
+          ready.checkCapacity({
+            kind: 'new',
+            next: { width, height, layers: 1 },
+          }),
+        { growth: true },
+      )
+      if (!current()) return
       await open(blankDocument(settings), null, current, { growth: true })
     })
   }
@@ -166,53 +214,69 @@ export function useDocuments(
     if (outcome.kind === 'failed') notify(outcome.error)
   }
 
-  function openResizedCopy(title: string, width: number, height: number) {
+  function openResizedCopy(
+    document: WorkspaceDocument,
+    title: string,
+    width: number,
+    height: number,
+  ) {
     void openRequests.run(async (current) => {
       const ready = await readyEngine(current)
-      if (!ready) return
+      if (!ready || !workspace.has(document)) return
+      const { editor, meta } = document
       // Refuse before the current layers are encoded.
-      const layers = ready.list().length
-      ready.checkCapacity({
-        kind: 'resize',
-        current: { width: ready.width, height: ready.height, layers },
-        next: { width, height, layers },
-      })
+      const layers = editor.content.layers.length
+      await fitting(
+        title,
+        () =>
+          ready.checkCapacity({
+            kind: 'resize',
+            current: { width: meta.width, height: meta.height, layers },
+            next: { width, height, layers },
+          }),
+        { growth: true, needed: document },
+      )
+      if (!current()) return
       const copy = {
-        ...ready.serialize(),
+        ...editor.serialize(),
         id: crypto.randomUUID(),
         cloudId: undefined,
         title,
         width,
         height,
       }
-      await open(copy, null, current, { growth: true })
+      await open(copy, null, current, { growth: true, source: document })
     })
   }
 
-  // Can be cancelled when storage is slow to answer.
+  // Reads a stored project. Can be cancelled when storage is slow to answer.
   async function openStored(
     item: Pick<Item, 'id' | 'revision' | 'title'>,
-    options: { discardCurrent?: boolean } = {},
+    show: (
+      stored: Awaited<ReturnType<typeof openStoredProject>>,
+      current: Current,
+    ) => Promise<void> | void,
+    started?: (request: OpenRequest) => void,
   ) {
     const request = openRequests.start(async (current) => {
       studio()?.finish()
       const slow = setTimeout(() => (slowOpen.value = request), SLOW_OPEN_MS)
-      const { document, entry, concerns } = await readStoredProject(item)
-        .then((stored) => openStoredProject(stored, current))
-        .finally(() => {
-          clearTimeout(slow)
-          if (slowOpen.value === request) slowOpen.value = null
-        })
-      if (!current()) return
-      if (!concerns.length) return open(document, entry, current, options)
-      if (!confirm(copyQuestion(concerns))) return
-      await open(asNewProject(document), null, current, options)
+      const read = readStoredProject(item).then((stored) =>
+        memory.whileHolding('opening', stored.file.size, () =>
+          openStoredProject(stored, current),
+        ),
+      )
+      const stored = await read.finally(() => {
+        clearTimeout(slow)
+        if (slowOpen.value === request) slowOpen.value = null
+      })
+      if (current()) await show(stored, current)
     })
+    started?.(request)
     const outcome = await request.done
     if (outcome.kind !== 'failed') return
     if (outcome.error instanceof ProjectMissingError) {
       library.applyDeletion(item.id)
-      if (!isOnScreen(item.id)) removeTab(item.id)
       notify(`“${shownTitle(item.title)}” is no longer in this browser.`)
     } else notify(outcome.error)
   }
@@ -221,17 +285,64 @@ export function useDocuments(
     slowOpen.value = null
   }
 
-  function openItem(item: Item) {
-    if (item.source === 'Local') return openStored(item)
-    return openRequests.run(async (current) => {
-      const data = await services.projects.open(item)
-      if (current()) await open(data, null, current)
-    })
+  async function openAsCopy(
+    document: DrawingDocument,
+    concerns: Concern[],
+    current: Current,
+  ) {
+    if (confirm(copyQuestion(concerns)))
+      await open(asNewProject(document), null, current)
   }
 
-  // Replaces the open document by the stored project, giving up its changes.
-  function openOtherVersion() {
-    return openStored(binding.value!.current!, { discardCurrent: true })
+  function openItem(item: Item) {
+    if (item.source !== 'Local')
+      return openRequests.run(async (current) => {
+        const data = await services.projects.open(item)
+        if (current()) await open(data, null, current)
+      })
+    // Its unsaved work and undo steps are in memory, not in the library.
+    const document = workspace.byProject(item.id)
+    if (document) return activate(document)
+    return openStored(item, ({ document, entry, concerns }, current) =>
+      concerns.length
+        ? openAsCopy(document, concerns, current)
+        : open(document, entry, current),
+    )
+  }
+
+  // Replaces a document by what another tab stored, after the user agreed to lose
+  // what is here. Until the newer version is ready, nothing is lost.
+  async function openNewerVersion(replaced: WorkspaceDocument) {
+    const newer = replaced.binding.current
+    if (!newer) return
+    const lost = replaced.dirty
+      ? 'Your unsaved changes and undo steps here will be lost.'
+      : 'Your undo steps here will be lost.'
+    const title = shownTitle(replaced.meta.title)
+    if (!confirm(`Open the newer version of “${title}”? ${lost}`)) return
+    const agreed = noteOwner(replaced)
+    function mayShow() {
+      if (!sameContent(agreed))
+        throw new Error(
+          'The document here was changed meanwhile, so it was kept.',
+        )
+    }
+    await openStored(
+      newer,
+      async ({ document, entry, concerns }, current) => {
+        if (concerns.length) return openAsCopy(document, concerns, current)
+        await engine.value?.whenIdle()
+        if (!current()) return
+        mayShow()
+        await open(document, entry, current, { replaced, mayShow })
+      },
+      (request) => (newerVersion = request),
+    )
+  }
+  // The user keeps the document here after all.
+  function cancelNewerVersion() {
+    newerVersion?.cancel()
+    newerVersion = null
   }
 
   // The caller shows the questions and failures of this request and can cancel it.
@@ -239,67 +350,31 @@ export function useDocuments(
     file: File,
     acceptCopy: (concerns: Concern[]) => Promise<boolean>,
   ): OpenRequest {
-    return openRequests.start(async (current) => {
-      const { document, concerns } = await readProject(file, current)
-      if (concerns.length && !(await acceptCopy(concerns))) return
-      if (current()) await open(asNewProject(document), null, current)
-    })
+    return openRequests.start((current) =>
+      memory.whileHolding('opening', file.size, async () => {
+        const { document, concerns } = await readProject(file, current)
+        if (concerns.length && !(await acceptCopy(concerns))) return
+        if (current()) await open(asNewProject(document), null, current)
+      }),
+    )
   }
 
-  function switchTo(id: string) {
-    if (id === documentMeta.value?.id && page.value === 'Studio') {
-      // Choosing the open document while another one is loading cancels that load.
-      if (busy.value) void openRequests.run(async () => {})
-      return
-    }
-    const tab = tabs.value.find((tab) => tab.id === id)
-    return openStored({ id, revision: '', title: tab?.title ?? '' })
-  }
-
-  // The tab stays when its document could not be left, for example because saving
-  // failed.
-  async function closeTab(id: string, leaveStudio: () => Promise<void>) {
-    if (busy.value) return
-    // Its id changes when the user keeps the work as a copy while leaving.
-    const closing = tabs.value.find((tab) => tab.id === id)
-    if (!closing) return
-    if (id === documentMeta.value?.id) {
-      const other = tabs.value.find((tab) => tab.id !== id)
-      if (other) {
-        await switchTo(other.id)
-        if (documentMeta.value?.id === closing.id) return
-      } else {
-        await leaveStudio()
-        if (page.value === 'Studio') return
-      }
-    }
-    removeTab(closing.id)
-  }
-
-  function renameOpenDocument(title: string) {
-    if (!title || !engine.value) return
+  function renameDocument(document: WorkspaceDocument, title: string) {
     // The engine reports the change, which also starts the autosave timer.
-    engine.value.updateMeta({ title })
-    documentMeta.value = engine.value.meta()
-    renameTab(documentMeta.value?.id, title)
+    if (title) document.editor.updateMeta({ title })
   }
 
   return {
-    tabs,
-    isOnScreen,
     slowOpen,
     cancelSlowOpen,
-    continueAsCopy,
+    activate,
     create,
     startDrawing,
     openResizedCopy,
     openItem,
-    openOtherVersion,
+    openNewerVersion,
+    cancelNewerVersion,
     openFile,
-    switchTo,
-    closeTab,
-    removeTab,
-    renameTab,
-    renameOpenDocument,
+    renameDocument,
   }
 }

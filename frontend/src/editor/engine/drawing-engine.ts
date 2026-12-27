@@ -382,6 +382,8 @@ export class DrawingEngine {
     options: {
       growth?: boolean
       allowOverBudget?: boolean
+      // Runs right before the new document is shown. Throws to keep everything.
+      mayShow?: () => void
       // The new document is shown, so the open can no longer be cancelled. Runs in
       // the same step. Must not throw.
       onCommitted?: (document: EngineDocument) => void
@@ -427,6 +429,7 @@ export class DrawingEngine {
         ),
         this.host,
       )
+      options.mayShow?.()
       this.attach(document)
       this.inflight = null
       this.sessions++
@@ -566,14 +569,15 @@ export class DrawingEngine {
   }
 
   // An estimate of known memory beside the rasters, for all documents. It is not the
-  // memory of the browser.
-  usage() {
+  // memory of the browser. `snapshots` are the images of running saves.
+  usage(snapshots: string[] = []) {
     const documents = this.documents()
-    const [encodedLayers, history] = countImages(
+    const [encodedLayers, history, notShared] = countImages(
       documents.flatMap((document) => document.encodedLayers()),
       documents.flatMap((document) => document.history.images()),
+      snapshots,
     )
-    return { encodedLayers, history }
+    return { encodedLayers, history, snapshots: notShared }
   }
 
   stats(): EngineStats {
@@ -592,11 +596,6 @@ export class DrawingEngine {
   updateMeta(patch: { title?: string; cloudId?: string | null }) {
     this.allow('property')
     return this.shown.updateMeta(patch)
-  }
-
-  becomeCopy(id: string, title: string) {
-    this.allow('property')
-    this.shown.becomeCopy(id, title)
   }
 
   private updateLayer(id: string, patch: Partial<LayerProps>) {

@@ -31,15 +31,12 @@ let warn: ReturnType<typeof vi.spyOn>
 
 beforeEach(async () => {
   s = await openSession('a')
-  s.state.binding = bindDocument('a', s.engine.session(), entry)
+  s.document.binding = bindDocument('a', s.engine.session(), entry)
   newer = false
   store.mockReset().mockResolvedValue()
   measure.mockClear()
   warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-  repair = createThumbnailRepair({
-    engine: () => s.engine,
-    binding: () => s.state.binding,
-    revision: () => s.state.revision,
+  repair = createThumbnailRepair(s.document, {
     isNewerDatabase: () => newer,
     measure,
     store,
@@ -85,45 +82,46 @@ describe('nothing is stored', () => {
     ['another document was opened', () => s.openAnother('b')],
     [
       'the same project was opened again',
-      () => s.openAnother('a', { id: 'a', revision: 'r1' }),
+      async () => {
+        s.workspace.remove(s.document)
+        await s.open('a')
+      },
     ],
     [
       'the open document was connected to its project again',
-      () => (s.state.binding = bindDocument('a', s.engine.session(), entry)),
+      () => (s.document.binding = bindDocument('a', s.engine.session(), entry)),
     ],
     [
-      'the document was loaded again',
+      'a newer version took its place',
       async () => {
-        const { binding, revision } = s.state
-        await s.openAnother('a', entry)
-        // Only the session of the engine still tells them apart.
-        Object.assign(s.state, { binding, revision })
+        const { binding } = s.document
+        await s.open('a', s.document)
+        // Only the session still tells them apart.
         binding.open = true
       },
     ],
-    ['the document was left', () => (s.state.binding.open = false)],
+    ['the document was left', () => (s.document.binding.open = false)],
     ['something was drawn', () => s.draw()],
     [
       'it was renamed',
       () => {
         s.engine.updateMeta({ title: 'New' })
-        s.changed()
       },
     ],
     [
       'it became a copy',
       () => {
-        s.engine.becomeCopy('copy', 'Copy')
-        s.state.binding = bindDocument('copy', s.engine.session(), {
+        s.document.editor.becomeCopy('copy', 'Copy')
+        s.document.binding = bindDocument('copy', s.engine.session(), {
           id: 'copy',
           revision: 'r9',
         })
       },
     ],
-    ['a save was refused', () => (s.state.binding.refused = true)],
+    ['a save was refused', () => (s.document.binding.refused = true)],
     [
       'a save stored a new revision',
-      () => (s.state.binding.seen = { id: 'a', revision: 'r2' }),
+      () => (s.document.binding.seen = { id: 'a', revision: 'r2' }),
     ],
     ['it may be damaged', () => s.damage()],
     ['the database is newer', () => (newer = true)],
@@ -137,16 +135,16 @@ describe('nothing is stored', () => {
   })
 
   it('for a document that was not opened as this project', async () => {
-    s.state.binding = bindDocument('a', s.engine.session(), null)
+    s.document.binding = bindDocument('a', s.engine.session(), null)
     await repair(entry)
-    s.state.binding = bindDocument('b', s.engine.session(), entry)
+    s.document.binding = bindDocument('b', s.engine.session(), entry)
     await repair(entry)
     expect(measure).not.toHaveBeenCalled()
     expect(store).not.toHaveBeenCalled()
   })
 
   it('after a stroke that was still being drawn', async () => {
-    const preview = vi.spyOn(s.engine, 'preview')
+    const preview = vi.spyOn(s.document.editor, 'preview')
     const done = repair(entry)
     s.engine.begin(pen(2, 2), brush)
     answer(null)
@@ -154,7 +152,6 @@ describe('nothing is stored', () => {
     expect(preview).not.toHaveBeenCalled()
     s.engine.move(pen(5, 3))
     s.engine.end()
-    s.changed()
     await done
     expect(preview).not.toHaveBeenCalled()
     expect(store).not.toHaveBeenCalled()
@@ -162,9 +159,11 @@ describe('nothing is stored', () => {
 })
 
 it('only logs a failure of the picture or of storage', async () => {
-  const preview = vi.spyOn(s.engine, 'preview').mockImplementation(() => {
-    throw new Error('No canvas')
-  })
+  const preview = vi
+    .spyOn(s.document.editor, 'preview')
+    .mockImplementation(() => {
+      throw new Error('No canvas')
+    })
   const missing = { ...entry, preview: undefined }
   await repair(missing)
   expect(store).not.toHaveBeenCalled()
@@ -174,4 +173,13 @@ it('only logs a failure of the picture or of storage', async () => {
   expect(warn).toHaveBeenCalledTimes(2)
   s.draw()
   expect(s.engine.canUndo()).toBe(true)
+})
+
+it('uses its own document while another one is shown', async () => {
+  const done = repair(entry)
+  const own = s.document.editor.preview()
+  await s.open('b', undefined, ['#00ff00'])
+  answer(null)
+  await done
+  expect(store.mock.calls).toEqual([[{ id: 'a', revision: 'r1' }, own]])
 })

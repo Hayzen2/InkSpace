@@ -2,6 +2,7 @@
 import {
   Cloud,
   Download,
+  FileImage,
   FilePlus2,
   FolderOpen,
   House,
@@ -11,11 +12,24 @@ import {
   Scaling,
   Settings,
   Tablet,
+  TriangleAlert,
   UserRound,
 } from 'lucide-vue-next'
-import { documentMeta } from '../../session/studio-session'
+import type { DocumentMeta } from '../../editor/document/document-state'
+import { activeDocument, workspace } from '../../session/studio-session'
+import {
+  markerOf,
+  stateText,
+  type WorkspaceDocument,
+} from '../../session/workspace-document'
+import { shownTitle } from '../../shared/shown-title'
 
-const emit = defineEmits<{ rename: [title: string]; command: [name: string] }>()
+defineProps<{ meta?: DocumentMeta }>()
+const emit = defineEmits<{
+  rename: [title: string]
+  command: [name: string]
+  activate: [document: WorkspaceDocument]
+}>()
 
 const commandGroups = {
   Project: {
@@ -46,17 +60,39 @@ function rename(event: Event) {
 <template>
   <label class="document-name">
     <span
-      >Document title<small v-if="documentMeta"
-        >{{ documentMeta.width }} × {{ documentMeta.height }} px ·
-        {{ documentMeta.dpi ?? 96 }} DPI</small
+      >Document title<small v-if="meta"
+        >{{ meta.width }} × {{ meta.height }} px ·
+        {{ meta.dpi ?? 96 }} DPI</small
       ></span
     >
     <input
       aria-label="Document title"
-      :value="documentMeta?.title"
+      :value="meta?.title"
       maxlength="100"
       @change="rename"
   /></label>
+  <nav
+    v-if="workspace.documents.value.length > 1"
+    class="studio-documents"
+    aria-label="Open documents"
+  >
+    <h3>Open documents</h3>
+    <button
+      v-for="document in workspace.documents.value"
+      :key="document.key"
+      :aria-pressed="document === activeDocument"
+      @click="emit('activate', document)"
+    >
+      <TriangleAlert
+        v-if="markerOf(document) === 'attention'"
+        class="attention"
+        aria-hidden="true"
+      />
+      <FileImage v-else aria-hidden="true" />
+      <span>{{ shownTitle(document.meta.title) }}</span>
+      <small>{{ stateText(document) }}</small>
+    </button>
+  </nav>
   <nav
     class="studio-commands"
     v-for="(commands, group) in commandGroups"

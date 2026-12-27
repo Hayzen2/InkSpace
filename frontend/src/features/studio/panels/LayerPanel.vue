@@ -117,7 +117,7 @@ function merge() {
     </header>
     <label
       >Layer name<input
-        :key="active.id"
+        :key="`${e.session()}-${active.id}`"
         :value="active.name"
         maxlength="100"
         @change="

@@ -186,6 +186,7 @@ describe('memory beside the rasters', () => {
     expect(t.engine.usage()).toEqual({
       encodedLayers: red.length,
       history: 0,
+      snapshots: 0,
     })
     t.engine.setActive('a-L1')
     stroke(t)
@@ -193,6 +194,7 @@ describe('memory beside the rasters', () => {
     expect(t.engine.usage()).toEqual({
       encodedLayers: drawn.length,
       history: red.length,
+      snapshots: 0,
     })
     const undo = t.engine.undo()
     await t.decoder.drain()
@@ -200,6 +202,7 @@ describe('memory beside the rasters', () => {
     expect(t.engine.usage()).toEqual({
       encodedLayers: red.length,
       history: drawn.length,
+      snapshots: 0,
     })
     // Another document adds its own images, and saving adds none.
     await add(t, 'b', ['#00ff00'])
@@ -208,7 +211,11 @@ describe('memory beside the rasters', () => {
     for (const document of t.engine.documents()) document.serialize()
     expect(t.engine.usage()).toEqual(both)
     for (const document of t.engine.documents()) t.engine.close(document)
-    expect(t.engine.usage()).toEqual({ encodedLayers: 0, history: 0 })
+    expect(t.engine.usage()).toEqual({
+      encodedLayers: 0,
+      history: 0,
+      snapshots: 0,
+    })
   })
 
   it('is never given up because time passes', async () => {

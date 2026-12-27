@@ -246,3 +246,49 @@ export function setHidden(p: Page, hidden: boolean) {
     document.dispatchEvent(new Event('visibilitychange'))
   }, hidden)
 }
+
+// Counts listeners, object addresses and canvases that exist, from the next start.
+export async function countKept(p: Page) {
+  await p.addInitScript(() => {
+    const kept = { listeners: 0, urls: 0 }
+    Object.assign(window, { kept })
+    // Code may also remove listeners that were never added.
+    const active = new Map<object, Set<string>>()
+    const numbers = new Map<unknown, number>()
+    const keyOf = ([type, listener]: unknown[]) => {
+      if (!numbers.has(listener)) numbers.set(listener, numbers.size)
+      return `${type} ${numbers.get(listener)}`
+    }
+    const count = () =>
+      (kept.listeners = [...active.values()].reduce((n, s) => n + s.size, 0))
+    for (const target of [window, document, BroadcastChannel.prototype]) {
+      const { addEventListener, removeEventListener } = target
+      target.addEventListener = function (...args: unknown[]) {
+        const owner = this ?? target
+        active.set(owner, (active.get(owner) ?? new Set()).add(keyOf(args)))
+        count()
+        return Reflect.apply(addEventListener, owner, args)
+      }
+      target.removeEventListener = function (...args: unknown[]) {
+        const owner = this ?? target
+        active.get(owner)?.delete(keyOf(args))
+        count()
+        return Reflect.apply(removeEventListener, owner, args)
+      }
+    }
+    const { createObjectURL, revokeObjectURL } = URL
+    URL.createObjectURL = (...args) => {
+      kept.urls++
+      return createObjectURL.apply(URL, args)
+    }
+    URL.revokeObjectURL = (...args) => {
+      kept.urls--
+      return revokeObjectURL.apply(URL, args)
+    }
+  })
+  return () =>
+    p.evaluate(() => ({
+      ...(window as unknown as { kept: Record<string, number> }).kept,
+      canvases: document.querySelectorAll('canvas').length,
+    }))
+}
