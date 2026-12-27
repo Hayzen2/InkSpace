@@ -67,6 +67,15 @@ async function draw(p: Page, from: number[], to: number[]) {
   await p.mouse.up()
 }
 
+async function newCanvas(p: Page, name: string, width: number, height: number) {
+  await title(p, 'New canvas').click()
+  await p.getByLabel('Project name').fill(name)
+  await p.getByLabel('Width', { exact: true }).fill(String(width))
+  await p.getByLabel('Height', { exact: true }).fill(String(height))
+  await button(p, 'Create canvas').click()
+  await expect(canvas(p)).toHaveAttribute('width', String(width))
+}
+
 const arm = (p: Page, faults: { put?: number; decode?: boolean }) =>
   p.evaluate((f) => Object.assign(Reflect.get(window, 'faults'), f), faults)
 
@@ -192,7 +201,7 @@ test('writes stay paused while integrity is suspect', async ({ page: p }) => {
   expect((await download).suggestedFilename()).toMatch(/\.png$/)
 })
 
-test('leaving a damaged document asks and writes nothing', async ({
+test('closing a damaged document asks and writes nothing, also when it is not shown', async ({
   page: p,
 }) => {
   await draw(p, [0.3, 0.3], [0.6, 0.4])
@@ -203,12 +212,28 @@ test('leaving a damaged document asks and writes nothing', async ({
   await arm(p, { decode: false })
   const before = await storedProjects(p)
 
-  await title(p, 'Studio menu').click()
-  await button(p, 'Library').click()
-  const leave = p.getByRole('dialog', { name: 'Changes not saved' })
-  await expect(leave.getByRole('alert')).toContainText('may be damaged')
-  await button(p, 'Keep drawing').click()
+  const question = p.getByRole('dialog', {
+    name: 'Changes to “Untitled illustration” are not saved',
+  })
+  const askAndStay = async () => {
+    await title(p, 'Close Untitled illustration').click()
+    await expect(question.getByRole('alert')).toContainText('may be damaged')
+    await expect(button(p, 'Try again')).toHaveCount(0)
+    await button(p, 'Keep drawing').click()
+  }
+  await askAndStay()
   expect(await storedProjects(p)).toEqual(before)
+
+  // Another document is not affected, and the damaged one keeps its state.
+  await newCanvas(p, 'Second', 400, 300)
+  await draw(p, [0.3, 0.3], [0.6, 0.4])
+  await expect(p.getByText('Saved locally')).toBeVisible()
+  await askAndStay()
+  await expect(canvas(p)).toHaveAttribute('width', '400')
+  const after = await storedProjects(p)
+  expect(after.filter((row) => row.id === before[0].id)).toEqual(before)
+  await button(p, 'Untitled illustration').click()
+  await expect(p.getByText('Autosave paused')).toBeVisible()
 })
 
 test('a document that was changed elsewhere and is damaged offers no copy', async ({
@@ -229,7 +254,7 @@ test('a document that was changed elsewhere and is damaged offers no copy', asyn
   const conflict = p.getByRole('dialog', { name: 'Changed in another tab' })
   await expect(conflict).toContainText('cannot be saved as a copy')
   await expect(button(p, 'Save as a copy')).toHaveCount(0)
-  await expect(button(p, 'Open the other version')).toBeVisible()
+  await expect(button(p, 'Open the newer version')).toBeVisible()
   const download = p.waitForEvent('download')
   await button(p, 'Download project').click()
   expect((await download).suggestedFilename()).toMatch(/\.inkproj$/)
@@ -258,4 +283,28 @@ test('a failed brush write is undone when the restore succeeds', async ({
   // Drawing goes on with Canvas 2D.
   await draw(p, [0.3, 0.7], [0.6, 0.6])
   expect(await largestDifference(p, before, await snap(p))).toBeGreaterThan(100)
+})
+
+test('strokes in two documents of different size stay in their own', async ({
+  page: p,
+}) => {
+  await draw(p, [0.3, 0.3], [0.6, 0.4])
+  const first = await snap(p)
+  await newCanvas(p, 'Second', 500, 700)
+  await expect(p.locator('.status')).toContainText('Rust / WASM')
+  const blank = await snap(p)
+  await draw(p, [0.2, 0.2], [0.8, 0.8])
+  const second = await snap(p)
+  expect(await largestDifference(p, blank, second)).toBeGreaterThan(100)
+  await button(p, 'Untitled illustration').click()
+  await expect(canvas(p)).toHaveAttribute('width', '1280')
+  expect(await largestDifference(p, first, await snap(p))).toBe(0)
+  await draw(p, [0.3, 0.7], [0.6, 0.6])
+  expect(await largestDifference(p, first, await snap(p))).toBeGreaterThan(100)
+  await button(p, 'Second').click()
+  await expect(canvas(p)).toHaveAttribute('width', '500')
+  expect(await largestDifference(p, second, await snap(p))).toBe(0)
+  await title(p, 'Undo').click()
+  await expect(title(p, 'Undo')).toBeDisabled()
+  expect(await largestDifference(p, blank, await snap(p))).toBe(0)
 })
