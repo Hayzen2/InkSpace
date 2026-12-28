@@ -297,6 +297,51 @@ test('a question keeps its document while another one is still closing', async (
   await expect.poll(() => names(p)).toEqual(['C'])
 })
 
+test('keeping a document asks about the next one, and both keep their strokes', async ({
+  page: p,
+  context,
+}) => {
+  const tool = await openProjects(p, context, ['A', 'B'])
+  const stored = await storedProjects(tool)
+  await draw(p)
+  const strokesOfB = await picture(p)
+  await isSaved(p)
+  await changeElsewhere(tool, 'B')
+  await switchTo(p, 'A')
+  // Without a message, so only the save of A finds out.
+  await storeProject(
+    tool,
+    { id: 'A', title: 'A', revision: 'elsewhere' },
+    projectFile('A', 'A'),
+  )
+  const release = await holdProjectChanges(tool, 'moved')
+  await draw(p, 0.6)
+  const strokesOfA = await picture(p)
+  await closeTab(p, 'A')
+  await expect(p.getByText('Saving your changes…')).toBeVisible()
+  await closeTab(p, 'B')
+  await expect(conflict(p)).toContainText('“B”')
+  await release()
+  await expect.poll(() => states(p)).toContain('1 of 2, changed in another tab')
+  await button(conflict(p), 'Keep drawing').click()
+  await expect(conflict(p)).toContainText('Another tab saved “A”')
+  await button(conflict(p), 'Keep drawing').click()
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  expect(await names(p)).toEqual(['A', 'B'])
+  await switchTo(p, 'A')
+  await showsPicture(p, strokesOfA)
+  await switchTo(p, 'B')
+  // Leaves the question that switching to a changed project can ask.
+  await showsPicture(p, strokesOfB)
+  // Neither answer stored or deleted anything.
+  const after = await storedProjects(tool)
+  expect(after.map(({ revision }) => revision)).toEqual([
+    'elsewhere',
+    'elsewhere',
+  ])
+  expect(after).toHaveLength(stored.length)
+})
+
 test('closing beside an opening that is held', async ({ page: p, context }) => {
   const slow = projectFile('Slow', 'Slow')
   const tool = await openProjects(p, context, ['A', 'B'])

@@ -62,6 +62,28 @@ describe('closing several documents at once', () => {
     expect(titles()).toEqual(['Project a'])
   })
 
+  it('gives an answer only to the document it was about', async () => {
+    autosaveEnabled.value = false
+    const [a, b] = [await studio.open('a'), await studio.open('b')]
+    for (const document of [a, b]) document.changed()
+    const { close, question } = setup()
+    const closings = [close(a), close(b)]
+    await flushPromises()
+    const aboutA = question.value!
+    expect(aboutA.document).toBe(a)
+    aboutA.choose('stay')
+    await flushPromises()
+    expect(question.value!.document).toBe(b)
+    // A second click on the first question comes too late to count.
+    aboutA.choose('discard')
+    await flushPromises()
+    expect(question.value!.document).toBe(b)
+    question.value!.choose('stay')
+    await Promise.all(closings)
+    expect(titles()).toEqual(['Project a', 'Project b'])
+    expect([a.dirty, b.dirty]).toEqual([true, true])
+  })
+
   it('lets each one be cancelled while its save is made', async () => {
     vi.useFakeTimers()
     const [a, b] = [await studio.open('a'), await studio.open('b')]
