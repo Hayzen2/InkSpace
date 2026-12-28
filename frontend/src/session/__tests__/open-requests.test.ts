@@ -8,6 +8,7 @@ import {
   W,
   H,
   type EngineSetup,
+  stateOf,
 } from '../../editor/test-support/engine-test-kit'
 import { RasterBudgetError } from '../../editor/raster/memory-budget'
 import { flushPromises } from '../../editor/test-support/scheduling'
@@ -49,7 +50,7 @@ function editor(
             confirm: (q) => (questions.push(q), confirmAnswer),
             mayShow,
             commit(document) {
-              commits.push(t!.engine.meta()!.id)
+              commits.push(document.meta().id)
               if (!beside) closeOthers(t!, document)
             },
           },
@@ -82,7 +83,7 @@ describe('open requests', () => {
     const firstOutcome: string[] = []
     const first = e.open(project('a', ['#ff0000']), firstOutcome)
     await flushPromises()
-    expect(t.engine.state()).toBe('opening')
+    expect(stateOf(t.engine)).toBe('opening')
     const second = e.open(project('b', ['#00ff00']))
     // The older decode finishes first; its open must not commit.
     t.decoder.resolve(0)
@@ -91,7 +92,7 @@ describe('open requests', () => {
     await t.decoder.drain()
     await second
     expect(e.commits).toEqual(['b'])
-    expect(t.engine.meta()?.id).toBe('b')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('b')
     expect(e.isBusy()).toBe(false)
   })
 
@@ -110,8 +111,8 @@ describe('open requests', () => {
     await first
     await flushPromises()
     expect(e.commits).toEqual([])
-    expect(t.engine.meta()?.id).toBe('start')
-    expect(t.engine.state()).toBe('idle')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('start')
+    expect(stateOf(t.engine)).toBe('idle')
     expect(t.rasters.live).toBe(1)
     expect(e.isBusy()).toBe(false)
   })
@@ -130,7 +131,7 @@ describe('open requests', () => {
     t.decoder.resolve(0)
     await first
     expect(e.commits).toEqual([])
-    expect(t.engine.meta()?.id).toBe('start')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('start')
     expect(t.rasters.live).toBe(1)
   })
 
@@ -201,7 +202,7 @@ describe('open requests', () => {
     expect(e.reported).toEqual([expect.any(RasterBudgetError)])
     expect(e.commits).toEqual([])
     expect(t.rasters.live).toBe(before)
-    expect(t.engine.meta()?.id).toBe('start')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('start')
   })
 
   it('switching runs beside another action and leaves it running', async () => {
@@ -212,6 +213,25 @@ describe('open requests', () => {
     await e.requests.run(action, { switching: true })
     expect(action).toHaveBeenCalledOnce()
     expect(e.isBusy()).toBe(true)
+  })
+
+  it('nobody waits for a request that was stopped but never ends', async () => {
+    const e = editor(setup())
+    const silent = () => new Promise<void>(() => {})
+    const cancelled = e.requests.start(silent)
+    const settled = vi.fn()
+    void e.requests.settled().then(settled)
+    await flushPromises()
+    expect(settled).not.toHaveBeenCalled()
+    expect(cancelled.cancel()).toBe(true)
+    await flushPromises()
+    expect(settled).toHaveBeenCalledOnce()
+
+    e.requests.start(silent)
+    void e.requests.settled().then(settled)
+    e.requests.replace()
+    await flushPromises()
+    expect(settled).toHaveBeenCalledTimes(2)
   })
 
   it('switching replaces an opening and ends its work', async () => {
@@ -281,7 +301,7 @@ describe('cancelling and committing', () => {
             hasOthers: () => false,
             confirm: () => true,
             commit(document) {
-              e.commits.push(t.engine.meta()!.id)
+              e.commits.push(document.meta().id)
               closeOthers(t, document)
             },
           },
@@ -303,7 +323,7 @@ describe('cancelling and committing', () => {
     expect(await request.done).toEqual({ kind: 'cancelled' })
     expect(t.decoder.pending).toBe(0)
     expect(e.commits).toEqual([])
-    expect(t.engine.meta()?.id).toBe('start')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('start')
   })
 
   it('frees the rasters of an open cancelled in the engine', async () => {
@@ -319,7 +339,7 @@ describe('cancelling and committing', () => {
     expect(await request.done).toEqual({ kind: 'cancelled' })
     expect(e.commits).toEqual([])
     expect(e.reported).toEqual([])
-    expect(t.engine.meta()?.id).toBe('start')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('start')
   })
 
   it('leaves no trace when the document may no longer be shown after decoding', async () => {
@@ -336,8 +356,8 @@ describe('cancelling and committing', () => {
     await opening
     expect(e.commits).toEqual([])
     expect(e.reported).toEqual([new Error('changed meanwhile')])
-    expect(t.engine.meta()!.id).toBe('start')
-    expect(t.engine.state()).toBe('idle')
+    expect(t.engine.activeDocument?.meta()!.id).toBe('start')
+    expect(stateOf(t.engine)).toBe('idle')
     expect(t.rasters.live).toBe(1)
   })
 
@@ -347,7 +367,7 @@ describe('cancelling and committing', () => {
       after: () => new Promise<void>((r) => (gates.commit = r)),
     })
     await flushPromises()
-    expect(t.engine.meta()?.id).toBe('a')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('a')
     expect(request.cancel()).toBe(false)
     expect(e.isBusy()).toBe(true)
     gates.commit()
@@ -386,7 +406,7 @@ describe('cancelling and committing', () => {
     await flushPromises()
     // The newer request waits, so both sides still show the same document.
     expect(e.commits).toEqual(['a'])
-    expect(t.engine.meta()?.id).toBe('a')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('a')
     gates.commit()
     expect(await older.done).toEqual({ kind: 'opened' })
     expect(await newer.done).toEqual({ kind: 'opened' })
@@ -407,7 +427,7 @@ describe('cancelling and committing', () => {
     expect(await older.done).toEqual({ kind: 'opened' })
     expect(await newer!.done).toEqual({ kind: 'opened' })
     expect(e.commits).toEqual(['a', 'b'])
-    expect(t.engine.meta()?.id).toBe('b')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('b')
   })
 
   it('reports a failure to its owner, or as a notice once the document is open', async () => {
@@ -423,6 +443,6 @@ describe('cancelling and committing', () => {
     })
     expect(await opened.done).toEqual({ kind: 'opened' })
     expect(e.reported).toEqual([late])
-    expect(t.engine.meta()?.id).toBe('b')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('b')
   })
 })

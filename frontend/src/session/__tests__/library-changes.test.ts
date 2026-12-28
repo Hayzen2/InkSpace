@@ -10,7 +10,8 @@ async function setup() {
   const t = await openWorkspace()
   const a = await t.openStored('a')
   const changes = createLibraryChanges<Content>({
-    workspace: t.workspace,
+    byProject: t.workspace.byProject,
+    close: t.workspace.remove,
     ownWrites: t.ownWrites,
     save: t.store.save,
     remove: t.store.remove,

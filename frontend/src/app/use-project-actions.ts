@@ -80,13 +80,20 @@ export type DeleteQuestion =
   | 'delete-edited'
 
 // The dialog about one project, and the actions it offers.
-export function useProjectActions(library: Library) {
+export function useProjectActions(
+  library: Library,
+  // Closes the open document of a project that was deleted.
+  close: (document: WorkspaceDocument) => void,
+) {
   const selected = shallowRef<Item>()
   const openProjects = createLibraryChanges({
-    workspace,
+    byProject: workspace.byProject,
+    close,
     ownWrites,
     save: (content: ProjectContent, seen) =>
-      countWrite(storage.save(content, seen, { keepThumbnail: true })),
+      memory.whileHolding('archives', content.file.byteLength, () =>
+        countWrite(storage.save(content, seen, { keepThumbnail: true })),
+      ),
     remove: (seen) => countWrite(storage.remove(seen)),
   })
   const question = ref<DeleteQuestion | null>(null)

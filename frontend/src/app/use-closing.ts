@@ -1,4 +1,4 @@
-import { shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import {
   isSafeToClose,
   settleAll,
@@ -15,7 +15,6 @@ import {
   openRequests,
   reloadPage,
   unfinishedWrites,
-  versionCheck,
   workspace,
 } from '../session/studio-session'
 import type { WorkspaceDocument } from '../session/workspace-document'
@@ -25,6 +24,7 @@ import { autosaveEnabled } from '../shared/preferences'
 const SHOW_WAITING_MS = 400
 
 export interface OpenQuestion extends LeaveQuestion {
+  readonly answered: Promise<LeaveChoice>
   choose(choice: LeaveChoice): void
 }
 
@@ -32,36 +32,51 @@ export interface OpenQuestion extends LeaveQuestion {
 // lost.
 export function useClosing(
   studio: () => { finish(): void } | undefined,
-  // Runs after a document was closed. `next` is null after the last one.
-  closed: (next: WorkspaceDocument | null) => void,
+  // Runs after a document was closed. `active` is the shown document, or null after the
+  // last one, and `changed` tells whether it was not shown before.
+  closed: (active: WorkspaceDocument | null, changed: boolean) => void,
 ) {
   const question = shallowRef<OpenQuestion | null>(null)
-  // A close or reload that waits for saves.
-  const waiting = shallowRef<{ cancel(): void } | null>(null)
+  // Every close or reload that waits for saves. The latest one is shown.
+  const waits = shallowRef<readonly { cancel(): void }[]>([])
+  const waiting = computed(() => waits.value.at(-1) ?? null)
   const closing = new Map<WorkspaceDocument, Promise<void>>()
 
-  function ask(about: LeaveQuestion, withdrawn: AbortSignal) {
-    // A newer way of leaving replaces an older one.
-    question.value?.choose('stay')
-    return new Promise<LeaveChoice>((resolve) => {
-      const own: OpenQuestion = {
-        ...about,
-        choose(choice) {
-          if (question.value === own) question.value = null
-          // Back to the document, not to the dialog that wanted to leave it.
-          if (choice === 'stay') activeDialog.value = ''
-          resolve(choice)
-        },
-      }
-      question.value = own
-      withdrawn.addEventListener('abort', () => own.choose('again'))
-    })
+  async function ask(
+    about: LeaveQuestion,
+    from: string,
+    withdrawn: AbortSignal,
+    cancelled: () => boolean,
+  ): Promise<LeaveChoice> {
+    // An open question stays until it is answered. Another one in its place could get
+    // an answer that was meant for the first document.
+    while (question.value) await question.value.answered
+    if (cancelled()) return 'stay'
+    if (withdrawn.aborted) return 'again'
+    let resolve: (choice: LeaveChoice) => void
+    const own: OpenQuestion = {
+      ...about,
+      answered: new Promise((answer) => (resolve = answer)),
+      choose(choice) {
+        if (question.value === own) question.value = null
+        // Back to the document, not to the dialog that wanted to leave it. One that was
+        // opened later may hold values that the user typed.
+        if (choice === 'stay' && activeDialog.value === from)
+          activeDialog.value = ''
+        resolve(choice)
+      },
+    }
+    question.value = own
+    withdrawn.addEventListener('abort', () => own.choose('again'))
+    return own.answered
   }
 
-  // Runs steps that wait for saves. Cancelling them is the same as staying.
+  // Runs steps that wait for saves. Cancelling them is the same as staying. `from` is
+  // the dialog in which the user wanted to leave.
   async function cancellable<T>(
     work: (steps: Parameters<typeof settleDocument>[1]) => Promise<T>,
     stay: T,
+    from: string,
   ): Promise<T> {
     let cancelled = false
     let cancel = () => {}
@@ -72,34 +87,38 @@ export function useClosing(
       }
     })
     const own = { cancel: () => cancel() }
-    const timer = setTimeout(() => (waiting.value = own), SHOW_WAITING_MS)
+    const timer = setTimeout(
+      () => (waits.value = [...waits.value, own]),
+      SHOW_WAITING_MS,
+    )
     try {
       return await Promise.race([
         work({
           autosaves: () => autosaveEnabled.value,
           cancelled: () => cancelled,
-          ask,
+          ask: (about, withdrawn) =>
+            ask(about, from, withdrawn, () => cancelled),
         }),
         stopped,
       ])
     } finally {
       clearTimeout(timer)
-      if (waiting.value === own) waiting.value = null
+      waits.value = waits.value.filter((other) => other !== own)
     }
   }
 
+  // Throws and closes nothing when the neighbour cannot be shown.
   function remove(document: WorkspaceDocument) {
-    const next = workspace.neighbour(document)
     const wasActive = document === activeDocument.value
     workspace.remove(document)
-    if (wasActive && next) versionCheck.check(next)
-    closed(activeDocument.value)
+    closed(activeDocument.value, wasActive)
   }
 
   async function settleAndRemove(
     document: WorkspaceDocument,
     decided?: Decision,
   ) {
+    const from = activeDialog.value
     for (;;) {
       if (document === activeDocument.value) studio()?.finish()
       const result =
@@ -111,6 +130,7 @@ export function useClosing(
               several: false,
             }),
           'stay',
+          from,
         ))
       if (result === 'stay') return
       // A document chosen meanwhile is shown first, so closing cannot stop it.
@@ -173,9 +193,10 @@ export function useClosing(
           return leaving
         }),
       false,
+      activeDialog.value,
     )
     return leaving
   }
 
-  return { question, waiting, close, reload }
+  return { question, waiting, close, remove, reload }
 }

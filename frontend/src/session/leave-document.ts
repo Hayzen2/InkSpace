@@ -60,6 +60,9 @@ export const isSafeToClose = (document: WorkspaceDocument) =>
   !unsafeReasons(document).length && !document.isPending()
 
 const keyOf = (reasons: UnsafeReason[]) => reasons.join()
+// A question about a document that was closed meanwhile has no use any more.
+const questionKey = (document: WorkspaceDocument) =>
+  document.binding.open ? keyOf(unsafeReasons(document)) : 'closed'
 
 function until(condition: () => boolean) {
   let stop = () => {}
@@ -139,7 +142,7 @@ export async function settleDocument(
     const choice = await askWhile(
       steps,
       { document, reasons, ...situation },
-      () => keyOf(unsafeReasons(document)),
+      () => questionKey(document),
     )
     if (choice === 'stay') return 'stay'
     if (choice === 'discard' && stillDecided(document, decision))
@@ -177,7 +180,11 @@ export async function settleAll(
         leaving: 'reloading',
         several,
       })
-      if (result === 'stay') return false
+      if (result === 'stay') {
+        if (documents().includes(open)) return false
+        // It was closed meanwhile, so nobody chose to stay.
+        continue
+      }
       if (result !== 'safe') decisions.set(open, result)
       continue
     }

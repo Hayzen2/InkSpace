@@ -49,6 +49,12 @@ async function saveCopy() {
     copying.value = false
   }
 }
+
+function discard(event: MouseEvent) {
+  // The question about the next document appears at once in the same place. The second
+  // half of a double click must not answer it.
+  if (event.detail < 2) emit('choose', 'discard')
+}
 </script>
 
 <template>
@@ -65,6 +71,9 @@ async function saveCopy() {
   <p v-else>
     “{{ shownTitle(document.meta.title) }}” was deleted from the library. What
     you see here is no longer stored.
+    <template v-if="document.dirty"
+      >Your unsaved changes exist only here.</template
+    >
   </p>
   <p v-if="binding.unanswered">
     Your browser’s storage has not answered the last request yet.
@@ -96,11 +105,7 @@ async function saveCopy() {
     >
       Open the newer version
     </button>
-    <button
-      v-if="leaving || !newer"
-      :disabled="copying"
-      @click="emit('choose', 'discard')"
-    >
+    <button v-if="leaving || !newer" :disabled="copying" @click="discard">
       {{ document.dirty && newer ? 'Discard changes' : 'Close document' }}
     </button>
   </nav>

@@ -29,6 +29,7 @@ import {
 import {
   holdProjectChanges,
   storedProjects,
+  storeProject,
 } from './test-support/project-database'
 import {
   button,
@@ -522,6 +523,71 @@ test('deleting an open project asks again when it was changed meanwhile', async 
   expect(await names(p)).toEqual(['B'])
   await isActive(p, 'B')
   expect((await storedProjects(tool)).map((r) => r.id)).toEqual(['B'])
+})
+
+test.describe('a deletion that is confirmed late', () => {
+  // Leaves the library while storage has not answered yet.
+  async function deleteLate(p: Page, tool: Page, name: string) {
+    const release = await holdProjectChanges(tool, 'moved')
+    await goToLibrary(p)
+    await manage(p, name)
+    await confirmDelete(p)
+    await p.clock.runFor(10500)
+    await expect(p.getByText(/does not know yet/)).toBeVisible()
+    await p.keyboard.press('Escape')
+    await button(p, 'Studio').click()
+    await isActive(p, name)
+    return release
+  }
+
+  test('leads to the library after the last document', async ({
+    page: p,
+    context,
+  }) => {
+    await p.clock.install()
+    const tool = await openProjects(p, context, ['A'])
+    const release = await deleteLate(p, tool, 'A')
+    await release()
+    await expect(p.getByRole('heading', { name: 'Library' })).toBeVisible()
+    await expect(card(p, 'A')).toHaveCount(0)
+    await expect(button(p, 'Studio')).toHaveCount(0)
+  })
+
+  test('looks at the project that is shown instead', async ({
+    page: p,
+    context,
+  }) => {
+    await p.clock.install()
+    const tool = await openProjects(p, context, ['A', 'B'])
+    // Without a message, so only looking at it can tell.
+    await storeProject(
+      tool,
+      { id: 'A', title: 'A', revision: 'elsewhere' },
+      projectFile('A', 'A'),
+    )
+    const release = await deleteLate(p, tool, 'B')
+    await release()
+    await isActive(p, 'A')
+    await expect(status(p)).toHaveText('Changed in another tab')
+  })
+
+  test('saves no other document from the dialog about the deleted one', async ({
+    page: p,
+    context,
+  }) => {
+    await p.clock.install()
+    const tool = await openProjects(p, context, ['A', 'B'], { autosave: false })
+    await draw(p)
+    await switchTo(p, 'A')
+    const release = await deleteLate(p, tool, 'A')
+    await title(p, 'Studio menu').click()
+    await release()
+    await expect(strip(p).locator('.tab-title')).toHaveText(['B'])
+    await button(dialog(p, 'Studio menu'), 'Save locally').click()
+    await expect(p.getByRole('dialog')).toHaveCount(0)
+    expect(await states(p)).toEqual(['1 of 1, unsaved changes'])
+    expect((await storedProjects(tool))[0].revision).toBe('first')
+  })
 })
 
 test('a download that waits holds the moment it was chosen', async ({

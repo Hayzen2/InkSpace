@@ -18,6 +18,9 @@ export type RequestOutcome =
 export interface OpenRequest {
   // Never rejects.
   readonly done: Promise<RequestOutcome>
+  // Resolves when it ended, was cancelled or was replaced. Its work can still wait for
+  // storage then.
+  readonly left: Promise<void>
   // Stops this request and no other. Returns false when it is too late.
   cancel(): boolean
 }
@@ -34,10 +37,17 @@ export interface OpenRequestHooks {
 // the editor.
 export function createOpenRequests(hooks: OpenRequestHooks) {
   let latest = 0
+  let leaveLatest = () => {}
   let running = 0
   // The interface steps of a request whose document is already open.
   let finishing: Promise<unknown> | null = null
-  let ended: Promise<unknown> = Promise.resolve()
+  const waiters: (() => void)[] = []
+
+  function stopWork() {
+    running = 0
+    hooks.setBusy(false)
+    for (const resolve of waiters.splice(0)) resolve()
+  }
 
   function start(
     action: (current: Current) => Promise<unknown>,
@@ -45,8 +55,14 @@ export function createOpenRequests(hooks: OpenRequestHooks) {
     options: { switching?: boolean } = {},
   ): OpenRequest {
     if (hooks.busy() && !running && !options.switching)
-      return { done: Promise.resolve({ kind: 'busy' }), cancel: () => false }
+      return {
+        done: Promise.resolve({ kind: 'busy' }),
+        left: Promise.resolve(),
+        cancel: () => false,
+      }
     const token = ++latest
+    leaveLatest()
+    const left = new Promise<void>((resolve) => (leaveLatest = resolve))
     // Whether requests, and not another action, are what the app is busy with.
     const isWork = !options.switching || !!running
     if (isWork) running = token
@@ -81,22 +97,21 @@ export function createOpenRequests(hooks: OpenRequestHooks) {
           finishing = null
           finished()
         }
-        if (token === latest && isWork) {
-          running = 0
-          hooks.setBusy(false)
+        if (token === latest) {
+          leaveLatest()
+          if (isWork) stopWork()
         }
       }
     }
-    const done = perform()
-    ended = done
     return {
-      done,
+      done: perform(),
+      left,
       cancel() {
         if (token !== latest || running !== token || committed) return false
         latest++
-        running = 0
+        leaveLatest()
         hooks.engine()?.cancelPendingOpen()
-        hooks.setBusy(false)
+        stopWork()
         return true
       },
     }
@@ -113,9 +128,11 @@ export function createOpenRequests(hooks: OpenRequestHooks) {
     replace() {
       void start(async () => {}, { switching: true })
     },
-    // Resolves when no document is being opened.
+    // Resolves when no document is being opened. Does not wait for a request that was
+    // stopped, because storage may never answer it.
     async settled() {
-      while (running) await ended
+      while (running)
+        await new Promise<void>((resolve) => waiters.push(resolve))
     },
   }
 }

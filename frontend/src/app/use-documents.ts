@@ -5,7 +5,10 @@ import {
   type DrawingDocument,
   type NewCanvasRequest,
 } from '../editor/document/drawing-document'
-import type { EngineDocument } from '../editor/engine/engine-document'
+import {
+  CLOSED_MESSAGE,
+  type EngineDocument,
+} from '../editor/engine/engine-document'
 import type { useLibrary } from '../features/library/use-library'
 import { readProject, type Concern } from '../persistence/project-reader'
 import type { ProjectEntry } from '../persistence/project-storage'
@@ -222,7 +225,8 @@ export function useDocuments(
   ) {
     void openRequests.run(async (current) => {
       const ready = await readyEngine(current)
-      if (!ready || !workspace.has(document)) return
+      if (!ready) return
+      if (!workspace.has(document)) throw new Error(CLOSED_MESSAGE)
       const { editor, meta } = document
       // Refuse before the current layers are encoded.
       const layers = editor.content.layers.length
@@ -260,18 +264,20 @@ export function useDocuments(
   ) {
     const request = openRequests.start(async (current) => {
       studio()?.finish()
-      const slow = setTimeout(() => (slowOpen.value = request), SLOW_OPEN_MS)
       const read = readStoredProject(item).then((stored) =>
         memory.whileHolding('opening', stored.file.size, () =>
           openStoredProject(stored, current),
         ),
       )
-      const stored = await read.finally(() => {
-        clearTimeout(slow)
-        if (slowOpen.value === request) slowOpen.value = null
-      })
+      const stored = await read.finally(endWaiting)
       if (current()) await show(stored, current)
     })
+    const slow = setTimeout(() => (slowOpen.value = request), SLOW_OPEN_MS)
+    function endWaiting() {
+      clearTimeout(slow)
+      if (slowOpen.value === request) slowOpen.value = null
+    }
+    void request.left.then(endWaiting)
     started?.(request)
     const outcome = await request.done
     if (outcome.kind !== 'failed') return

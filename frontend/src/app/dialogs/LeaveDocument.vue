@@ -33,6 +33,12 @@ const consequence = computed(() =>
     ? 'If you do not wait, your last changes may be lost.'
     : 'If you discard them, your last changes here are lost.',
 )
+
+function discard(event: MouseEvent) {
+  // The question about the next document appears at once in the same place. The second
+  // half of a double click must not answer it.
+  if (event.detail < 2) emit('choose', 'discard')
+}
 </script>
 
 <template>
@@ -68,7 +74,7 @@ const consequence = computed(() =>
         Download project
       </button>
     </template>
-    <button @click="emit('choose', 'discard')">
+    <button @click="discard">
       {{
         waits
           ? reloading

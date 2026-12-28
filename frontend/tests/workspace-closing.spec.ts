@@ -1,6 +1,7 @@
 // Closing documents and leaving the page: what is asked, what is stored, what is shown.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { holdNextRead } from './test-support/library-probes'
 import { fullRow, projectFile, seed } from './test-support/library-projects'
 import {
   changeElsewhere,
@@ -37,6 +38,7 @@ import {
   downloadFrom,
   draw,
   isSaved,
+  menu,
   openLibrary,
   status,
   title,
@@ -263,6 +265,38 @@ test('a question is asked again when its reason changes', async ({
   expect((await storedProjects(tool))[0].revision).toBe('elsewhere')
 })
 
+test('a question keeps its document while another one is still closing', async ({
+  page: p,
+  context,
+}) => {
+  const tool = await openProjects(p, context, ['A', 'B', 'C'])
+  await changeElsewhere(tool, 'B')
+  await expect.poll(() => states(p)).toContain('2 of 3, changed in another tab')
+  await switchTo(p, 'A')
+  await isSaved(p)
+  // Without a message, so only the save of A finds out.
+  await storeProject(
+    tool,
+    { id: 'A', title: 'A', revision: 'elsewhere' },
+    projectFile('A', 'A'),
+  )
+  const release = await holdProjectChanges(tool, 'moved')
+  await draw(p)
+  await closeTab(p, 'A')
+  await expect(p.getByText('Saving your changes…')).toBeVisible()
+  await closeTab(p, 'B')
+  await expect(conflict(p)).toContainText('saved a newer version of “B”')
+  await release()
+  await expect.poll(() => states(p)).toContain('1 of 3, changed in another tab')
+  await expect(conflict(p)).toContainText('“B”')
+  await expect(button(conflict(p), 'Discard changes')).toHaveCount(0)
+  await button(conflict(p), 'Close document').click()
+  await expect(conflict(p)).toContainText('Another tab saved “A”')
+  expect(await names(p)).toEqual(['A', 'C'])
+  await button(conflict(p), 'Discard changes').click()
+  await expect.poll(() => names(p)).toEqual(['C'])
+})
+
 test('closing beside an opening that is held', async ({ page: p, context }) => {
   const slow = projectFile('Slow', 'Slow')
   const tool = await openProjects(p, context, ['A', 'B'])
@@ -307,6 +341,67 @@ test('closing beside an opening that is held', async ({ page: p, context }) => {
   await expect(strip(p).locator('.tab-title')).toHaveCount(0)
 })
 
+test('closing goes on after an opening without an answer was left', async ({
+  page: p,
+  context,
+}) => {
+  const tool = await openProjects(p, context, ['A', 'B'])
+  await changeElsewhere(tool, 'Silent')
+  await goToLibrary(p)
+  await expect(card(p, 'Silent')).toBeVisible()
+  await button(p, 'Studio').click()
+  const release = await holdProjectChanges(tool, 'moved')
+  await draw(p)
+  await closeTab(p, 'B')
+  await expect(p.getByText('Saving your changes…')).toBeVisible()
+  await goToLibrary(p)
+  // Never released: storage stays silent.
+  const read = await holdNextRead(p, 'files')
+  await openCard(p, 'Silent')
+  await release()
+  await read.asked()
+  await expect
+    .poll(async () => (await storedProjects(tool))[1].revision)
+    .not.toBe('first')
+  await button(p, 'Studio').click()
+  await expect(tab(p, 'B')).toHaveCount(0)
+  await isActive(p, 'A')
+})
+
+test('a closing that ends later leaves the page the user went to', async ({
+  page: p,
+  context,
+}) => {
+  const tool = await openProjects(p, context, ['A'])
+  const release = await holdProjectChanges(tool, 'moved')
+  await draw(p)
+  await closeTab(p, 'A')
+  await expect(p.getByText('Saving your changes…')).toBeVisible()
+  await menu(p, 'Home')
+  const preferences = title(p, 'Preferences')
+  await preferences.focus()
+  await release()
+  await expect(button(p, 'Studio')).toHaveCount(0)
+  await expect(button(p, 'Start drawing')).toBeVisible()
+  await expect(preferences).toBeFocused()
+})
+
+test('the neighbour of a closed document is compared with storage', async ({
+  page: p,
+  context,
+}) => {
+  const tool = await openProjects(p, context, ['A', 'B'])
+  // Without a message, so only looking at it can tell.
+  await storeProject(
+    tool,
+    { id: 'A', title: 'A', revision: 'elsewhere' },
+    projectFile('A', 'A'),
+  )
+  await closeTab(p, 'B')
+  await isActive(p, 'A')
+  await expect(status(p)).toHaveText('Changed in another tab')
+})
+
 test('the last tab leads to the library, also after a question', async ({
   page: p,
   context,
@@ -318,6 +413,54 @@ test('the last tab leads to the library, also after a question', async ({
   await expect(button(p, 'New canvas')).toBeFocused()
   await expect(card(p, 'A')).not.toContainText('Open')
   await expect(strip(p)).toBeHidden()
+})
+
+test('a double click or a held key closes one tab only', async ({
+  page: p,
+  context,
+}) => {
+  await openProjects(p, context, ['A', 'B', 'C', 'D'])
+  // The next tab moves under the pointer at once.
+  await tab(p, 'A').locator('..').locator('.tab-close').dblclick()
+  await expect(tab(p, 'A')).toHaveCount(0)
+  expect(await names(p)).toEqual(['B', 'C', 'D'])
+  // The next tab gets the focus. Pressing a key that is down repeats it.
+  await tab(p, 'D').focus()
+  await p.keyboard.down('Delete')
+  await isActive(p, 'C')
+  await p.keyboard.down('Delete')
+  await p.keyboard.up('Delete')
+  expect(await names(p)).toEqual(['B', 'C'])
+  await tab(p, 'C').press('Delete')
+  await isActive(p, 'B')
+  expect(await names(p)).toEqual(['B'])
+})
+
+test('a double click gives up the changes of one document only', async ({
+  page: p,
+  context,
+}) => {
+  const tool = await seed(context, [fullRow('Stored')])
+  await context.addInitScript(() => localStorage.setItem('autosave', 'false'))
+  // The list of projects gets no answer, so the page offers to reload.
+  await holdProjectChanges(tool)
+  await p.goto('/')
+  await button(p, 'Start drawing').click()
+  for (const name of ['A', 'B']) {
+    await newCanvas(p, name)
+    await draw(p)
+  }
+  const untitled = unsavedQuestion(p, 'Untitled illustration')
+  await closeTab(p, 'Untitled illustration')
+  await button(untitled, 'Discard changes').click()
+  await goToLibrary(p)
+  await button(p, 'Reload').click({ timeout: 15000 })
+  await button(unsavedQuestion(p, 'A'), 'Discard changes').dblclick()
+  await expect(unsavedQuestion(p, 'B')).toBeVisible()
+  await button(unsavedQuestion(p, 'B'), 'Keep drawing').click()
+  await button(p, 'Studio').click()
+  await isActive(p, 'B')
+  expect(await names(p)).toEqual(['A', 'B'])
 })
 
 test('reloading asks about each document and loses nothing when it is stopped', async ({

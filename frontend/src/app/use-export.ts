@@ -4,6 +4,8 @@ import {
   packProject,
 } from '../persistence/project-archive'
 import { projectFilename } from '../persistence/project-filename'
+import { CLOSED_MESSAGE } from '../editor/engine/engine-document'
+import { imagesOf } from '../session/autosave'
 import { noteOwner, sameContent, type Owner } from '../session/document-owner'
 import { savePreparation } from '../session/save-preparation'
 import {
@@ -32,6 +34,7 @@ export function useExport(studio: () => { finish(): void } | undefined) {
   } | null>(null)
 
   async function downloadPNG(document: WorkspaceDocument) {
+    if (document.editor.closed) return notify(CLOSED_MESSAGE)
     try {
       studio()?.finish()
       const { title } = document.meta
@@ -50,7 +53,8 @@ export function useExport(studio: () => { finish(): void } | undefined) {
     WorkspaceDocument,
     { owner: Owner; done: Promise<void> }
   >()
-  function downloadProject(document: WorkspaceDocument): Promise<void> {
+  async function downloadProject(document: WorkspaceDocument): Promise<void> {
+    if (document.editor.closed) return notify(CLOSED_MESSAGE)
     studio()?.finish()
     const same = running.get(document)
     if (same && sameContent(same.owner)) return same.done
@@ -74,12 +78,14 @@ export function useExport(studio: () => { finish(): void } | undefined) {
       // Taken now: the user chose this moment, and packing may have to wait.
       const data = editor.serialize()
       const { damaged } = document
-      const packed = await savePreparation.run(async () =>
-        editor.closed
-          ? null
-          : memory.whileHolding('archives', textLength(data), () =>
-              packProject(data),
-            ),
+      const packed = await memory.whileUsing(imagesOf(data), () =>
+        savePreparation.run(async () =>
+          editor.closed
+            ? null
+            : memory.whileHolding('archives', textLength(data), () =>
+                packProject(data),
+              ),
+        ),
       )
       if (!packed || editor.closed) return
       const { file, reopenable } = packed

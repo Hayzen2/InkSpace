@@ -39,6 +39,12 @@ const titles = () => [
   ...(strip.value?.querySelectorAll<HTMLElement>('.tab-title') ?? []),
 ]
 
+// Closing moves the next tab to the same place at once, and its undo steps would be lost
+// too. So the second half of a double click and a key that is held close nothing.
+function closeByClick(event: MouseEvent, document: WorkspaceDocument) {
+  if (event.detail < 2) emit('close', document)
+}
+
 function onKeydown(event: KeyboardEvent) {
   if (event.ctrlKey || event.metaKey || event.altKey) return
   const all = titles()
@@ -53,8 +59,9 @@ function onKeydown(event: KeyboardEvent) {
   if (event.key in targets) {
     all[targets[event.key]].focus()
     all[targets[event.key]].scrollIntoView(NEAREST)
-  } else if (event.key === 'Delete') emit('close', tabs.value[at].document)
-  else return
+  } else if (event.key === 'Delete') {
+    if (!event.repeat) emit('close', tabs.value[at].document)
+  } else return
   event.preventDefault()
   event.stopPropagation()
 }
@@ -120,7 +127,7 @@ defineExpose({
         :aria-label="'Close ' + title"
         :title="'Close ' + title"
         :tabindex="document.key === stop ? 0 : -1"
-        @click="emit('close', document)"
+        @click="closeByClick($event, document)"
       >
         <X />
       </button>

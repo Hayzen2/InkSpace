@@ -29,11 +29,16 @@ import {
   notify,
   openRequests,
   runExclusive,
+  versionCheck,
   workspace,
 } from '../session/studio-session'
 import { decisionAbout, type LeaveChoice } from '../session/leave-document'
-import { LOCAL_ONLY } from '../session/workspace-document'
+import {
+  LOCAL_ONLY,
+  type WorkspaceDocument,
+} from '../session/workspace-document'
 import { answerInTime } from '../session/storage-answer'
+import { CLOSED_MESSAGE } from '../editor/engine/engine-document'
 import Modal from '../shared/Modal.vue'
 import { quotedTitle } from '../shared/shown-title'
 import { theme, themes } from '../shared/preferences'
@@ -76,7 +81,7 @@ const closing = useClosing(() => studio.value, showAfterClosing)
 const { question, waiting } = closing
 const exporting = useExport(() => studio.value)
 const { tooLarge } = exporting
-const projectActions = useProjectActions(library)
+const projectActions = useProjectActions(library, closing.remove)
 const openIds = computed(() =>
   workspace.documents.value.map((document) => document.binding.projectId),
 )
@@ -133,12 +138,18 @@ function showLibrary(target: 'Home' | 'Library') {
 function showStudio() {
   if (activeDocument.value) void documents.activate(activeDocument.value)
 }
-async function showAfterClosing(next: unknown) {
+async function showAfterClosing(
+  active: WorkspaceDocument | null,
+  changed: boolean,
+) {
   // The user may have gone to another page while a save was made.
   if (page.value !== 'Studio') return
-  if (!next) showLibrary('Library')
+  if (!active) showLibrary('Library')
+  else if (changed) versionCheck.check(active)
   await nextTick()
-  if (next) studio.value?.focusActiveTab()
+  // A deletion can be confirmed while the user works in a dialog.
+  if (dialogOpen.value) return
+  if (active) studio.value?.focusActiveTab()
   else gallery.value?.focusNewCanvas()
 }
 
@@ -177,6 +188,7 @@ function runMenuCommand(command: string) {
 
 function saveLocally() {
   const document = dialogDocument.value
+  if (document?.editor.closed) notify(CLOSED_MESSAGE)
   if (document?.binding.refused) activeDialog.value = CONFLICT
   else
     void document
@@ -398,6 +410,7 @@ function nextTheme() {
   >
     <SaveConflict
       v-if="question.document?.binding.refused"
+      :key="question.document.key"
       :document="question.document"
       leaving
       @choose="question?.choose($event)"

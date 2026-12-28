@@ -56,6 +56,24 @@ describe('the known memory beside the rasters', () => {
     expect(t.rasters.live).toBe(0)
   })
 
+  it('counts pictures that a waiting download holds, each once', async () => {
+    const t = await setup()
+    const a = await t.openStored('a')
+    t.draw()
+    const [picture] = a.editor.encodedLayers()
+    let end = () => {}
+    const waiting = t.memory.whileUsing(
+      [picture, 'only here'],
+      () => new Promise<void>((resolve) => (end = resolve)),
+    )
+    expect(t.memory.usage().snapshots).toBe('only here'.length)
+    t.workspace.remove(a)
+    expect(t.memory.usage().snapshots).toBe(picture.length + 'only here'.length)
+    end()
+    await waiting
+    expect(t.memory.usage()).toEqual(NOTHING)
+  })
+
   it('keeps an archive until storage has answered or failed', async () => {
     const t = await setup()
     let answer = () => {}

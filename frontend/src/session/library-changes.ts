@@ -14,27 +14,30 @@ import {
 import type { OwnWrites } from './own-writes'
 import { applyStoredVersion } from './stored-version'
 import type { Workspace } from './workspace'
+import type { WorkspaceDocument } from './workspace-document'
 
 // Renaming and deleting stored projects that may be open in this tab. Call these
 // only in the turn of the project, so none of its saves runs meanwhile.
 export function createLibraryChanges<Content = ProjectContent>(deps: {
-  workspace: Pick<Workspace, 'byProject' | 'remove'>
+  byProject: Workspace['byProject']
+  // Throws and closes nothing when the neighbour cannot be shown.
+  close(document: WorkspaceDocument): void
   ownWrites: OwnWrites
   save(content: Content, seen: Seen): Promise<ChangeResult>
   remove(seen: Seen): Promise<ChangeResult>
 }) {
-  const { workspace, ownWrites } = deps
+  const { byProject, ownWrites } = deps
 
   // The document stays open with its work.
   function markIfOpen(id: string, stored: ProjectEntry | null) {
-    const document = workspace.byProject(id)
+    const document = byProject(id)
     if (document && applyStoredVersion(document.binding, stored))
       document.stopSaving()
   }
 
   // An open document shows when storage is silent.
   const watched = (id: string, change: Promise<ChangeResult>) =>
-    watchAnswer(workspace.byProject(id)?.binding, change)
+    watchAnswer(byProject(id)?.binding, change)
 
   return {
     markIfOpen,
@@ -57,7 +60,7 @@ export function createLibraryChanges<Content = ProjectContent>(deps: {
     },
 
     async rename(seen: Seen, content: Content): Promise<ChangeResult> {
-      const document = workspace.byProject(seen.id)
+      const document = byProject(seen.id)
       const owner = document && noteOwner(document)
       const result = await watched(seen.id, deps.save(content, seen))
       if (result.kind === 'refused') {
@@ -83,7 +86,7 @@ export function createLibraryChanges<Content = ProjectContent>(deps: {
         markIfOpen(seen.id, result.current)
         return result
       }
-      const document = workspace.byProject(seen.id)
+      const document = byProject(seen.id)
       if (!document) return result
       // A stroke or undo that still runs is a change, too.
       if (
@@ -92,7 +95,7 @@ export function createLibraryChanges<Content = ProjectContent>(deps: {
         !document.editor.busy
       )
         try {
-          workspace.remove(document)
+          deps.close(document)
           return result
         } catch (error) {
           console.warn('Inkspace could not show another document.', error)

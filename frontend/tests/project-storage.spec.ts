@@ -450,6 +450,7 @@ test.describe('several tabs', () => {
     await button(status(q), DELETED).click()
     const box = dialog(q, DELETED)
     await expect(box).toContainText('was deleted from the library')
+    await expect(box).toContainText('Your unsaved changes exist only here')
     await expect(button(box, 'Open the newer version')).toHaveCount(0)
     await q.evaluate(() => {
       const put = IDBObjectStore.prototype.put
