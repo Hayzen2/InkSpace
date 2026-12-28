@@ -2,25 +2,25 @@ import { shallowRef } from 'vue'
 import {
   EARLIER_ARCHIVE_BYTES,
   packProject,
-} from '../persistence/project-files/project-archive'
-import { projectFilename } from '../persistence/project-files/project-filename'
-import { CLOSED_MESSAGE } from '../editor/engine/engine-document'
-import { imagesOf } from '../session/saving/autosave'
+} from '../../persistence/project-files/project-archive'
+import { projectFilename } from '../../persistence/project-files/project-filename'
+import { CLOSED_MESSAGE } from '../../editor/engine/engine-document'
+import { imagesOf } from '../../session/saving/autosave'
 import {
   noteOwner,
   sameContent,
   type Owner,
-} from '../session/documents/document-owner'
-import { savePreparation } from '../session/saving/save-preparation'
+} from '../../session/documents/document-owner'
+import { savePreparation } from '../../session/saving/save-preparation'
 import {
   activeDialog,
   engine,
   memory,
   notify,
   textLength,
-} from '../session/studio-session'
-import type { WorkspaceDocument } from '../session/documents/workspace-document'
-import { download } from '../shared/download'
+} from '../../session/studio-session'
+import type { WorkspaceDocument } from '../../session/documents/workspace-document'
+import { download } from '../../shared/download'
 
 // An export can also start from a dialog that must stay open, such as the one shown
 // when leaving.

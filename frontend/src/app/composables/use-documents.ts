@@ -4,25 +4,28 @@ import {
   withoutCloudLink,
   type DrawingDocument,
   type NewCanvasRequest,
-} from '../editor/document/drawing-document'
+} from '../../editor/document/drawing-document'
 import {
   CLOSED_MESSAGE,
   type EngineDocument,
-} from '../editor/engine/engine-document'
-import type { useLibrary } from '../features/library/composables/use-library'
+} from '../../editor/engine/engine-document'
+import type { useLibrary } from '../../features/library/composables/use-library'
 import {
   readProject,
   type Concern,
-} from '../persistence/project-files/project-reader'
-import type { ProjectEntry } from '../persistence/storage/project-storage'
-import { services, type Item } from '../services'
-import { noteOwner, sameContent } from '../session/documents/document-owner'
-import { explainRefusal } from '../session/memory/memory-refusal'
+} from '../../persistence/project-files/project-reader'
+import type { ProjectEntry } from '../../persistence/storage/project-storage'
+import { services, type Item } from '../../services'
+import { noteOwner, sameContent } from '../../session/documents/document-owner'
+import { explainRefusal } from '../../session/memory/memory-refusal'
 import {
   ENGINE_MISSING_MESSAGE,
   openInEditor,
-} from '../session/documents/open-document'
-import type { Current, OpenRequest } from '../session/documents/open-requests'
+} from '../../session/documents/open-document'
+import type {
+  Current,
+  OpenRequest,
+} from '../../session/documents/open-requests'
 import {
   activeDialog,
   activeDocument,
@@ -33,18 +36,18 @@ import {
   openRequests,
   versionCheck,
   workspace,
-} from '../session/studio-session'
+} from '../../session/studio-session'
 import {
   bytesOf,
   type WorkspaceDocument,
-} from '../session/documents/workspace-document'
-import { shownTitle } from '../shared/shown-title'
+} from '../../session/documents/workspace-document'
+import { shownTitle } from '../../shared/shown-title'
 import {
   copyQuestion,
   openStoredProject,
   ProjectMissingError,
   readStoredProject,
-} from './stored-projects'
+} from '../stored-projects'
 
 // Storage that takes longer to open a project is shown as slow, with a way out.
 const SLOW_OPEN_MS = 4000

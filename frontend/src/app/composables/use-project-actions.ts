@@ -1,10 +1,13 @@
 import { computed, ref, shallowRef, watch } from 'vue'
-import { withoutCloudLink } from '../editor/document/drawing-document'
-import { cleanTitle, copyTitle } from '../features/library/domain/project-title'
-import type { useLibrary } from '../features/library/composables/use-library'
-import { moveEarlierProject } from '../persistence/storage/earlier-projects'
-import { packProject } from '../persistence/project-files/project-archive'
-import { projectFilename } from '../persistence/project-files/project-filename'
+import { withoutCloudLink } from '../../editor/document/drawing-document'
+import {
+  cleanTitle,
+  copyTitle,
+} from '../../features/library/domain/project-title'
+import type { useLibrary } from '../../features/library/composables/use-library'
+import { moveEarlierProject } from '../../persistence/storage/earlier-projects'
+import { packProject } from '../../persistence/project-files/project-archive'
+import { projectFilename } from '../../persistence/project-files/project-filename'
 import {
   renamedContent,
   storage,
@@ -12,22 +15,22 @@ import {
   type ProjectContent,
   type ProjectEntry,
   type Seen,
-} from '../persistence/storage/project-storage'
-import { services, type Item } from '../services'
+} from '../../persistence/storage/project-storage'
+import { services, type Item } from '../../services'
 import {
   createProjectChanges,
   saveUnconfirmed,
   type ChangeRequest,
   type ChangeState,
   type ChangeSteps,
-} from '../session/project-changes/project-change'
-import { projectNews } from '../session/project-changes/project-news'
-import { noteOwner, sameContent } from '../session/documents/document-owner'
-import { createLibraryChanges } from '../session/project-changes/library-changes'
-import { ownWrites } from '../session/project-changes/own-writes'
-import { savePreparation } from '../session/saving/save-preparation'
-import { saveQueue } from '../session/saving/save-queue'
-import { answerInTime, NOTHING_DONE } from '../session/saving/storage-answer'
+} from '../../session/project-changes/project-change'
+import { projectNews } from '../../session/project-changes/project-news'
+import { noteOwner, sameContent } from '../../session/documents/document-owner'
+import { createLibraryChanges } from '../../session/project-changes/library-changes'
+import { ownWrites } from '../../session/project-changes/own-writes'
+import { savePreparation } from '../../session/saving/save-preparation'
+import { saveQueue } from '../../session/saving/save-queue'
+import { answerInTime, NOTHING_DONE } from '../../session/saving/storage-answer'
 import {
   activeDialog,
   countWrite,
@@ -38,11 +41,11 @@ import {
   runExclusive,
   storeNewProject,
   workspace,
-} from '../session/studio-session'
-import type { WorkspaceDocument } from '../session/documents/workspace-document'
-import { download } from '../shared/download'
-import { quotedTitle } from '../shared/shown-title'
-import { readStoredFile, type StoredProject } from './stored-projects'
+} from '../../session/studio-session'
+import type { WorkspaceDocument } from '../../session/documents/workspace-document'
+import { download } from '../../shared/download'
+import { quotedTitle } from '../../shared/shown-title'
+import { readStoredFile, type StoredProject } from '../stored-projects'
 
 // Also the title of the dialog.
 export const PROJECT_INFORMATION = 'Project information'

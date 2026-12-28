@@ -54,10 +54,17 @@ import KeyboardShortcuts from './dialogs/KeyboardShortcuts.vue'
 import Preferences from './dialogs/Preferences.vue'
 import SaveConflict from './dialogs/SaveConflict.vue'
 import StudioMenu from './dialogs/StudioMenu.vue'
-import { useClosing } from './use-closing'
-import { saveAfterPaint, useDocuments, type Page } from './use-documents'
-import { useExport } from './use-export'
-import { PROJECT_INFORMATION, useProjectActions } from './use-project-actions'
+import { useClosing } from './composables/use-closing'
+import {
+  saveAfterPaint,
+  useDocuments,
+  type Page,
+} from './composables/use-documents'
+import { useExport } from './composables/use-export'
+import {
+  PROJECT_INFORMATION,
+  useProjectActions,
+} from './composables/use-project-actions'
 
 // The dialog about a stored project that another tab changed or deleted. Its title
 // follows the project.

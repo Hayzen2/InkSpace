@@ -7,7 +7,7 @@ import {
   type Decision,
   type LeaveChoice,
   type LeaveQuestion,
-} from '../session/documents/leave-document'
+} from '../../session/documents/leave-document'
 import {
   activeDialog,
   activeDocument,
@@ -16,9 +16,9 @@ import {
   reloadPage,
   unfinishedWrites,
   workspace,
-} from '../session/studio-session'
-import type { WorkspaceDocument } from '../session/documents/workspace-document'
-import { autosaveEnabled } from '../shared/preferences'
+} from '../../session/studio-session'
+import type { WorkspaceDocument } from '../../session/documents/workspace-document'
+import { autosaveEnabled } from '../../shared/preferences'
 
 // A save that takes longer is shown, with a way to stop waiting.
 const SHOW_WAITING_MS = 400

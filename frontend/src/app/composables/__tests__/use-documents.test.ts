@@ -1,14 +1,14 @@
-import '../test-support/browser-globals'
+import '../../test-support/browser-globals'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import type { Item } from '../../services'
+import type { Item } from '../../../services'
 import {
   activeDocument,
   busy,
   openRequests,
   workspace,
-} from '../../session/studio-session'
-import { holdSaves, openStudio } from '../test-support/open-studio'
+} from '../../../session/studio-session'
+import { holdSaves, openStudio } from '../../test-support/open-studio'
 import { useDocuments, type Page } from '../use-documents'
 
 let studio: Awaited<ReturnType<typeof openStudio>>
