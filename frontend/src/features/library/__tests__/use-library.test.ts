@@ -104,6 +104,10 @@ async function openEmptyLibrary() {
         await settled()
       }
     },
+    async readAgain(id: string) {
+      library.readAgain(id)
+      await settled()
+    },
     async deleteHere(id: string) {
       library.applyDeletion(id)
       await settled()
@@ -197,6 +201,14 @@ describe('a library with projects', () => {
     await t.answer('list', [project('a')])
     await t.answer('entry', project('b'))
     expect(t.titles().sort()).toEqual(['a', 'b'])
+  })
+
+  it('reads a project that had to wait for the list', async () => {
+    await t.visit()
+    await t.readAgain('a')
+    await t.answer('list', [project('a')])
+    await t.answer('entry', { ...project('a'), title: 'Renamed' })
+    expect(t.titles()).toEqual(['Renamed'])
   })
 
   describe('is not called empty when its last project goes and another was not read', () => {

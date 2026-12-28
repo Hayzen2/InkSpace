@@ -191,7 +191,10 @@ export function useLibrary(account: () => string, shown: () => boolean) {
       ...stored.value.filter((item) => outdated.includes(item.id)),
     ].sort(byNewest)
     changedSinceList.value = false
-    outdated.forEach(readAgain)
+    // Also those that had to wait for the list, which may be older than their change.
+    const unread = new Set([...outdated, ...waiting])
+    waiting.clear()
+    unread.forEach(readAgain)
     return true
   }
   async function refreshLocal() {
