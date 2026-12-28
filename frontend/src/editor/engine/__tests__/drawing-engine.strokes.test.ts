@@ -12,6 +12,7 @@ import {
   project,
   setup,
   type EngineSetup,
+  stateOf,
 } from '../../test-support/engine-test-kit'
 import { clipRect, footprintBounds, type Rect } from '../../geometry'
 import { Renderer } from '../../rendering/renderer'
@@ -133,7 +134,7 @@ describe('stroke regions', () => {
     expect(t.engine.canUndo()).toBe(false)
     expect(t.docEvents).toEqual([])
     expect(t.sessionEvents).not.toContain('history')
-    expect(t.engine.state()).toBe('idle')
+    expect(stateOf(t.engine)).toBe('idle')
   })
 
   it('a stroke with pixels records one history entry and one document change', async () => {
@@ -245,20 +246,20 @@ describe('Rust brush contract', () => {
     t.docEvents.length = 0
     t.rasters.fake.created[0].ctx.failWrites = true
     t.engine.move(pen(5, 3))
-    expect(t.engine.state()).toBe('restoring')
+    expect(stateOf(t.engine)).toBe('restoring')
     expect(t.sessionEvents).toContain('brush-mode')
     // The pointer is released while the layer is being restored.
     t.engine.end()
     expect(t.engine.begin(pen(1, 1), brush)).toBe(false)
     await t.decoder.drain()
     await flushPromises()
-    expect(t.engine.state()).toBe('idle')
+    expect(stateOf(t.engine)).toBe('idle')
     expect(t.notices).toEqual([STROKE_UNDONE_MESSAGE])
     const restored = t.rasters.fake.created[t.rasters.fake.created.length - 1]
     expect(Array.from(restored.data)).toEqual(original)
     expect(t.rasters.live).toBe(1)
     expect(t.engine.canUndo()).toBe(false)
-    expect(t.engine.integrity()).toBe('ok')
+    expect(t.engine.activeDocument!.integrity).toBe('ok')
     expect(t.docEvents).toEqual([])
     expect(t.engine.brushMode()).toBe('canvas')
   })
@@ -273,17 +274,17 @@ describe('Rust brush contract', () => {
     t.engine.move(pen(5, 3))
     t.decoder.reject(0)
     await flushPromises()
-    expect(t.engine.integrity()).toBe('suspect')
+    expect(t.engine.activeDocument!.integrity).toBe('suspect')
     expect(t.sessionEvents).toContain('integrity')
     expect(t.notices).toEqual([STROKE_NOT_UNDONE_MESSAGE])
     expect(t.notices).not.toContain(STROKE_UNDONE_MESSAGE)
-    expect(t.engine.state()).toBe('idle')
+    expect(stateOf(t.engine)).toBe('idle')
     expect(t.engine.canUndo()).toBe(false)
     // What is on screen can still be downloaded.
-    expect(t.engine.serialize().id).toBe('a')
+    expect(t.engine.activeDocument!.serialize().id).toBe('a')
     // The suspension ends when another document opens.
     await openNow(t, project('b', ['']))
-    expect(t.engine.integrity()).toBe('ok')
+    expect(t.engine.activeDocument!.integrity).toBe('ok')
   })
 
   it('a brush abort overtaken by an open reports nothing', async () => {
@@ -298,8 +299,8 @@ describe('Rust brush contract', () => {
     t.decoder.reject(0)
     await flushPromises()
     expect(t.notices).toEqual([])
-    expect(t.engine.integrity()).toBe('ok')
-    expect(t.engine.meta()?.id).toBe('b')
+    expect(t.engine.activeDocument!.integrity).toBe('ok')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('b')
   })
 })
 

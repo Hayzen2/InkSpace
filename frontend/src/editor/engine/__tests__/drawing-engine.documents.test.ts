@@ -9,6 +9,7 @@ import {
   setup,
   stroke,
   type EngineSetup,
+  stateOf,
 } from '../../test-support/engine-test-kit'
 import { flushPromises } from '../../test-support/scheduling'
 import { seeded } from '../../test-support/seeded-random'
@@ -58,7 +59,7 @@ describe('several documents', () => {
     expect(t.engine.documents()).toEqual([a, b, c])
     expect(t.engine.activeDocument).toBe(c)
     t.engine.show(a)
-    expect(t.engine.meta()?.id).toBe('a')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('a')
     expect(t.engine.list()).toHaveLength(2)
     expect(new Set([a.session, b.session, c.session]).size).toBe(3)
   })
@@ -236,7 +237,7 @@ describe('showing another document', () => {
     expect(b.integrity).toBe('suspect')
     expect(a.integrity).toBe('ok')
     t.engine.show(a)
-    expect(t.engine.integrity()).toBe('ok')
+    expect(t.engine.activeDocument!.integrity).toBe('ok')
   })
 
   it('marks a document whose failed stroke could not be undone in time', async () => {
@@ -250,7 +251,7 @@ describe('showing another document', () => {
     const opening = t.engine.open(project('b', ['']))
     await drain(t, opening)
     expect(a.integrity).toBe('suspect')
-    expect(t.engine.integrity()).toBe('ok')
+    expect(t.engine.activeDocument!.integrity).toBe('ok')
   })
 })
 
@@ -266,6 +267,43 @@ describe('closing a document', () => {
     expect(known()).toBeTruthy()
     t.engine.close(a)
     expect(known()).toBeUndefined()
+  })
+
+  // A write without an answer from storage can keep the document reachable for long.
+  it.each(['close', 'dispose'] as const)(
+    'gives up everything it held, also if it stays referenced (%s)',
+    async (how) => {
+      const t = setup()
+      const a = await add(t, project('a', ['#ff0000']))
+      stroke(t)
+      stroke(t)
+      await drain(t, t.engine.undo())
+      a.preview()
+      const { canvas } = a.content.layers[0].raster
+      expect([a.history.canUndo, a.history.canRedo]).toEqual([true, true])
+      expect(a.history.images()).toHaveLength(4)
+      expect(a.previews.size).toBe(1)
+
+      if (how === 'close') t.engine.close(a)
+      else t.engine.dispose()
+      expect([a.history.canUndo, a.history.canRedo]).toEqual([false, false])
+      expect(a.history.images()).toEqual([])
+      expect(a.encodedLayers()).toEqual([])
+      expect(a.previews.size).toBe(0)
+      expect(t.rasters.live).toBe(0)
+      expect([canvas.width, canvas.height]).toEqual([0, 0])
+    },
+  )
+
+  it('keeps no undo step that was still being restored', async () => {
+    const t = setup()
+    const a = await add(t, project('a', ['#ff0000']))
+    stroke(t)
+    const undo = t.engine.undo()
+    t.engine.close(a)
+    await drain(t, undo)
+    expect(a.history.images()).toEqual([])
+    expect(t.rasters.live).toBe(0)
   })
 
   it('that is not shown releases only its own rasters', async () => {
@@ -289,7 +327,7 @@ describe('closing a document', () => {
     t.engine.close(b, a)
     expect(t.engine.activeDocument).toBe(a)
     expect(t.rasters.live).toBe(1)
-    expect(t.engine.state()).toBe('idle')
+    expect(stateOf(t.engine)).toBe('idle')
   })
 
   it('releases nothing when the next one cannot be shown', async () => {
@@ -314,10 +352,10 @@ describe('closing a document', () => {
     expect(t.rasters.live).toBe(0)
     expect(t.rasters.displayBytes).toBe(0)
     expect([t.display.width, t.display.height]).toEqual([0, 0])
-    expect(t.engine.state()).toBe('empty')
+    expect(stateOf(t.engine)).toBe('empty')
     expect(t.engine.activeDocument).toBeNull()
     await add(t, project('b', ['']))
-    expect(t.engine.state()).toBe('idle')
+    expect(stateOf(t.engine)).toBe('idle')
   })
 
   it('drops an undo step that ends afterwards', async () => {
@@ -333,7 +371,7 @@ describe('closing a document', () => {
     expect(bytes(a)).toEqual(before)
     expect(t.docEvents).toHaveLength(events)
     expect(t.rasters.live).toBe(1)
-    expect(t.engine.state()).toBe('idle')
+    expect(stateOf(t.engine)).toBe('idle')
   })
 
   it('drops the recovery of a failed stroke that ends afterwards', async () => {

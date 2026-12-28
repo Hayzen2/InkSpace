@@ -105,7 +105,7 @@ describe('nothing is stored', () => {
     [
       'it was renamed',
       () => {
-        s.engine.updateMeta({ title: 'New' })
+        s.engine.activeDocument!.updateMeta({ title: 'New' })
       },
     ],
     [

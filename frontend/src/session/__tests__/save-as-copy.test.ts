@@ -15,9 +15,9 @@ async function refusedSession() {
 describe('saving as a copy', () => {
   it('stores the copy, then gives the open document its id', async () => {
     const s = await refusedSession()
-    const pixels = s.engine.serialize().layers
+    const pixels = s.engine.activeDocument!.serialize().layers
     await expect(s.document.saveAsCopy()).resolves.toBe('copied')
-    const meta = s.engine.meta()!
+    const meta = s.engine.activeDocument!.meta()
     expect(s.document.meta).toEqual(meta)
     expect(s.workspace.documents.value).toEqual([s.document])
     expect(meta.id).not.toBe('a')
@@ -36,7 +36,7 @@ describe('saving as a copy', () => {
     const copy = () => s.document.saveAsCopy()
     s.store.fail(new Error('full'))
     await expect(copy()).rejects.toThrow('full')
-    expect(s.engine.meta()?.id).toBe('a')
+    expect(s.engine.activeDocument?.meta()?.id).toBe('a')
     expect(s.document.binding.refused).toBe(true)
     expect(s.document.dirty).toBe(true)
     s.store.fail(null)
@@ -65,7 +65,7 @@ describe('saving as a copy', () => {
     await s.store.releaseAll()
     await expect(copied).resolves.toBe('copied')
     expect(s.document.dirty).toBe(true)
-    expect(s.engine.meta()?.id).not.toBe('a')
+    expect(s.engine.activeDocument?.meta()?.id).not.toBe('a')
   })
 
   it('changes nothing in a document opened meanwhile', async () => {
@@ -76,7 +76,7 @@ describe('saving as a copy', () => {
     await s.openAnother('b')
     await s.store.releaseAll()
     await expect(copied).resolves.toBe('left')
-    expect(s.engine.meta()?.id).toBe('b')
+    expect(s.engine.activeDocument?.meta()?.id).toBe('b')
     expect(s.store.entries.size).toBe(2)
   })
 
@@ -86,7 +86,7 @@ describe('saving as a copy', () => {
     const attempts = s.store.attempts.length
     await expect(s.document.saveAsCopy()).resolves.toBe('damaged')
     expect(s.store.attempts).toHaveLength(attempts)
-    expect(s.engine.meta()?.id).toBe('a')
+    expect(s.engine.activeDocument?.meta()?.id).toBe('a')
   })
 
   it('a warning that appears while the copy is stored survives', async () => {
@@ -97,7 +97,7 @@ describe('saving as a copy', () => {
     await s.damage()
     await s.store.releaseAll()
     await expect(copied).resolves.toBe('copied')
-    expect(s.engine.integrity()).toBe('suspect')
+    expect(s.engine.activeDocument!.integrity).toBe('suspect')
     expect(s.document.dirty).toBe(true)
     await expect(s.save()).resolves.toBe('paused')
   })

@@ -1,8 +1,4 @@
-import {
-  DocumentState,
-  type DocumentChange,
-  type DocumentMeta,
-} from '../document/document-state'
+import { DocumentState, type DocumentChange } from '../document/document-state'
 import {
   clipRect,
   clientToDocument,
@@ -114,8 +110,7 @@ export interface EngineStats {
   encodes: number
 }
 
-type Operation =
-  'structural' | 'property' | 'active' | 'serialize' | 'begin' | 'undo'
+type Operation = 'structural' | 'property' | 'active' | 'begin' | 'undo'
 
 const BUSY_STATES: readonly EngineState[] = ['opening', 'drawing', 'restoring']
 
@@ -213,9 +208,6 @@ export class DrawingEngine {
     }
   }
 
-  state(): EngineState {
-    return this._state
-  }
   get disposed() {
     return this._state === 'disposed'
   }
@@ -229,9 +221,6 @@ export class DrawingEngine {
   }
   session() {
     return this.active?.session ?? 0
-  }
-  integrity(): Integrity {
-    return this.active?.integrity ?? 'ok'
   }
 
   // Resolves when no open, stroke or restore is running.
@@ -310,13 +299,8 @@ export class DrawingEngine {
     }
     if (operation === 'undo' || operation === 'begin') return state === 'idle'
     if (state === 'idle') return true
-    if (state === 'opening') {
-      if (operation !== 'serialize') throw new Error(BUSY_MESSAGE)
-      if (!this.active) throw new Error(NO_DOCUMENT_MESSAGE)
-      return true
-    }
-    // While drawing or restoring.
-    if (operation === 'structural' || operation === 'serialize')
+    // Properties and the active layer may also change while drawing or restoring.
+    if (state === 'opening' || operation === 'structural')
       throw new Error(BUSY_MESSAGE)
     return true
   }
@@ -527,9 +511,6 @@ export class DrawingEngine {
   get height() {
     return this.active?.content.meta.height ?? 800
   }
-  meta(): DocumentMeta | undefined {
-    return this.active?.meta()
-  }
   list(): LayerInfo[] {
     return this.active?.content.info() ?? []
   }
@@ -591,11 +572,6 @@ export class DrawingEngine {
       encodes: this.encodes,
       ...this.renderer.counters(),
     }
-  }
-
-  updateMeta(patch: { title?: string; cloudId?: string | null }) {
-    this.allow('property')
-    return this.shown.updateMeta(patch)
   }
 
   private updateLayer(id: string, patch: Partial<LayerProps>) {
@@ -988,11 +964,6 @@ export class DrawingEngine {
       document,
     )
     this.emitSession('history', document)
-  }
-
-  serialize(): DrawingDocument {
-    this.allow('serialize')
-    return this.shown.serialize()
   }
 
   async exportPNG() {

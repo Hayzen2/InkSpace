@@ -29,7 +29,7 @@ describe('the workspace', () => {
     t.workspace.activate(documents[at])
     t.workspace.remove(documents[at])
     expect(t.workspace.active.value!.meta.id).toBe(shown)
-    expect(t.engine.meta()!.id).toBe(shown)
+    expect(t.engine.activeDocument?.meta()!.id).toBe(shown)
   })
 
   it('keeps the active document when another one is closed', async () => {
@@ -75,7 +75,7 @@ describe('the workspace', () => {
     Object.assign(a.view, { zoom: 53, x: 10, y: -4, fitted: true })
     const b = await t.open('b')
     expect(b.view).toEqual({ zoom: 100, x: 0, y: 0, fitted: false })
-    t.engine.updateMeta({ title: 'Renamed' })
+    t.engine.activeDocument!.updateMeta({ title: 'Renamed' })
     expect([a.meta.title, b.meta.title]).toEqual(['Project a', 'Renamed'])
     expect([a.dirty, b.dirty]).toEqual([false, true])
     t.workspace.activate(a)
