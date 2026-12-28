@@ -10,7 +10,7 @@ Windows 11 Home, 16 GB RAM, Node 22, Playwright 1.66.0 with at most two workers.
 
 G4 was given on 2026-12-27 in a separate chat: implementation and local commits on `feat/006-multi-document-workspace`. Pushing, a pull request, dispatching CI and merging were excluded.
 
-G6 was given on 2026-12-27 with conditions: once the second review has passed and all mandatory local checks are green, the branch may be pushed and CI with the full-stack job may be dispatched. A pull request, the merge and the completion entry in `docs/tasks.md` are still excluded.
+G6 was given on 2026-12-27 with conditions: once the second review has passed and all mandatory local checks are green, the branch may be pushed and CI with the full-stack job may be dispatched. On 2026-12-28 the conditions were made exact: the six WebKit failures and both cases of the empty library must be fixed first, although `main` has the first ones too. The time limits on the slow Windows machine are accepted as long as the same tests pass on Linux with the versions of CI. The correction of design §8 (a second question waits for the first one) is approved. A pull request, the merge and the completion entry in `docs/tasks.md` are still excluded.
 
 ## T01 — Baseline (2026-12-27, application code of `c73275d`)
 
@@ -294,7 +294,7 @@ The application code is that of `e3c6ac2`; the later commits hold tests, screens
 
 ## Known limitations
 
-- Two rare orders can still show an empty library while storage is silent: another tab deletes the only project and stores a new one, and storage becomes silent between the two reads; or the read of a new project fails, and the user then deletes the last one shown. The next visit with working storage shows the right list. No project is lost.
+- After a change of another tab, deleting the last project shows "Opening library…" until the list was read again, and only then the empty library. The app cannot know earlier that nothing is left.
 - Until the first save of a drawing is confirmed, a visit to an empty library with silent storage calls it empty. The project is not known to be stored then. It stays open under *Studio*.
 - Many quick changes of another tab make an empty library read its list once for each of them.
 - Two deliberate, quick clicks on *Close* at the same place close one tab.
@@ -313,7 +313,7 @@ These replace the results above for everything the corrections touch. The code i
 | The six WebKit tests that failed on Linux | Windows | 6 passed |
 | Rust, backend, `compat`, `earlier-builds`, full stack | – | not repeated locally: the corrections change neither their code nor the database. CI runs the first two and the full stack |
 
-There is no single complete WebKit run without a failure on this code. The six failing tests are `controls`, *interaction states*: on Linux, WebKit does not move the focus with Shift+Tab from *Library* to *Home*. `main` (`c840e79`) fails the same check in the same way on Linux. CI runs Chromium only.
+This was corrected afterwards, see *Final corrections*. There is no single complete WebKit run without a failure on this code. The six failing tests are `controls`, *interaction states*: on Linux, WebKit does not move the focus with Shift+Tab from *Library* to *Home*. `main` (`c840e79`) fails the same check in the same way on Linux. CI runs Chromium only.
 
 **Failed runs.** None of them counts as passed.
 
@@ -324,7 +324,90 @@ There is no single complete WebKit run without a failure on this code. The six f
 | Linux, Firefox, before the correction of the library | 381 passed, 3 failed | One was the library fault described in the second review. The other two: *Mock cloud* copy and slow storage |
 | Linux, Firefox, with the first correction of the library, profiles on disk | 383 passed, 2 failed | Storage did not answer in time. A single disk write took up to 338 ms in the container, in memory 2 ms. With the profiles in memory, and nothing else changed, all tests passed |
 
-The *Mock cloud* copy also ran out of time on `main`: 1 of 8 runs, here 2 of 8. That is too few to exclude a small difference.
+The *Mock cloud* copy also ran out of time on `main`: 1 of 8 runs, here 2 of 8. It is examined under *Final corrections*.
+
+## Final corrections (2026-12-28)
+
+Code: `5a9acc7`. The checks ran in the image of CI with Node 22.23.4 and Playwright 1.66.0, as above.
+
+### Shift+Tab in WebKit on Linux
+
+**Cause.** A fault of WebKit, not of the test and not of F006. A click makes the clicked text the starting point for the Tab key. Going back from the text inside a button, the first control is the button itself, so the focus stays there for good. A plain page with three buttons does the same: after a click on the text, Shift+Tab stays; after a click on the padding, or without a click, it moves. Links do the same, `summary` does not. On Windows, WebKit does not focus a clicked button, so the later `focus()` of the test sets the start. The app has no links.
+
+**Correction.** `app/shift-tab-after-click.ts` focuses the clicked button again just before Shift+Tab moves on. That makes the button the start. It does so once after a click, only for the button that has the focus, in every browser.
+
+| Test in WebKit on Linux | Before | After |
+|---|---|---|
+| `controls`, *interaction states*, all six | failed | passed |
+| `keyboard-focus`: pages, library filters, document tabs | 3 failed | passed |
+| `keyboard-focus`: a dialog | passed | passed |
+| `keyboard-focus`: a button that its click disabled | not run | passed |
+
+CI runs Chromium only and cannot find this fault again. `CLAUDE.md` therefore names `keyboard-focus` for all browsers.
+
+### Library called empty
+
+**Cause.** The library only remembered an unread change while it was hidden or already empty. When the last shown project went afterwards, it was called empty, although another project had not been read, because its read was slow or had failed.
+
+**Correction.** It now remembers every change since the list was read. When the last shown project goes and there was such a change, the whole list is read, with "Opening library…" until then. Three unit tests failed before and pass now. The reviewer also ran about 190 random orders of events against the old and the new code: only the old one was wrong.
+
+**Found by the review.** A project that had to wait for a running list was forgotten when the list arrived. If the list was older, the earlier title could stay until the next visit. Such projects are now read after the list. One unit test failed before and passes now. No project was lost or written twice in any of these cases; all of them concern only what is shown.
+
+### Overlapping questions
+
+The approved rule of design §8 has two more tests. `use-closing`: an answer counts only for its own document, also when it comes twice. `workspace-closing`: *Keep drawing* for one document asks about the next one, and both keep their strokes, their tabs and what is stored. With the rule removed, three unit tests fail.
+
+### Copies of large pictures that run out of time
+
+The tests *can be made of Samples / Mock cloud* sometimes fail, on `main` too. The step that takes too long is the opening of the copy, which has to decode a picture of 1500 × 1001 pixels. Nothing hangs: the page shows "Working…" and always finishes. With the processor slowed down four times, opening took 2.9 s here (at most 4.3 s, with a second browser running beside it) and 2.8 s on `main` (at most 3.1 s, alone). The test allows 5 s.
+
+Both builds were compared in the same browser, taking turns, 8 to 14 times each. Medians in ms:
+
+| Browser | Copying, `main` | Copying, F006 | Opening, `main` | Opening, F006 |
+|---|---|---|---|---|
+| Chromium | 479 | 481 | 525 | 570 |
+| Firefox, samples | 640 | 1102 | 592 | 644 |
+| Firefox, *Mock cloud*, another run | 490 | 522 | – | – |
+| WebKit | 1601 | 1721 | 1307 | 1247 |
+
+Copying in Firefox takes either about 0.6 s or about 1.1 s in both builds, so its median jumps. Opening in Chromium and Firefox seems to be about 50 ms slower here, which does not explain a wait of 5 s. Undisturbed, the whole test took 16.7 s on `main` and 16.1 s here (medians of five).
+
+No fault of the app was found. The failures stay listed as unresolved and intermittent. The tests and their limits are unchanged.
+
+### Independent review
+
+A new agent reviewed the corrections, closing and library included. Verdict **pass**, and again **pass** for the changes made after its first report. It found nothing critical or important. Of its minor findings, one was fixed (projects that wait for the list), one comment was removed, and one is a known limitation (*Opening library…* after the last deletion). Its open question, a button that its click disabled, was measured: Shift+Tab goes to the right button in all three browsers, and a test was added. It ran unit tests and no browser.
+
+### Checks
+
+| Check, on `5a9acc7` | Result |
+|---|---|
+| Lint, format, type check and build | passed |
+| Unit tests | 829 passed |
+| Chromium with the screenshots, 2 workers | 406 passed |
+| WebKit, 2 workers | 388 passed, **3 failed**, 1 skipped |
+| WebKit, complete again with 1 worker | 391 passed, 1 skipped |
+| Firefox, 2 workers | 390 passed, **1 failed**, 1 skipped |
+| Firefox, complete again with 1 worker | 388 passed, **3 failed**, 1 skipped |
+| `compat` against the build of `main` | 6 passed in three browsers |
+| `earlier-builds` against `dae1373` | 3 passed. A first attempt failed because it used port 4190, which Firefox and WebKit block |
+| Rust, backend, full stack | not repeated locally, left to CI |
+
+There is no complete Firefox run without a failure on this code. All failures are waits that ran out. No test failed in both runs of the same browser:
+
+| Failed test | Run | Alone afterwards, 1 worker |
+|---|---|---|
+| Copies of *Samples* and of *Mock cloud* | WebKit, 2 workers | 3 of 3 passed each |
+| `workspace-storage`, *without an answer concerns one document only* | WebKit, 2 workers | 3 of 3 passed |
+| `library-actions`, *names are cleaned, limited and shown as text* | Firefox, 2 workers | 3 of 3 passed |
+| Copies of *Samples* and of *Mock cloud* | Firefox, 1 worker | not repeated after this run; see the comparison above |
+| `project-files`, *a stored project with unknown information opens as a copy* | Firefox, 1 worker | 20 of 20 passed |
+
+An earlier Chromium run, on `0557947`, had one failure: the copy of *Samples* did not open within 5 s.
+
+The last failure in the table was new, so it was examined. The card had been clicked, but the question did not come within 5 s, and the page showed neither "Working…" nor the notice about slow storage. With events logged and one fifth of a processor, it passed 30 of 30 times here and 30 of 30 on `main`, and the app asked at most 0.5 s after every click. Reading the code showed no way for the click to be dropped here without a message. **The cause is not known.** It was seen once.
+
+The speed of the machine changed a lot during these runs: the same test took between 2 and 17 s in one series.
 
 ## Follow-up of *Resize canvas* (F007)
 

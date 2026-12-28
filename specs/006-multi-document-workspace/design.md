@@ -480,7 +480,7 @@ Not done: releasing by time or pressure, shortening undo steps, reloading from s
 
 - `DocumentTabs.vue` keeps today's elements: a `nav` "Open documents" with a title button (`aria-pressed`) and a close button per document. The ARIA tab pattern is not used, because it requires tab panels and forbids a close button inside a tab. The accessible names stay.
 - **State text** is connected with `aria-describedby`. **Markers** are drawn into the left padding of the tab: a small dot for unsaved, a triangle in the error color for "needs attention". No element changes its size.
-- **Keyboard:** roving `tabindex` over the titles; arrow keys, Home, End, Enter, Space, Delete. The strip handles its keys only while it has the focus.
+- **Keyboard:** roving `tabindex` over the titles; arrow keys, Home, End, Enter, Space, Delete. The strip handles its keys only while it has the focus. WebKit on Linux starts Shift+Tab at the clicked text of a button, which leads back to the button itself. `app/shift-tab-after-click.ts` therefore focuses a clicked button again just before Shift+Tab moves on, on every page.
 - **In view:** `scrollIntoView` for the active tab after changes of selection, order or number, and from a `ResizeObserver` on the strip.
 - **Many documents:** entries in the existing studio menu, as text with state, from two documents on. Nothing is added to the bar.
 - Titles longer than the tab end with an ellipsis, as today.
@@ -518,6 +518,7 @@ frontend/src/
                      project-change.ts
   persistence/       project-storage.ts (bytes are read during preparation)
   app/               App.vue · use-documents.ts · use-closing.ts (replaces use-leaving.ts)
+                     shift-tab-after-click.ts
                      use-export.ts · use-project-actions.ts · dialogs/
   features/studio/   DocumentTabs.vue (new) · Workspace.vue · Inspector.vue · canvas-input.ts
                      tool-settings-store.ts · start-engine.ts · ResizeCanvasForm.vue

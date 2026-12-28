@@ -36,7 +36,7 @@
 | G3 Documentation CI | After G2 | CI passes on that commit |
 | G4 Start | Authorized on 2026-12-27 | Explicit authorization to implement on that same branch |
 | G5 Local | Reached on 2026-12-27 | All tasks done, all local checks pass and are logged |
-| G6 Publish code | Authorized with conditions on 2026-12-27 | Authorization to push and to dispatch CI |
+| G6 Publish code | Authorized with conditions on 2026-12-27, made exact on 2026-12-28 | Authorization to push and to dispatch CI. A pull request is not included |
 | G7 Branch CI | T13 | CI and the dispatched full-stack run pass on the commit to be merged |
 | G8 Merge | T13 | Separate approval |
 | G9 After merge | T13 | CI on `main` passes, including the stack job. Only then is F006 marked complete |
@@ -324,7 +324,8 @@ T02 to T05 do not change what the user sees: until T06, the app closes the previ
 **Implementation steps**
 
 - [x] Review the whole change against the review focus. Fix confirmed findings with a failing test first.
-- [ ] After G6: push, open a pull request, dispatch CI with the full-stack job, and read the results.
+- [ ] After G6: push, dispatch CI with the full-stack job, and read the results.
+- [ ] Open a pull request, with separate authorization.
 - [ ] After G7 and G8: merge. Check CI on `main`.
 - [ ] After G9: mark F006 complete in `docs/tasks.md` and publish with separate approval.
 - [ ] Report the result of AC-66 and ask whether the *Resize canvas* note under F007 may be removed. Without a passed test and an approval, it stays.
