@@ -2,6 +2,7 @@
 import { nextTick, onUnmounted, ref, shallowRef } from 'vue'
 import { ArrowLeft } from 'lucide-vue-next'
 import type { Concern } from '../../persistence/project-reader'
+import { closingHelps } from '../../session/memory-refusal'
 import type { OpenRequest } from '../../session/open-requests'
 import { copyQuestion } from '../stored-projects'
 
@@ -11,10 +12,12 @@ const props = defineProps<{
     acceptCopy: (concerns: Concern[]) => Promise<boolean>,
   ): OpenRequest
 }>()
-const emit = defineEmits<{ browse: [] }>()
+const emit = defineEmits<{ browse: []; showDocuments: [] }>()
 
 const reading = ref(false)
 const failure = ref('')
+// Whether closing documents would help.
+const tooMuchOpen = ref(false)
 const question = shallowRef<{
   text: string
   answer(accepted: boolean): void
@@ -54,6 +57,7 @@ async function choose(event: Event) {
   reading.value = false
   // It lost the focus while it was disabled.
   void nextTick(() => field.value?.focus())
+  tooMuchOpen.value = outcome.kind === 'failed' && closingHelps(outcome.error)
   if (outcome.kind === 'failed')
     failure.value = (outcome.error as Error).message
   if (outcome.kind === 'busy')
@@ -93,6 +97,9 @@ defineExpose({ cancel })
     /></label>
     <p v-if="reading" role="status">Opening the file…</p>
     <p v-if="failure" role="alert">{{ failure }}</p>
+    <button v-if="failure && tooMuchOpen" @click="emit('showDocuments')">
+      Show open documents
+    </button>
     <button v-if="reading" @click="cancel">Cancel</button>
     <button v-else @click="emit('browse')"><ArrowLeft />Browse library</button>
   </template>

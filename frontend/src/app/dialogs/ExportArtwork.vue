@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { documentMeta } from '../../session/studio-session'
+import type { DocumentMeta } from '../../editor/document/document-state'
 
+defineProps<{ meta: DocumentMeta }>()
 const emit = defineEmits<{ png: []; project: [] }>()
 </script>
 
@@ -8,7 +9,7 @@ const emit = defineEmits<{ png: []; project: [] }>()
   <p>
     PNG flattens visible layers
     {{
-      documentMeta?.background && documentMeta.background !== '#ffffff'
+      meta.background && meta.background !== '#ffffff'
         ? 'with the canvas background'
         : 'onto white'
     }}. An Inkspace project keeps layers editable.

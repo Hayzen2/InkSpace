@@ -287,6 +287,10 @@ dialog.creation {
 .maker .problem {
   color: var(--error);
 }
+.maker .show-documents {
+  min-height: 32px;
+  padding: 0 8px;
+}
 .maker-bottom button.primary {
   min-height: 40px;
   padding-inline: 20px;
@@ -329,6 +333,9 @@ dialog.creation {
   }
   .creation h2 {
     font-size: 24px;
+  }
+  .maker .show-documents {
+    min-height: 44px;
   }
   .creation-scroll {
     display: block;

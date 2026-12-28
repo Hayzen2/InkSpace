@@ -5,7 +5,8 @@ import {
   archiveOf,
   pngUrl,
 } from '../src/persistence/test-support/project-samples'
-import { holdImage } from './test-support/library-probes'
+import { holdImage, holdNextRead } from './test-support/library-probes'
+import { notSavedQuestion } from './test-support/open-documents'
 import {
   createEarlierDatabase,
   databaseContent,
@@ -47,6 +48,7 @@ test.afterEach(() => expect(errors).toEqual([]))
 
 const UNTITLED = 'Untitled illustration'
 const CONFLICT = 'Changed in another tab'
+const DELETED = 'Project deleted'
 
 function project(id: string, name: string) {
   return archiveOf({
@@ -405,7 +407,7 @@ test.describe('several tabs', () => {
     await isSaved(p)
   })
 
-  test('the other version can be opened instead, after a question', async ({
+  test('the newer version can be opened instead, after a question', async ({
     page: p,
     context,
   }) => {
@@ -420,10 +422,10 @@ test.describe('several tabs', () => {
     await menu(q, 'Save locally')
     const box = dialog(q, CONFLICT)
     q.once('dialog', (question) => question.dismiss())
-    await button(box, 'Open the other version').click()
+    await button(box, 'Open the newer version').click()
     await expect(box).toBeVisible()
     q.once('dialog', (question) => question.accept())
-    await button(box, 'Open the other version').click()
+    await button(box, 'Open the newer version').click()
     await expect(q.getByRole('dialog')).toHaveCount(0)
     await isSaved(q)
     expect(await storedProjects(p)).toEqual([other])
@@ -442,13 +444,14 @@ test.describe('several tabs', () => {
     await confirmDelete(p)
     await expect.poll(async () => (await storedProjects(p)).length).toBe(0)
     await draw(q)
-    await expect(status(q)).toHaveText(CONFLICT, { timeout: 10000 })
+    await expect(status(q)).toHaveText(DELETED, { timeout: 10000 })
     expect(await storedProjects(p)).toEqual([])
 
-    await button(status(q), CONFLICT).click()
-    const box = dialog(q, CONFLICT)
-    await expect(box).toContainText('deleted this project')
-    await expect(button(box, 'Open the other version')).toHaveCount(0)
+    await button(status(q), DELETED).click()
+    const box = dialog(q, DELETED)
+    await expect(box).toContainText('was deleted from the library')
+    await expect(box).toContainText('Your unsaved changes exist only here')
+    await expect(button(box, 'Open the newer version')).toHaveCount(0)
     await q.evaluate(() => {
       const put = IDBObjectStore.prototype.put
       IDBObjectStore.prototype.put = function () {
@@ -458,7 +461,7 @@ test.describe('several tabs', () => {
     })
     await button(box, 'Save as a copy').click()
     await expect(box.getByRole('alert')).toContainText('storage full')
-    await expect(status(q)).toHaveText(CONFLICT)
+    await expect(status(q)).toHaveText(DELETED)
     await button(box, 'Save as a copy').click()
     await isSaved(q)
     expect((await storedProjects(p)).map((r) => r.title)).toEqual([
@@ -522,7 +525,7 @@ test.describe('several tabs', () => {
     expect(await storedProjects(p)).toHaveLength(2)
   })
 
-  test('leaving a refused document asks first, on every way out', async ({
+  test('only closing a refused document asks first; every other way keeps it', async ({
     page: p,
     context,
   }) => {
@@ -532,15 +535,30 @@ test.describe('several tabs', () => {
     await isSaved(p)
     await draw(q, 0.7)
     await expect(status(q)).toHaveText(CONFLICT, { timeout: 10000 })
+    const before = await storedProjects(p)
     const box = dialog(q, CONFLICT)
+    const refused = q
+      .getByRole('navigation', { name: 'Open documents' })
+      .getByRole('button', { name: UNTITLED, exact: true })
     const ways: [string, () => Promise<unknown>][] = [
-      ['library', () => menu(q, 'Library')],
-      ['close', () => title(q, 'Close ' + UNTITLED).click()],
+      [
+        'library',
+        async () => {
+          await menu(q, 'Library')
+          await expect(
+            q.getByRole('heading', { name: 'Library' }),
+          ).toBeVisible()
+          await button(q, 'Studio').click()
+        },
+      ],
       [
         'new canvas',
         async () => {
           await menu(q, 'New canvas')
+          await q.getByLabel('Project name').fill('Next')
+          await q.getByLabel('Width', { exact: true }).fill('64')
           await button(q, 'Create canvas').click()
+          await expect(canvas(q)).toHaveAttribute('width', '64')
         },
       ],
       [
@@ -548,26 +566,32 @@ test.describe('several tabs', () => {
         async () => {
           await menu(q, 'Import project')
           await chooseFile(q, project('x', 'Imported'))
+          await expect(canvas(q)).toHaveAttribute('width', '40')
         },
       ],
     ]
     for (const [name, leave] of ways)
       await test.step(name, async () => {
         await leave()
-        await expect(button(box, 'Leave without saving')).toBeVisible()
+        await expect(q.getByRole('dialog')).toHaveCount(0)
+        await refused.click()
+        await expect(status(q)).toHaveText(CONFLICT)
+        await expect(canvas(q)).toHaveAttribute('width', '1280')
+        await expect(title(q, 'Undo')).toBeEnabled()
+        await title(q, 'Close ' + UNTITLED).click()
         await button(box, 'Keep drawing').click()
         await expect(q.getByRole('dialog')).toHaveCount(0)
         await expect(status(q)).toHaveText(CONFLICT)
-        await expect(canvas(q)).toHaveAttribute('width', '1280')
       })
-    const before = await storedProjects(p)
+    await title(q, 'Close ' + UNTITLED).click()
+    await button(box, 'Discard changes').click()
+    await expect(refused).toHaveCount(0)
+    // Closing releases no save that was dropped.
     await menu(q, 'Library')
-    await button(box, 'Leave without saving').click()
-    await expect(card(q, UNTITLED)).toBeVisible()
-    // Leaving releases no save that was dropped.
     await card(q, UNTITLED).getByRole('button').first().click()
     await isSaved(q)
-    expect(await storedProjects(p)).toEqual(before)
+    const after = await storedProjects(p)
+    expect(after.filter((row) => row.id === before[0].id)).toEqual(before)
   })
 
   type Change = 'save' | 'rename' | 'delete'
@@ -576,7 +600,7 @@ test.describe('several tabs', () => {
     {
       prepare(p: Page): Promise<unknown>
       start(p: Page): Promise<unknown>
-      refused(p: Page): Promise<unknown>
+      refused(p: Page, deleted: boolean): Promise<unknown>
     }
   > = {
     save: {
@@ -585,7 +609,8 @@ test.describe('several tabs', () => {
         await draw(p)
         await expect(status(p)).toHaveText('Saving…', { timeout: 5000 })
       },
-      refused: (p) => expect(status(p)).toHaveText(CONFLICT),
+      refused: (p, deleted) =>
+        expect(status(p)).toHaveText(deleted ? DELETED : CONFLICT),
     },
     rename: {
       prepare: async (p) => {
@@ -625,7 +650,7 @@ test.describe('several tabs', () => {
         await changes[second].start(q)
         await q.waitForTimeout(300)
         await release()
-        await changes[second].refused(q)
+        await changes[second].refused(q, first === 'delete')
         if (first === 'delete' && second === 'delete')
           await expect(
             q.getByText('There was nothing left to delete'),
@@ -700,7 +725,8 @@ test.describe('storage problems', () => {
     expect(await seen()).toEqual({ reads: 2, writes: 0 })
     await button(p, 'Project 7').click()
     await expect(button(p, 'Project 7')).toHaveAttribute('aria-pressed', 'true')
-    expect(await seen()).toEqual({ reads: 3, writes: 0 })
+    // The document is still open, so nothing is read.
+    expect(await seen()).toEqual({ reads: 2, writes: 0 })
     await menu(p, 'Mock cloud')
     await button(p, 'Sign in to demo').click()
     await p.getByLabel('Email').fill('artist@example.com')
@@ -710,7 +736,7 @@ test.describe('storage problems', () => {
     await menu(p, 'Mock cloud')
     await button(p, 'Simulate upload').click()
     await expect(p.getByRole('dialog')).toContainText('Mock · Simulated')
-    expect(await seen()).toEqual({ reads: 4, writes: 0 })
+    expect(await seen()).toEqual({ reads: 3, writes: 0 })
   })
 
   test('a newer database is never changed', async ({ page: p, context }) => {
@@ -812,10 +838,10 @@ test.describe('storage problems', () => {
         await title(p, 'Export artwork').click()
         await button(p, kind).click()
       })
-    await menu(p, 'Library')
-    const box = dialog(p, 'Changes not saved')
+    await title(p, 'Close ' + UNTITLED).click()
+    const box = notSavedQuestion(p, UNTITLED)
     await expect(button(box, 'Keep drawing')).toBeFocused()
-    await button(box, 'Leave without saving').click()
+    await button(box, 'Discard changes').click()
     await expect(p.getByRole('alert')).toContainText('does not let Inkspace')
     await p.evaluate(() => Object.assign(window, { allowed: true }))
     await button(p, 'Retry').click()
@@ -926,10 +952,14 @@ test.describe('storage problems', () => {
     await menu(p, 'New canvas')
     await p.getByLabel('Project name').fill('Next')
     await button(p, 'Create canvas').click()
-    const box = dialog(p, 'Changes not saved')
-    await expect(box.getByRole('alert')).toContainText('not responding')
-    await button(box, 'Leave without saving').click()
+    // Another document needs no answer. Closing the one that waits asks.
     await expect(button(p, 'Next')).toBeVisible()
+    await expect(p.getByRole('dialog')).toHaveCount(0)
+    await title(p, 'Close ' + UNTITLED).click()
+    const box = notSavedQuestion(p, UNTITLED)
+    await expect(box.getByRole('alert')).toContainText('has not answered')
+    await button(box, 'Close without waiting').click()
+    await expect(title(p, 'Close ' + UNTITLED)).toHaveCount(0)
     await draw(p)
     await expect(title(p, 'Undo')).toBeEnabled()
     await release()
@@ -957,12 +987,11 @@ test.describe('storage problems', () => {
     await p.clock.runFor(12000)
     await expect(status(p)).toHaveText('Storage is not responding')
     await menu(p, 'Library')
-    const box = dialog(p, 'Changes not saved')
-    await button(box, 'Leave without saving').click()
+    const box = notSavedQuestion(p, UNTITLED)
     await p.evaluate(() => Object.assign(window, { sameVisit: true }))
     await button(p, 'Reload').click()
     await p.clock.runFor(11000)
-    await expect(box.getByRole('alert')).toContainText('not responding')
+    await expect(box.getByRole('alert')).toContainText('has not answered')
     await button(box, 'Keep drawing').click()
     await expect(box).toHaveCount(0)
     expect(await p.evaluate(() => 'sameVisit' in window)).toBe(true)
@@ -975,16 +1004,110 @@ test.describe('storage problems', () => {
     expect(await storedProjects(tool)).toHaveLength(2)
   })
 
+  test('a project stored while the list was read is not forgotten', async ({
+    page: p,
+    context,
+  }) => {
+    await openLibrary(p)
+    await expect(p.getByText('Your first canvas awaits')).toBeVisible()
+    const tool = await outside(context)
+    const list = await holdNextRead(p, 'entries', 'getAll')
+    await button(p, 'Home').click()
+    await list.asked()
+    // The first save is requested before the list arrives, and confirmed after it.
+    const write = await holdProjectChanges(tool, 'moved')
+    await p.evaluate(() => {
+      const { get } = IDBObjectStore.prototype
+      IDBObjectStore.prototype.get = function (key) {
+        if (this.transaction.mode === 'readwrite')
+          Object.assign(window, { writing: true })
+        return get.call(this, key)
+      }
+    })
+    await button(p, 'Start drawing').click()
+    await p.waitForFunction(() => 'writing' in window)
+    await list.release()
+    await write()
+    await isSaved(p)
+
+    const release = await holdProjectChanges(tool)
+    await menu(p, 'Library')
+    await expect(p.getByText('Opening library…')).toBeVisible()
+    await expect(p.getByText('Your first canvas awaits')).toHaveCount(0)
+    await release()
+    await expect(card(p, UNTITLED)).toBeVisible()
+  })
+
+  test('a drawing without a confirmed save is not called an empty library', async ({
+    page: p,
+    context,
+  }) => {
+    await openLibrary(p)
+    await expect(p.getByText('Your first canvas awaits')).toBeVisible()
+    const tool = await outside(context)
+    const release = await holdProjectChanges(tool, 'moved')
+    await button(p, 'Home').click()
+    await button(p, 'Start drawing').click()
+    await draw(p)
+    await menu(p, 'Library')
+    await expect(p.getByText('Your drawing is not saved')).toBeVisible()
+    await expect(p.getByText('Your first canvas awaits')).toHaveCount(0)
+    await release()
+    await expect(card(p, UNTITLED)).toBeVisible()
+    await expect(p.getByText('Your drawing is not saved')).toHaveCount(0)
+
+    // Once it is deleted, the library is known to be empty.
+    await manage(p, UNTITLED)
+    await confirmDelete(p)
+    await expect(p.getByText('Your first canvas awaits')).toBeVisible()
+  })
+
+  test('a drawing that is not saved by itself is not forgotten in an empty library', async ({
+    page: p,
+  }) => {
+    await p.addInitScript(() => localStorage.setItem('autosave', 'false'))
+    await p.goto('/')
+    await button(p, 'Start drawing').click()
+    await draw(p)
+    await menu(p, 'Library')
+    await expect(p.getByText('Your drawing is not saved')).toBeVisible()
+    await button(p, 'Studio').click()
+    await title(p, 'Close ' + UNTITLED).click()
+    await button(p, 'Discard changes').click()
+    await expect(p.getByText('Your first canvas awaits')).toBeVisible()
+  })
+
+  test('a drawing whose only project was deleted elsewhere is not forgotten', async ({
+    page: p,
+    context,
+  }) => {
+    await startDrawing(p)
+    const tool = await outside(context)
+    await openLibrary(tool)
+    await manage(tool, UNTITLED)
+    await confirmDelete(tool)
+    await expect(status(p)).toHaveText(DELETED)
+    await menu(p, 'Library')
+    await expect(p.getByText('Your drawing is not saved')).toBeVisible()
+    await expect(p.getByText('Your first canvas awaits')).toHaveCount(0)
+  })
+
   test('newer changes are saved once when the answer arrives', async ({
     page: p,
     context,
   }) => {
     await p.clock.install()
     await startDrawing(p)
+    // The library knows the project before storage becomes silent.
+    await menu(p, 'Library')
+    await expect(card(p, UNTITLED)).toBeVisible()
+    await button(p, 'Studio').click()
     const tool = await outside(context)
     const release = await holdProjectChanges(tool)
     await draw(p)
-    await p.clock.runFor(12000)
+    await p.clock.runFor(1500)
+    await expect(status(p)).toHaveText('Saving…')
+    await p.clock.runFor(10500)
     await expect(status(p)).toHaveText('Storage is not responding')
     await p.evaluate(() => {
       const put = IDBObjectStore.prototype.put
@@ -1000,9 +1123,11 @@ test.describe('storage problems', () => {
       await p.clock.runFor(1500)
     }
     await menu(p, 'Library')
-    // Answered on time: nothing is asked.
-    await release()
+    // The library waits for nothing.
     await expect(card(p, UNTITLED)).toBeVisible()
+    await release()
+    await button(p, 'Studio').click()
+    await isSaved(p)
     const writes = await p.evaluate(
       () => (window as unknown as { writes: string[] }).writes,
     )
@@ -1124,7 +1249,7 @@ test.describe('storage problems', () => {
     await expect(card(p, 'Red Fuji copy')).toBeVisible()
   })
 
-  test('a cancelled switch asks nothing when the save fails later', async ({
+  test('switching asks nothing when the save of the document left fails later', async ({
     page: p,
   }) => {
     await startDrawing(p)
@@ -1161,9 +1286,12 @@ test.describe('storage problems', () => {
     await p.waitForTimeout(500)
     await expect(p.getByRole('dialog')).toHaveCount(0)
     await expect(button(p, 'Second')).toHaveAttribute('aria-pressed', 'true')
-    // Leaving for real still asks.
     await button(p, UNTITLED).click()
-    await expect(dialog(p, 'Changes not saved')).toBeVisible()
+    await expect(button(p, UNTITLED)).toHaveAttribute('aria-pressed', 'true')
+    await expect(p.getByRole('dialog')).toHaveCount(0)
+    // Closing asks, also about a document that is not shown.
+    await title(p, 'Close Second').click()
+    await expect(notSavedQuestion(p, 'Second')).toBeVisible()
   })
 
   test('everything local works offline once the app is loaded', async ({

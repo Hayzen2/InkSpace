@@ -59,7 +59,7 @@ const content = (changes: object = {}) => ({
   width: 4,
   height: 3,
   preview: 'new picture',
-  file: blobOf(file({ title: 'Saved' })),
+  file: file({ title: 'Saved' }).slice().buffer,
   ...changes,
 })
 
@@ -206,7 +206,10 @@ describe('renaming', () => {
     store({}, file({ id: 'original', title: 'Original' }))
     const prepared = await rename('New')
     expect(prepared.id).toBe('a')
-    const { document } = await readProject(prepared.file, () => true)
+    const { document } = await readProject(
+      blobOf(new Uint8Array(prepared.file)),
+      () => true,
+    )
     expect(document).toMatchObject({ id: 'a', title: 'New' })
     expect(document.cloudId).toBeUndefined()
   })

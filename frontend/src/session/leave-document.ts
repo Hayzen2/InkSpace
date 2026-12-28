@@ -1,67 +1,211 @@
-import type { SaveOutcome } from './autosave'
+import { watch } from 'vue'
+import { SAVE_FAILED } from './autosave'
+import { noteOwner, sameContent, type Owner } from './document-owner'
 import { ANSWER_LIMIT_MS, delay } from './storage-answer'
+import type { WorkspaceDocument } from './workspace-document'
 
-// Why the last changes of a document are not stored.
-export type LeaveSituation =
-  | { kind: 'failed'; reason: string }
-  // Changed or deleted elsewhere.
-  | { kind: 'refused' }
-  | { kind: 'damaged' }
-  | { kind: 'unanswered' }
+// Why closing a document could lose something.
+export type UnsafeReason =
+  // A layer may hold wrong pixels, so nothing can be saved.
+  | 'damaged'
+  // The stored project was changed or deleted elsewhere.
+  | 'changed'
+  | 'deleted'
+  // A write has no answer. It may still succeed.
+  | 'unanswered'
+  | 'failed'
+  | 'unsaved'
 
 export type LeaveChoice =
-  // Look again: the user waited or resolved the problem.
-  | 'retry'
-  // Give up the changes.
-  | 'leave'
+  | 'save'
+  // Look again: the user waited or solved the problem.
+  | 'again'
+  // Give up what is not stored.
+  | 'discard'
   | 'stay'
 
+export interface LeaveQuestion {
+  // Null for writes of documents that were closed before.
+  document: WorkspaceDocument | null
+  reasons: UnsafeReason[]
+  leaving: 'closing' | 'reloading'
+  // Whether the question is about one of several documents.
+  several: boolean
+}
+
 export interface LeaveSteps {
-  save(): Promise<SaveOutcome>
-  unsaved(): boolean
-  // Resolves when the running write has ended.
-  answered(): Promise<void>
-  // The signal withdraws the question because the answer arrived.
-  ask(situation: LeaveSituation, withdrawn: AbortSignal): Promise<LeaveChoice>
+  autosaves(): boolean
+  // The user stopped waiting. Nothing more may be saved, asked or left.
+  cancelled(): boolean
+  // The signal withdraws the question, because its reasons changed.
+  ask(question: LeaveQuestion, withdrawn: AbortSignal): Promise<LeaveChoice>
 }
 
-// Null when everything is stored.
-async function storeChanges(steps: LeaveSteps): Promise<LeaveSituation | null> {
-  while (steps.unsaved()) {
-    const saving = steps.save()
-    let outcome: SaveOutcome
-    try {
-      outcome = await Promise.race([
-        saving,
-        delay(ANSWER_LIMIT_MS).then(() => 'unanswered' as const),
-      ])
-    } catch (error) {
-      return { kind: 'failed', reason: (error as Error).message }
-    }
-    if (outcome === 'refused' || outcome === 'unanswered') {
-      // The race may be lost, so nobody else handles a late failure.
-      saving.catch(() => {})
-      return { kind: outcome }
-    }
-    if (outcome === 'paused') return { kind: 'damaged' }
-    // No document is left to save.
-    if (outcome === 'clean' || outcome === 'superseded') return null
+// Everything that applies, the most limiting reason first. Empty when nothing would be
+// lost, except by a save or copy that is still being made.
+export function unsafeReasons(document: WorkspaceDocument): UnsafeReason[] {
+  const { binding } = document
+  const reasons: UnsafeReason[] = []
+  if (document.damaged) reasons.push('damaged')
+  if (binding.refused) reasons.push(binding.current ? 'changed' : 'deleted')
+  if (binding.unanswered) reasons.push('unanswered')
+  else if (document.dirty && document.progress === SAVE_FAILED)
+    reasons.push('failed')
+  if (document.dirty && !reasons.length) reasons.push('unsaved')
+  return reasons
+}
+
+// The one rule for closing, reloading and the warning of the browser.
+export const isSafeToClose = (document: WorkspaceDocument) =>
+  !unsafeReasons(document).length && !document.isPending()
+
+const keyOf = (reasons: UnsafeReason[]) => reasons.join()
+// A question about a document that was closed meanwhile has no use any more.
+const questionKey = (document: WorkspaceDocument) =>
+  document.binding.open ? keyOf(unsafeReasons(document)) : 'closed'
+
+function until(condition: () => boolean) {
+  let stop = () => {}
+  const reached = new Promise<void>((resolve) => {
+    stop = watch(condition, (is) => is && resolve(), {
+      immediate: true,
+      flush: 'sync',
+    })
+  })
+  return { reached, stop: () => stop() }
+}
+
+// Waits for the running saves, but not for silent storage.
+async function savesEnded(document: WorkspaceDocument) {
+  const silent = until(() => document.binding.unanswered)
+  await Promise.race([document.settled(), silent.reached])
+  silent.stop()
+}
+
+export interface Decision {
+  owner: Owner
+  key: string
+}
+export const decisionAbout = (document: WorkspaceDocument): Decision => ({
+  owner: noteOwner(document),
+  key: keyOf(unsafeReasons(document)),
+})
+// A decision counts only for the state it was made for.
+export const stillDecided = (
+  document: WorkspaceDocument,
+  { owner, key }: Decision,
+) => sameContent(owner) && keyOf(unsafeReasons(document)) === key
+
+async function askWhile(
+  steps: LeaveSteps,
+  question: LeaveQuestion,
+  reasons: () => string,
+): Promise<LeaveChoice | 'withdrawn'> {
+  const key = reasons()
+  const withdrawn = new AbortController()
+  const changed = until(() => reasons() !== key)
+  void changed.reached.then(() => withdrawn.abort())
+  try {
+    const choice = await steps.ask(question, withdrawn.signal)
+    return choice === 'again' && withdrawn.signal.aborted ? 'withdrawn' : choice
+  } finally {
+    changed.stop()
   }
-  return null
 }
 
-// The one decision for every way of leaving a document. Returns false when the user
-// stays. Changes that are not stored are only given up when the user says so.
-export async function leaveDocument(steps: LeaveSteps): Promise<boolean> {
+// Saves a document or asks about it, until it can be closed. A decision to give up
+// changes is returned, and the caller must check it again before acting on it.
+export async function settleDocument(
+  document: WorkspaceDocument,
+  steps: LeaveSteps,
+  situation: Pick<LeaveQuestion, 'leaving' | 'several'>,
+): Promise<'safe' | 'stay' | Decision> {
+  let mustSave = false
   for (;;) {
-    const situation = await storeChanges(steps)
-    if (!situation) return true
-    const withdrawn = new AbortController()
-    if (situation.kind === 'unanswered')
-      void steps.answered().then(() => withdrawn.abort())
-    const choice = await steps.ask(situation, withdrawn.signal)
-    if (choice !== 'retry') return choice === 'leave'
-    if (situation.kind === 'unanswered')
-      await Promise.race([steps.answered(), delay(ANSWER_LIMIT_MS)])
+    if (document.editor.busy) await document.editor.whenIdle()
+    if (document.editor.closed || steps.cancelled()) return 'stay'
+    const reasons = unsafeReasons(document)
+    const key = keyOf(reasons)
+    if (!reasons.length && !document.isPending()) return 'safe'
+    if (
+      !reasons.length ||
+      mustSave ||
+      (key === 'unsaved' && steps.autosaves())
+    ) {
+      mustSave = false
+      // A failure shows in the state of the document.
+      if (reasons.length) document.save().catch(() => {})
+      await savesEnded(document)
+      continue
+    }
+    const decision = decisionAbout(document)
+    const choice = await askWhile(
+      steps,
+      { document, reasons, ...situation },
+      () => questionKey(document),
+    )
+    if (choice === 'stay') return 'stay'
+    if (choice === 'discard' && stillDecided(document, decision))
+      return decision
+    if (choice === 'save') mustSave = true
+    // "Keep waiting": the same question would come back at once.
+    if (choice === 'again' && document.binding.unanswered)
+      await Promise.race([document.settled(), delay(ANSWER_LIMIT_MS)])
+  }
+}
+
+// Goes through all documents before the page is reloaded. Nothing is released, and
+// what the user gives up is only noted, so they can still stay. When this resolves to
+// true, the page must be reloaded in the same step.
+export async function settleAll(
+  documents: () => readonly WorkspaceDocument[],
+  // Writes without an answer, including those of closed documents.
+  unfinished: { count(): number; ended(): Promise<void> },
+  steps: LeaveSteps,
+): Promise<boolean> {
+  const decisions = new Map<WorkspaceDocument, Decision>()
+  let gaveUpWaiting = false
+  for (;;) {
+    if (steps.cancelled()) return false
+    const several = documents().length > 1
+    const open = documents().find((document) => {
+      const decision = decisions.get(document)
+      return (
+        !isSafeToClose(document) &&
+        !(decision && stillDecided(document, decision))
+      )
+    })
+    if (open) {
+      const result = await settleDocument(open, steps, {
+        leaving: 'reloading',
+        several,
+      })
+      if (result === 'stay') {
+        if (documents().includes(open)) return false
+        // It was closed meanwhile, so nobody chose to stay.
+        continue
+      }
+      if (result !== 'safe') decisions.set(open, result)
+      continue
+    }
+    const known = documents().filter(({ binding }) => binding.unanswered).length
+    if (gaveUpWaiting || unfinished.count() <= known) return true
+    const ended = await Promise.race([
+      unfinished.ended().then(() => true),
+      delay(ANSWER_LIMIT_MS).then(() => false),
+    ])
+    if (ended || steps.cancelled()) continue
+    const choice = await askWhile(
+      steps,
+      {
+        document: null,
+        reasons: ['unanswered'],
+        leaving: 'reloading',
+        several,
+      },
+      () => (unfinished.count() ? 'unanswered' : ''),
+    )
+    if (choice === 'stay') return false
+    if (choice === 'discard') gaveUpWaiting = true
   }
 }

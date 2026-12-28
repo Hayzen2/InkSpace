@@ -38,7 +38,7 @@ describe('baseline project compatibility', () => {
 
   it('opens the baseline fixture with its ids, metadata and layer properties', async () => {
     const { t, doc } = await openFixture()
-    expect(t.engine.meta()).toMatchObject({
+    expect(t.engine.activeDocument?.meta()).toMatchObject({
       id: doc.id,
       title: doc.title,
       width: doc.width,
@@ -59,7 +59,9 @@ describe('baseline project compatibility', () => {
 
   it('saves the fixture unchanged: baseline-valid, untouched layer images byte-identical', async () => {
     const { t, doc } = await openFixture()
-    const saved = JSON.parse(JSON.stringify(t.engine.serialize()))
+    const saved = JSON.parse(
+      JSON.stringify(t.engine.activeDocument!.serialize()),
+    )
     expect(() => validateBaselineDocument(saved)).not.toThrow()
     expect(saved).toEqual(doc)
   })
@@ -69,7 +71,7 @@ describe('baseline project compatibility', () => {
     stroke(t)
     // The stroked layer's image comes from the fake canvas encoder, which no
     // validator accepts; real encodings are checked in the browser specs.
-    const saved = t.engine.serialize()
+    const saved = t.engine.activeDocument!.serialize()
     expect(saved.layers.map((l, i) => l.png === doc.layers[i].png)).toEqual([
       true,
       true,

@@ -5,6 +5,7 @@ import {
   project,
   setup,
   stroke,
+  stateOf,
 } from '../../test-support/engine-test-kit'
 import { RasterAllocationError } from '../../raster/raster-factory'
 
@@ -18,12 +19,12 @@ describe('DrawingEngine undo and redo', () => {
     expect(after).not.toBe(before)
     const original = t.rasters.fake.created[0]
     const undo = t.engine.undo()
-    expect(t.engine.state()).toBe('restoring')
+    expect(stateOf(t.engine)).toBe('restoring')
     // The entry stays in history until the restore commits.
     expect(t.engine.strokes()).toHaveLength(1)
     await t.decoder.drain()
     await undo
-    expect(t.engine.state()).toBe('idle')
+    expect(stateOf(t.engine)).toBe('idle')
     expect(pixels(t, 0)).toBe(before)
     expect(t.engine.canRedo()).toBe(true)
     expect(original.data.length).toBe(0)
@@ -42,7 +43,7 @@ describe('DrawingEngine undo and redo', () => {
     const undo = t.engine.undo()
     t.decoder.reject(0)
     await expect(undo).rejects.toThrow('Could not decode')
-    expect(t.engine.state()).toBe('idle')
+    expect(stateOf(t.engine)).toBe('idle')
     expect(pixels(t, 0)).toBe(drawn)
     expect(t.engine.strokes()).toHaveLength(1)
     expect(t.engine.canUndo()).toBe(true)
@@ -76,16 +77,21 @@ describe('DrawingEngine undo and redo', () => {
   it('a restore overtaken by an open changes nothing', async () => {
     const t = setup()
     await openNow(t, project('a', ['#ff0000']))
+    const a = t.engine.activeDocument!
     stroke(t)
+    const drawn = pixels(t, 0)
     const undo = t.engine.undo()
     const open = t.engine.open(project('b', ['']))
     await expect(open).resolves.toBe('opened')
     t.decoder.resolve(0)
     await undo
-    expect(t.engine.meta()?.id).toBe('b')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('b')
     expect(t.engine.canRedo()).toBe(false)
-    expect(t.engine.state()).toBe('idle')
-    expect(t.rasters.live).toBe(1)
+    expect(stateOf(t.engine)).toBe('idle')
+    expect(t.rasters.live).toBe(2)
+    t.engine.show(a)
+    expect(pixels(t, 0)).toBe(drawn)
+    expect(t.engine.canUndo()).toBe(true)
   })
 
   it('a restore overtaken by dispose changes nothing', async () => {

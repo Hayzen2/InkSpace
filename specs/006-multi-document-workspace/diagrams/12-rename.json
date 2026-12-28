@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Renaming an open project",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "12-rename.html"
+  },
+  "participants": [
+    {
+      "id": "lib",
+      "type": "frontend",
+      "label": "Library"
+    },
+    {
+      "id": "q",
+      "type": "frontend",
+      "label": "Save queue",
+      "sublabel": "turns per project"
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "Storage",
+      "sublabel": "IndexedDB"
+    },
+    {
+      "id": "doc",
+      "type": "frontend",
+      "label": "Document",
+      "sublabel": "open, unsaved"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "from": "lib",
+      "to": "q",
+      "y": 160,
+      "label": "rename takes a turn",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m2",
+      "from": "doc",
+      "to": "q",
+      "y": 194,
+      "label": "save waits, no snapshot",
+      "variant": "default"
+    },
+    {
+      "id": "m3",
+      "from": "q",
+      "to": "store",
+      "y": 228,
+      "label": "new title, if still 4",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m4",
+      "from": "store",
+      "to": "doc",
+      "y": 262,
+      "label": "stored: title, revision 5",
+      "variant": "return"
+    },
+    {
+      "id": "m5",
+      "from": "q",
+      "to": "doc",
+      "y": 296,
+      "label": "take snapshot now",
+      "variant": "default"
+    },
+    {
+      "id": "m6",
+      "from": "doc",
+      "to": "q",
+      "y": 330,
+      "label": "snapshot, new title",
+      "variant": "return"
+    },
+    {
+      "id": "m7",
+      "from": "q",
+      "to": "store",
+      "y": 364,
+      "label": "write, if still 5",
+      "variant": "default"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '../../editor/test-support/scheduling'
 import { ANSWER_LIMIT_MS } from '../storage-answer'
 import { openSession, wait } from '../test-support/project-session'
 
@@ -13,14 +14,15 @@ describe('queued saves', () => {
     s.store.hold()
     s.changed()
     const first = s.save()
+    await flushPromises()
     s.changed()
     const second = s.save()
     await s.store.releaseAll()
     await expect(first).resolves.toBe('written')
     await expect(second).resolves.toBe('written')
     expect(s.store.attempts).toHaveLength(2)
-    expect(s.state.binding.seen?.revision).toBe('r2')
-    expect(s.state.dirty).toBe(false)
+    expect(s.document.binding.seen?.revision).toBe('r2')
+    expect(s.document.dirty).toBe(false)
   })
 
   it('a refusal drops every save still waiting, for good', async () => {
@@ -31,6 +33,7 @@ describe('queued saves', () => {
     s.store.hold()
     s.changed()
     const running = s.save()
+    await flushPromises()
     s.changed()
     const waiting = s.save()
     await s.store.releaseAll()
@@ -40,8 +43,8 @@ describe('queued saves', () => {
     await expect(s.save()).resolves.toBe('refused')
     expect(s.store.attempts).toHaveLength(2)
     expect(s.store.entries.get('a')?.title).toBe('Elsewhere')
-    expect(s.state.binding.current?.title).toBe('Elsewhere')
-    expect(s.state.dirty).toBe(true)
+    expect(s.document.binding.current?.title).toBe('Elsewhere')
+    expect(s.document.dirty).toBe(true)
   })
 
   it('opening the project again revives none of them', async () => {
@@ -52,16 +55,18 @@ describe('queued saves', () => {
     s.store.hold()
     s.changed()
     const running = s.save()
+    await flushPromises()
     s.changed()
     const waiting = s.save()
-    await s.openAnother('a', { id: 'a', revision: 'elsewhere' })
+    s.workspace.remove(s.document)
+    const reopened = await s.open('a')
     await s.store.releaseAll()
     await expect(running).resolves.toBe('refused')
     await expect(waiting).resolves.toBe('refused')
     expect(s.store.entries.get('a')?.revision).toBe('elsewhere')
-    expect(s.state.binding.refused).toBe(false)
-    s.changed()
-    await expect(s.save()).resolves.toBe('written')
+    expect(reopened.binding.refused).toBe(false)
+    reopened.changed()
+    await expect(reopened.save()).resolves.toBe('written')
   })
 
   it('a save that waited while its document closed cannot replace a newer revision', async () => {
@@ -71,12 +76,13 @@ describe('queued saves', () => {
     s.store.hold()
     s.changed()
     const late = s.save()
-    await s.openAnother('b')
+    await flushPromises()
+    const b = await s.openAnother('b')
     s.store.changeElsewhere('a')
     await s.store.releaseAll()
     await expect(late).resolves.toBe('refused')
     expect(s.store.entries.get('a')?.revision).toBe('elsewhere')
-    expect(s.state.binding.refused).toBe(false)
+    expect(b.binding.refused).toBe(false)
   })
 
   it('a deleted project does not come back', async () => {
@@ -87,34 +93,35 @@ describe('queued saves', () => {
     s.changed()
     await expect(s.save()).resolves.toBe('refused')
     expect(s.store.entries.size).toBe(0)
-    expect(s.state.binding.current).toBeNull()
+    expect(s.document.binding.current).toBeNull()
   })
 
   it('an abandoned document starts no save', async () => {
     const s = await openSession()
     s.changed()
-    s.state.binding.open = false
+    s.document.leave()
     await expect(s.save()).resolves.toBe('clean')
     expect(s.store.attempts).toEqual([])
   })
 })
 
 describe('possible damage', () => {
-  it('stops new saves but lets a captured snapshot finish, still unsaved', async () => {
+  it('stops new and waiting saves but lets a captured snapshot finish, still unsaved', async () => {
     const s = await openSession()
     s.store.hold()
     s.draw()
     const captured = s.save()
+    await flushPromises()
     s.draw()
     const waiting = s.save()
     await s.damage()
-    expect(s.engine.integrity()).toBe('suspect')
+    expect(s.document.editor.integrity).toBe('suspect')
     await expect(s.save()).resolves.toBe('paused')
     await s.store.releaseAll()
     await expect(captured).resolves.toBe('written')
-    await expect(waiting).resolves.toBe('written')
-    expect(s.store.attempts).toHaveLength(2)
-    expect(s.state.dirty).toBe(true)
+    await expect(waiting).resolves.toBe('paused')
+    expect(s.store.attempts).toHaveLength(1)
+    expect(s.document.dirty).toBe(true)
     expect(s.statuses).not.toContain('Saved locally')
   })
 })
@@ -125,12 +132,13 @@ describe('storage that does not answer', () => {
     s.store.hold()
     s.changed()
     const silent = s.save()
+    await flushPromises()
     s.changed()
     const waiting = s.save()
     await wait(ANSWER_LIMIT_MS - 1)
-    expect(s.state.binding.unanswered).toBe(false)
+    expect(s.document.binding.unanswered).toBe(false)
     await wait(1)
-    expect(s.state.binding.unanswered).toBe(true)
+    expect(s.document.binding.unanswered).toBe(true)
     for (let i = 0; i < 3; i++) {
       s.changed()
       await expect(s.save()).resolves.toBe('unanswered')
@@ -141,8 +149,8 @@ describe('storage that does not answer', () => {
     await waiting
     await wait(0)
     expect(s.store.attempts).toHaveLength(2)
-    expect(s.state.binding.unanswered).toBe(false)
-    expect(s.state.dirty).toBe(false)
+    expect(s.document.binding.unanswered).toBe(false)
+    expect(s.document.dirty).toBe(false)
   })
 
   it('does not try again by itself when the late answer is a failure', async () => {
@@ -158,7 +166,7 @@ describe('storage that does not answer', () => {
     await failed
     await wait(0)
     expect(s.store.attempts).toHaveLength(1)
-    expect(s.state.dirty).toBe(true)
+    expect(s.document.dirty).toBe(true)
   })
 
   it('a late answer does not touch the next document', async () => {
@@ -166,18 +174,17 @@ describe('storage that does not answer', () => {
     s.store.hold()
     s.changed()
     const silent = s.save()
+    await flushPromises()
     s.changed()
     await wait(ANSWER_LIMIT_MS)
     await s.save()
-    await s.openAnother('b')
-    s.changed()
-    const statuses = s.statuses.length
+    const b = await s.openAnother('b')
     await s.store.releaseAll()
     await silent
     await wait(0)
     expect(s.store.attempts.map((c) => c.id)).toEqual(['a'])
-    expect(s.state.dirty).toBe(true)
-    expect(s.state.binding.seen).toBeNull()
-    expect(s.statuses).toHaveLength(statuses)
+    expect(b.dirty).toBe(true)
+    expect(b.binding.seen).toBeNull()
+    expect(b.progress).toBe('Unsaved')
   })
 })

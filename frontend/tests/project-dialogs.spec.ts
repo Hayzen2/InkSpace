@@ -96,16 +96,16 @@ const states: Record<
       await startDrawing(p)
       await changeElsewhere(p)
       await draw(p)
-      await menu(p, 'Library')
+      await title(p, 'Close Untitled illustration').click()
     },
   },
   'leaving after a failed save': {
-    box: 'Changes not saved',
+    box: 'Changes to “Untitled illustration” are not saved',
     async reach(p) {
       await startDrawing(p)
       await failSaves(p)
       await draw(p)
-      await menu(p, 'Library')
+      await title(p, 'Close Untitled illustration').click()
     },
   },
   'the export of a large project': {

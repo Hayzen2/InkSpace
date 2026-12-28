@@ -47,6 +47,9 @@ export interface RasterFactory {
   ): CapacityEstimate
   // The renderer owns the display canvas and reports its size here.
   setDisplayBytes(bytes: number): void
+  // The display that estimates count: the one of the largest open document. Showing
+  // it later then never needs more than was checked.
+  reserveDisplay(bytes: number): void
   // Called whenever live or display bytes change.
   onChange: (() => void) | null
   readonly live: number
@@ -91,6 +94,7 @@ export function createRasterFactory(options: {
   let live = 0
   let liveBytes = 0
   let displayBytes = 0
+  let reservedBytes = 0
 
   function create(
     width: number,
@@ -151,7 +155,11 @@ export function createRasterFactory(options: {
   }
 
   const estimate = (request: CapacityRequest) =>
-    estimateCapacity(request, liveBytes + displayBytes, options.budget)
+    estimateCapacity(
+      request,
+      liveBytes + Math.max(displayBytes, reservedBytes),
+      options.budget,
+    )
 
   const factory: RasterFactory = {
     create,
@@ -165,6 +173,11 @@ export function createRasterFactory(options: {
     setDisplayBytes(bytes: number) {
       if (displayBytes === bytes) return
       displayBytes = bytes
+      factory.onChange?.()
+    },
+    reserveDisplay(bytes: number) {
+      if (reservedBytes === bytes) return
+      reservedBytes = bytes
       factory.onChange?.()
     },
     onChange: null,

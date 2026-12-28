@@ -1,16 +1,11 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { withoutCloudLink } from '../editor/document/drawing-document'
-import {
-  cleanTitle,
-  copyTitle,
-  shownTitle,
-} from '../features/library/project-title'
+import { cleanTitle, copyTitle } from '../features/library/project-title'
 import type { useLibrary } from '../features/library/use-library'
 import { moveEarlierProject } from '../persistence/earlier-projects'
 import { packProject } from '../persistence/project-archive'
 import { projectFilename } from '../persistence/project-filename'
 import {
-  packForStorage,
   renamedContent,
   storage,
   type ChangeResult,
@@ -27,31 +22,38 @@ import {
   type ChangeSteps,
 } from '../session/project-change'
 import { projectNews } from '../session/project-news'
+import { noteOwner, sameContent } from '../session/document-owner'
+import { createLibraryChanges } from '../session/library-changes'
+import { ownWrites } from '../session/own-writes'
+import { savePreparation } from '../session/save-preparation'
 import { saveQueue } from '../session/save-queue'
 import { answerInTime, NOTHING_DONE } from '../session/storage-answer'
 import {
   activeDialog,
+  countWrite,
+  memory,
   notice,
   notify,
+  packInPlace,
   runExclusive,
   storeNewProject,
+  workspace,
 } from '../session/studio-session'
+import type { WorkspaceDocument } from '../session/workspace-document'
 import { download } from '../shared/download'
+import { quotedTitle } from '../shared/shown-title'
 import { readStoredFile, type StoredProject } from './stored-projects'
-import type { useDocuments } from './use-documents'
 
 // Also the title of the dialog.
 export const PROJECT_INFORMATION = 'Project information'
 
-type Documents = Pick<
-  ReturnType<typeof useDocuments>,
-  'isOnScreen' | 'removeTab' | 'renameTab'
->
 type Library = Pick<
   ReturnType<typeof useLibrary>,
   'items' | 'applyAnswer' | 'applyDeletion' | 'readAgain'
 >
 
+// `edited`: the open document was changed since the user decided.
+type Deletion = ChangeResult | 'edited'
 type Checked<Next> = { next: Next } | { result: ChangeResult }
 
 // What an action may still do when its result arrives.
@@ -70,15 +72,31 @@ interface Arrival {
 const isSameVersion = (shown: Item, moved: ProjectEntry) =>
   shown.updatedAt === moved.updatedAt
 
-const quoted = (title: string) => {
-  const name = shownTitle(title)
-  return `“${name.length > 30 ? name.slice(0, 29).trim() + '…' : name}”`
-}
+export type DeleteQuestion =
+  | 'delete'
+  // Another tab stored a newer version after the user decided.
+  | 'delete-changed'
+  // The open document was changed after the user decided.
+  | 'delete-edited'
 
 // The dialog about one project, and the actions it offers.
-export function useProjectActions(documents: Documents, library: Library) {
+export function useProjectActions(
+  library: Library,
+  // Closes the open document of a project that was deleted.
+  close: (document: WorkspaceDocument) => void,
+) {
   const selected = shallowRef<Item>()
-  const question = ref<'delete' | 'delete-changed' | null>(null)
+  const openProjects = createLibraryChanges({
+    byProject: workspace.byProject,
+    close,
+    ownWrites,
+    save: (content: ProjectContent, seen) =>
+      memory.whileHolding('archives', content.file.byteLength, () =>
+        countWrite(storage.save(content, seen, { keepThumbnail: true })),
+      ),
+    remove: (seen) => countWrite(storage.remove(seen)),
+  })
+  const question = ref<DeleteQuestion | null>(null)
   // Tells one opening of the dialog from the next, also for the same project.
   const opening = ref(0)
   const running = shallowRef<{ opening: number; state: ChangeState } | null>(
@@ -90,7 +108,16 @@ export function useProjectActions(documents: Documents, library: Library) {
 
   const changes = createProjectChanges({
     news: projectNews,
-    flush: saveQueue.flush,
+    async takeTurn(id, done) {
+      // A duplicate changes nothing in the project, so its saves need not wait.
+      if (done === 'duplicated') return saveQueue.flush(id).then(() => () => {})
+      return new Promise((resolve) => {
+        void saveQueue.inTurn(
+          id,
+          () => new Promise<void>((endTurn) => resolve(endTurn)),
+        )
+      })
+    },
     moveEarlier: moveEarlierProject,
     moved(id, entry, mark) {
       if (!entry) return library.readAgain(id)
@@ -150,7 +177,7 @@ export function useProjectActions(documents: Documents, library: Library) {
       notice.value = ''
       const change = changes.start({
         id: item.id,
-        title: quoted(item.title),
+        title: quotedTitle(item.title),
         earlier: item.source === 'Local' && item.revision === undefined,
         done,
         steps,
@@ -158,10 +185,10 @@ export function useProjectActions(documents: Documents, library: Library) {
         late(answer) {
           if (answer.kind === 'done') arrived(answer.result, arrival(null))
           else if (answer.kind === 'moved')
-            report(`${quoted(item.title)} can be changed again.`)
+            report(`${quotedTitle(item.title)} can be changed again.`)
           else
             report(
-              `${quoted(item.title)} was not ${done}. ${answer.error.message}`,
+              `${quotedTitle(item.title)} was not ${done}. ${answer.error.message}`,
             )
         },
       })
@@ -199,7 +226,7 @@ export function useProjectActions(documents: Documents, library: Library) {
   }
   function showDeleted(id: string) {
     library.applyDeletion(id)
-    if (!documents.isOnScreen(id)) documents.removeTab(id)
+    openProjects.markIfOpen(id, null)
   }
 
   function rename(item: Item, text: string) {
@@ -211,37 +238,41 @@ export function useProjectActions(documents: Documents, library: Library) {
         async check(moved): Promise<Checked<StoredProject>> {
           const seen = seenIn(item, moved)
           const stored = await storage.read(item.id)
-          return stored && stored.entry.revision === seen?.revision
+          return stored && openProjects.isKnown(seen, stored.entry)
             ? { next: stored }
             : { result: { kind: 'refused', current: stored?.entry ?? null } }
         },
         prepare: async (stored, current) => ({
           seen: stored.entry,
-          content: await renamedContent(stored, title, current),
+          content: await savePreparation.run(() =>
+            memory.whileHolding('archives', stored.file.size, () =>
+              renamedContent(stored, title, current),
+            ),
+          ),
         }),
         store: ({ seen, content }: { seen: Seen; content: ProjectContent }) =>
-          storage.save(content, seen, { keepThumbnail: true }),
+          openProjects.rename(seen, content),
       },
       (result, { mark, close, show, report }) => {
         if (result.kind === 'stored') {
           showStored(result.entry, mark)
-          if (!documents.isOnScreen(item.id))
-            documents.renameTab(item.id, title)
           close()
-          if (mark === null) report(`${quoted(item.title)} was renamed.`)
+          if (mark === null) report(`${quotedTitle(item.title)} was renamed.`)
           return
         }
         const { current } = result
         if (current) {
           showStored(current, mark)
-          const project = show(current) ? 'This project' : quoted(item.title)
+          const project = show(current)
+            ? 'This project'
+            : quotedTitle(item.title)
           report(`${project} was changed in another tab. It was not renamed.`)
           return
         }
         showDeleted(item.id)
         close()
         report(
-          `${quoted(item.title)} was deleted in another tab. It was not renamed.`,
+          `${quotedTitle(item.title)} was deleted in another tab. It was not renamed.`,
         )
       },
     )
@@ -260,18 +291,20 @@ export function useProjectActions(documents: Documents, library: Library) {
         check: async () =>
           (await storage.entry(item.id)) ? { next: item.id } : { result: null },
         store: (id: string) =>
-          storage.copy(id, (title) => copyTitle(title, usedTitles())),
+          countWrite(
+            storage.copy(id, (title) => copyTitle(title, usedTitles())),
+          ),
       },
       (copy, { mark, close, report }) => {
         close()
         if (copy) {
           showStored(copy, mark)
-          if (mark === null) report(`${quoted(copy.title)} was added.`)
+          if (mark === null) report(`${quotedTitle(copy.title)} was added.`)
           return
         }
         showDeleted(item.id)
         report(
-          `${quoted(item.title)} was deleted in another tab. It was not duplicated.`,
+          `${quotedTitle(item.title)} was deleted in another tab. It was not duplicated.`,
         )
       },
     )
@@ -291,7 +324,7 @@ export function useProjectActions(documents: Documents, library: Library) {
             id: crypto.randomUUID(),
             title: copyTitle(document.title, usedTitles()),
           }
-          return packForStorage(copy, item.preview)
+          return packInPlace(copy, item.preview)
         },
         async store(content: ProjectContent) {
           await storeNewProject(content)
@@ -300,7 +333,7 @@ export function useProjectActions(documents: Documents, library: Library) {
       },
       (title, { mark, close, report }) => {
         close()
-        if (mark === null) report(`${quoted(title)} was added.`)
+        if (mark === null) report(`${quotedTitle(title)} was added.`)
       },
     )
   }
@@ -308,23 +341,31 @@ export function useProjectActions(documents: Documents, library: Library) {
     item.source === 'Local' ? duplicateStored(item) : duplicateOther(item)
 
   function remove(item: Item) {
+    const open = workspace.byProject(item.id)
+    const owner = open && noteOwner(open)
     return run(
       item,
       'deleted',
       {
-        async check(moved): Promise<Checked<Seen>> {
+        async check(moved): Promise<{ next: Seen } | { result: Deletion }> {
+          if (owner && !sameContent(owner)) return { result: 'edited' }
           const seen = seenIn(item, moved)
-          if (seen) return { next: seen }
+          if (seen) return { next: openProjects.deletable(seen, owner) }
           const current = await storage.entry(item.id)
           return { result: { kind: 'refused', current } }
         },
-        store: (seen: Seen) => storage.remove(seen),
+        store: (seen: Seen): Promise<Deletion> =>
+          openProjects.remove(seen, owner),
       },
       (result, { mark, close, show, report }) => {
+        if (result === 'edited') {
+          question.value = 'delete-edited'
+          return
+        }
         if (result.kind === 'stored') {
           showDeleted(item.id)
           close()
-          if (mark === null) report(`${quoted(item.title)} was deleted.`)
+          if (mark === null) report(`${quotedTitle(item.title)} was deleted.`)
           return
         }
         const { current } = result
@@ -334,14 +375,14 @@ export function useProjectActions(documents: Documents, library: Library) {
           if (show(current)) question.value = 'delete-changed'
           else
             report(
-              `${quoted(item.title)} was changed in another tab. It was not deleted.`,
+              `${quotedTitle(item.title)} was changed in another tab. It was not deleted.`,
             )
           return
         }
         showDeleted(item.id)
         close()
         report(
-          `${quoted(item.title)} was deleted in another tab. There was nothing left to delete.`,
+          `${quotedTitle(item.title)} was deleted in another tab. There was nothing left to delete.`,
         )
       },
     )
@@ -368,13 +409,20 @@ export function useProjectActions(documents: Documents, library: Library) {
     return runExclusive(async () => {
       if (item.source === 'Local') return exportStored(item)
       const document = await services.projects.open(item)
-      const { file } = await packProject(document)
+      const { file } = await savePreparation.run(() => packProject(document))
       download(file, projectFilename(document.title, 'project'))
     })
   }
 
+  const openDocument = computed<WorkspaceDocument | undefined>(() =>
+    selected.value?.source === 'Local'
+      ? workspace.byProject(selected.value.id)
+      : undefined,
+  )
+
   return {
     selected,
+    openDocument,
     opening,
     question,
     state,

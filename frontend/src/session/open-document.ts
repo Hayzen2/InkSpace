@@ -1,13 +1,28 @@
 import type { DrawingDocument } from '../editor/document/drawing-document'
 import type { OpenResult } from '../editor/engine/drawing-engine'
-import { toMiB, type CapacityEstimate } from '../editor/raster/memory-budget'
+import type { EngineDocument } from '../editor/engine/engine-document'
+import {
+  RasterBudgetError,
+  toMiB,
+  type CapacityEstimate,
+} from '../editor/raster/memory-budget'
 import type { Current } from './open-requests'
 
 export const ENGINE_MISSING_MESSAGE =
   'This browser could not start the drawing canvas.'
 
-export function overBudgetQuestion(estimate: CapacityEstimate) {
-  return `This project needs about ${toMiB(estimate.peak)} MiB of canvas memory, more than the ${toMiB(estimate.budget)} MiB limit. Opening it may make this tab slow or close it. Your saved copy is not changed. Open anyway?`
+export function overBudgetQuestion(
+  estimate: CapacityEstimate,
+  options: { replaces?: boolean } = {},
+) {
+  return [
+    `This project needs about ${toMiB(estimate.peak)} MiB of canvas memory, more than the ${toMiB(estimate.budget)} MiB limit.`,
+    'Opening it may make this tab slow or close it.',
+    options.replaces
+      ? 'If it cannot be opened, the document here stays.'
+      : 'Your saved copy is not changed.',
+    'Open anyway?',
+  ].join(' ')
 }
 
 export interface OpenEngine {
@@ -19,18 +34,22 @@ export interface OpenEngine {
     options: {
       growth?: boolean
       allowOverBudget?: boolean
-      onCommitted?: () => void
+      mayShow?: () => void
+      onCommitted?: (document: EngineDocument) => void
     },
   ): Promise<OpenResult>
 }
 
 export interface OpenSteps {
   engine: OpenEngine | undefined
-  // Saves the document being left. False when the user stays in it.
-  saveCurrent(): Promise<unknown>
+  // Whether other documents stay open. Then nothing may exceed the memory budget,
+  // because every further one would add to the excess.
+  hasOthers(): boolean
   confirm(message: string): boolean
-  // Updates the editor for the opened document.
-  commit(): void | Promise<void>
+  // Throws when the new document may not be shown any more.
+  mayShow?(): void
+  // Adds the shown document to the workspace, in the same step. Must not throw.
+  commit(document: EngineDocument): void
 }
 
 export type OpenOutcome = 'opened' | 'stale' | 'cancelled'
@@ -41,42 +60,34 @@ export async function openInEditor(
   steps: OpenSteps,
   data: DrawingDocument,
   current: Current,
-  options: { growth?: boolean } = {},
+  options: { growth?: boolean; replaces?: boolean } = {},
 ): Promise<OpenOutcome> {
   const engine = steps.engine
   if (!engine) throw new Error(ENGINE_MISSING_MESSAGE)
   await engine.whenIdle()
   if (!current()) return 'stale'
-  const leaving = await steps.saveCurrent()
-  if (!current()) return 'stale'
-  if (leaving === false) return 'cancelled'
   let allowOverBudget = false
   if (!options.growth) {
     const estimate = engine.estimateOpen(data)
     if (estimate.over) {
-      if (!steps.confirm(overBudgetQuestion(estimate))) return 'cancelled'
+      if (steps.hasOthers()) throw new RasterBudgetError(estimate)
+      if (!steps.confirm(overBudgetQuestion(estimate, options)))
+        return 'cancelled'
       allowOverBudget = true
     }
   }
-  // Once the engine has swapped documents, the editor must show the new one, even
-  // if a newer request has started since.
-  let swapped = false
-  const problems: unknown[] = []
-  try {
-    await engine.open(data, {
-      growth: options.growth,
-      allowOverBudget,
-      onCommitted() {
-        swapped = true
-        current.committed()
-      },
-    })
-  } catch (error) {
-    if (!swapped) throw error
-    problems.push(error)
-  }
-  if (!swapped || engine.disposed) return 'stale'
-  await steps.commit()
-  if (problems.length) throw problems[0]
-  return 'opened'
+  // Once the engine shows the new document, the workspace must have it, even if a
+  // newer request has started since.
+  let committed = false
+  await engine.open(data, {
+    growth: options.growth,
+    allowOverBudget,
+    mayShow: steps.mayShow,
+    onCommitted(document) {
+      committed = true
+      current.committed()
+      steps.commit(document)
+    },
+  })
+  return committed && !engine.disposed ? 'opened' : 'stale'
 }

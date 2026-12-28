@@ -69,8 +69,12 @@ const CANCELLED = Symbol()
 // cancelled or given up without having changed the project.
 export function createProjectChanges(deps: {
   news: Pick<ProjectNews, 'start'>
-  // Resolves when the saves of this tab that were already started have ended.
-  flush(id: string): Promise<void>
+  // Resolves when the saves of this tab that came before have ended. Until the
+  // returned function is called, no later save of the project starts.
+  takeTurn(
+    id: string,
+    done: ChangeRequest<unknown, unknown, unknown>['done'],
+  ): Promise<() => void>
   moveEarlier(id: string): Promise<ProjectEntry | null>
   moved(id: string, entry: ProjectEntry | null, mark: number): void
 }) {
@@ -91,6 +95,8 @@ export function createProjectChanges(deps: {
     let ended = false
     let storing = false
     let stop = () => {}
+    // Writes that may still have no answer when the change has ended for the user.
+    const writes: Promise<unknown>[] = []
     const cancelled = new Promise<typeof CANCELLED>(
       (resolve) => (stop = () => resolve(CANCELLED)),
     )
@@ -111,6 +117,7 @@ export function createProjectChanges(deps: {
       const moving = deps
         .moveEarlier(id)
         .then((entry) => (deps.moved(id, entry, mark), entry))
+      writes.push(moving)
       let answered = false
       moving.then(
         () => (answered = true),
@@ -140,6 +147,7 @@ export function createProjectChanges(deps: {
       request.onState('storing')
       const mark = deps.news.start()
       const write = steps.store(ready)
+      writes.push(write)
       const answer = await Promise.race([
         write,
         delay(ANSWER_LIMIT_MS).then(() => SILENT),
@@ -159,7 +167,18 @@ export function createProjectChanges(deps: {
     async function perform(): Promise<ChangeOutcome<Result>> {
       if (locked.has(id)) throw new Error(STILL_WAITING)
       request.onState('checking')
-      await answerOf(deps.flush(id), saveUnconfirmed(done))
+      const turn = deps.takeTurn(id, done)
+      try {
+        await answerOf(turn, saveUnconfirmed(done))
+        return await performInTurn()
+      } finally {
+        void Promise.allSettled(writes)
+          .then(() => turn)
+          .then((endTurn) => endTurn())
+      }
+    }
+
+    async function performInTurn(): Promise<ChangeOutcome<Result>> {
       let moved: ProjectEntry | null | undefined
       if (request.earlier) {
         moved = await move()

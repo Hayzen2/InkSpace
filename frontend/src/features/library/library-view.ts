@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
 import type { Item } from '../../services'
-import { comparable, shownTitle } from './project-title'
+import { shownTitle } from '../../shared/shown-title'
+import { comparable } from './project-title'
 
 export const FILTERS = ['Recent', 'Local', 'Mock cloud', 'Samples'] as const
 export type Filter = (typeof FILTERS)[number]

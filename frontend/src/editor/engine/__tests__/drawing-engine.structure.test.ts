@@ -61,39 +61,41 @@ describe('DrawingEngine structure', () => {
     t.sessionEvents.length = 0
     t.engine.setOpacity('a-L1', 0.4)
     t.engine.setActive('a-L1')
-    t.engine.updateMeta({ title: 'Renamed' })
+    t.engine.activeDocument!.updateMeta({ title: 'Renamed' })
     expect(t.docEvents).toEqual(['layer', 'meta'])
     expect(t.sessionEvents).toEqual(['active-layer'])
-    expect(t.engine.serialize().title).toBe('Renamed')
+    expect(t.engine.activeDocument!.serialize().title).toBe('Renamed')
   })
 
   it('serialize keeps the saved form of the project', async () => {
     const t = setup()
     const data = project('a', ['#ff0000', ''])
     await openNow(t, data)
-    const saved = t.engine.serialize()
+    const saved = t.engine.activeDocument!.serialize()
     expect(saved).toEqual({ ...data, dpi: 96 })
-    t.engine.updateMeta({ cloudId: 'c1' })
-    expect(t.engine.serialize()).toMatchObject({ cloudId: 'c1' })
-    t.engine.updateMeta({ cloudId: null })
-    expect('cloudId' in t.engine.serialize()).toBe(false)
+    t.engine.activeDocument!.updateMeta({ cloudId: 'c1' })
+    expect(t.engine.activeDocument!.serialize()).toMatchObject({
+      cloudId: 'c1',
+    })
+    t.engine.activeDocument!.updateMeta({ cloudId: null })
+    expect('cloudId' in t.engine.activeDocument!.serialize()).toBe(false)
   })
   it('becomes a copy without touching pixels, history or session', async () => {
     const t = setup()
     await openNow(t, { ...project('a', ['#ff0000', '']), cloudId: 'remote' })
     stroke(t)
-    const { layers } = t.engine.serialize()
+    const { layers } = t.engine.activeDocument!.serialize()
     const live = t.rasters.live
-    t.engine.becomeCopy('b', 'Project a copy')
-    expect(t.engine.serialize()).toMatchObject({
+    t.engine.activeDocument!.becomeCopy('b', 'Project a copy')
+    expect(t.engine.activeDocument!.serialize()).toMatchObject({
       id: 'b',
       title: 'Project a copy',
       layers,
     })
-    expect(t.engine.meta()).not.toHaveProperty('cloudId')
+    expect(t.engine.activeDocument?.meta()).not.toHaveProperty('cloudId')
     expect(t.engine.canUndo()).toBe(true)
     expect(t.engine.session()).toBe(1)
-    expect(t.engine.integrity()).toBe('ok')
+    expect(t.engine.activeDocument!.integrity).toBe('ok')
     expect(t.rasters.live).toBe(live)
   })
 })

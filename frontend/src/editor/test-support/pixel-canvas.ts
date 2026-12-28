@@ -390,7 +390,7 @@ export function pixelCanvas(width: number, height: number): PixelCanvas {
     canvas.encodes++
     let hash = 0
     for (const v of canvas.data) hash = (hash * 31 + v) >>> 0
-    const url = `data:${type};fake,${w}x${h}:${hash}`
+    const url = `data:${type};base64,fake-${w}x${h}-${hash}`
     encodedImages.set(url, { width: w, height: h, data: canvas.data.slice() })
     return url
   }

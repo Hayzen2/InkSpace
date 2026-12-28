@@ -1,9 +1,3 @@
-<script lang="ts">
-// Settings of a creation that ended because the user stayed in an unsaved document.
-// They are shown once, when the dialog opens again.
-let kept: { name: string; form: CanvasFormState } | undefined
-</script>
-
 <script setup lang="ts">
 import {
   computed,
@@ -27,12 +21,18 @@ import {
   MAX_DIMENSION,
   type NewCanvasRequest,
 } from '../../editor/document/drawing-document'
+import {
+  closingHelps,
+  refusalText,
+  wouldFit,
+} from '../../session/memory-refusal'
 import type { OpenRequest } from '../../session/open-requests'
 import {
   busy,
   engine,
   memoryChanges,
   notify,
+  workspace,
 } from '../../session/studio-session'
 import Dropdown from '../../shared/Dropdown.vue'
 import CanvasPreview from './CanvasPreview.vue'
@@ -48,20 +48,13 @@ import {
   renameRecent,
 } from './presets/recent-presets'
 import { useSavedPresets } from './presets/use-saved-presets'
-import {
-  useCanvasForm,
-  type BackgroundMode,
-  type CanvasFormState,
-} from './use-canvas-form'
+import { useCanvasForm, type BackgroundMode } from './use-canvas-form'
 import './new-canvas-dialog.css'
 
 const props = defineProps<{
   create: (settings: NewCanvasRequest) => OpenRequest
 }>()
-const emit = defineEmits<{ close: [] }>()
-
-const restored = kept
-kept = undefined
+const emit = defineEmits<{ close: []; showDocuments: [] }>()
 
 const {
   draft,
@@ -71,7 +64,6 @@ const {
   dpiInput,
   backgroundMode,
   customColor,
-  state,
   showSide,
   editSide,
   editDpi,
@@ -82,7 +74,7 @@ const {
   toggleRatioLock,
   turn,
   swap,
-} = useCanvasForm(catalog[0], restored?.form)
+} = useCanvasForm(catalog[0])
 const {
   saved,
   recent,
@@ -91,7 +83,7 @@ const {
   reloadRecent,
 } = useSavedPresets()
 
-const projectName = ref(restored?.name ?? 'Untitled illustration')
+const projectName = ref('Untitled illustration')
 const projectNameInput = ref<HTMLInputElement>()
 
 const CUSTOM_RESOLUTION = 'custom'
@@ -239,21 +231,39 @@ const invalid = computed(
     size.value.error ||
     (projectName.value.trim() ? '' : 'Enter a project name.'),
 )
+const openCount = computed(() => workspace.documents.value.length)
 // Only a forecast: the engine checks again before it creates anything.
-const memoryLimit = computed(() => {
+const estimate = computed(() => {
   void memoryChanges.value
-  if (!engine.value || size.value.error) return ''
-  const { peak, budget, over } = engine.value.estimateNew(size.value)
-  if (!over) return ''
+  if (!engine.value || size.value.error) return null
+  return engine.value.estimateNew(size.value)
+})
+const fitsAfterClosing = computed(
+  () => !!openCount.value && !!estimate.value && wouldFit(estimate.value, 0),
+)
+const memoryLimit = computed(() => {
+  if (!estimate.value?.over) return ''
+  if (fitsAfterClosing.value)
+    return refusalText(estimate.value, openCount.value)
+  const { peak, budget } = estimate.value
   const mib = 1024 ** 2
-  return `Needs about ${Math.ceil(peak / mib)} MiB${engine.value.meta() ? ' with the open project loaded' : ''}. The limit here is ${Math.floor(budget / mib)} MiB. Choose a smaller size.`
+  return `Needs about ${Math.ceil(peak / mib)} MiB. The limit here is ${Math.floor(budget / mib)} MiB. Choose a smaller size.`
 })
 const failure = ref('')
+const refusedForMemory = ref(false)
 watch([draft, projectName], () => (failure.value = ''), { flush: 'sync' })
 // One message at a time, the most pressing first.
 const alert = computed(
   () =>
     invalid.value || memoryLimit.value || failure.value || presetProblem.value,
+)
+// Closing documents is another way out than a smaller canvas.
+const offersDocuments = computed(
+  () =>
+    !invalid.value &&
+    (memoryLimit.value
+      ? fitsAfterClosing.value
+      : !!failure.value && refusedForMemory.value),
 )
 // Links the field at fault to the message in the footer.
 function errorAttributes(field: 'name' | 'width' | 'height' | 'dpi') {
@@ -266,7 +276,6 @@ function errorAttributes(field: 'name' | 'width' | 'height' | 'dpi') {
 // Only the creation this dialog started, so it can never cancel another one.
 let creation: OpenRequest | null = null
 let closing = false
-let dismissed = false
 
 function recentEntry(): Preset {
   const from = edited.value ? null : base.value
@@ -297,13 +306,12 @@ async function submit() {
   } else if (outcome.kind === 'failed') {
     const { error } = outcome
     failure.value = error instanceof Error ? error.message : String(error)
-  } else if (outcome.kind === 'cancelled' && !dismissed)
-    kept = { name: projectName.value, form: state() }
+    refusedForMemory.value = closingHelps(error)
+  }
 }
 // Called as soon as the dialog starts to close. Does nothing once the new canvas
 // is open.
 function cancel() {
-  dismissed = true
   stop()
 }
 function stop() {
@@ -494,6 +502,14 @@ onUnmounted(() => {
     <div class="maker-bottom">
       <p id="canvas-problem" role="alert" v-if="alert" class="problem">
         {{ alert }}
+        <button
+          v-if="offersDocuments"
+          type="button"
+          class="show-documents"
+          @click="emit('showDocuments')"
+        >
+          Show open documents
+        </button>
       </p>
       <p v-else-if="size.mib >= 32" class="warn" role="status">
         High memory use. Extra layers and undo history need more memory.

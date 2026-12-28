@@ -439,7 +439,7 @@ for (const action of ACTIONS)
     await expect(status(p)).toHaveText('Saving…')
     await p.clock.runFor(10500)
     await menu(p, 'Library')
-    await button(dialog(p, 'Changes not saved'), 'Leave without saving').click()
+    await expect(p.getByRole('dialog')).toHaveCount(0)
     await manage(p, 'Study')
     await start[action](p)
     await expect(box(p).getByRole('status')).toHaveText(
@@ -885,7 +885,7 @@ test.describe('copies', () => {
     }
   })
 
-  test('hold the last stored version after leaving without saving', async ({
+  test('hold the last stored version when newer changes cannot be saved', async ({
     page: p,
     context,
   }) => {
@@ -899,7 +899,7 @@ test.describe('copies', () => {
     })
     await draw(p)
     await menu(p, 'Library')
-    await button(dialog(p, 'Changes not saved'), 'Leave without saving').click()
+    await expect(p.getByRole('dialog')).toHaveCount(0)
     await manage(p, 'Study')
     await start.duplicate(p)
     await expect(card(p, 'Study copy')).toBeVisible()
@@ -1109,7 +1109,7 @@ test.describe('deleting', () => {
     await confirmDelete(p)
     await expect(names(p)).toHaveText(['Other'])
     await draw(q)
-    await expect(status(q)).toHaveText('Changed in another tab', {
+    await expect(status(q)).toHaveText('Project deleted', {
       timeout: 10000,
     })
     await card(p, 'Other').getByRole('button').first().click()

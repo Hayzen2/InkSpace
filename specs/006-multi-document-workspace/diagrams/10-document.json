@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Life of an open document",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "10-document.html"
+  },
+  "mainPath": [
+    "opening",
+    "active",
+    "inactive",
+    "closed"
+  ],
+  "states": [
+    {
+      "id": "opening",
+      "type": "start",
+      "label": "Opening",
+      "sublabel": "no tab yet"
+    },
+    {
+      "id": "active",
+      "type": "active",
+      "label": "Active",
+      "sublabel": "on the canvas"
+    },
+    {
+      "id": "inactive",
+      "type": "waiting",
+      "label": "Inactive",
+      "sublabel": "all kept in memory"
+    },
+    {
+      "id": "closed",
+      "type": "neutral",
+      "label": "Closed",
+      "sublabel": "all released"
+    }
+  ],
+  "transitions": [
+    {
+      "id": "opening-active",
+      "from": "opening",
+      "to": "active",
+      "label": "ready"
+    },
+    {
+      "id": "active-inactive",
+      "from": "active",
+      "to": "inactive",
+      "label": "switch away"
+    },
+    {
+      "id": "inactive-active",
+      "from": "inactive",
+      "to": "active",
+      "label": "choose tab"
+    },
+    {
+      "id": "inactive-closed",
+      "from": "inactive",
+      "to": "closed",
+      "label": "close"
+    },
+    {
+      "id": "active-closed",
+      "from": "active",
+      "to": "closed",
+      "label": "close"
+    }
+  ]
+}

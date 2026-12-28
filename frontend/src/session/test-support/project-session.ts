@@ -1,10 +1,11 @@
-// An open document with its binding, autosave and a small in-memory project store
+// Open documents in a real workspace and engine, with a small in-memory project store
 // whose answers a test can hold back.
 import { vi } from 'vitest'
+import { watch } from 'vue'
 import type { DrawingDocument } from '../../editor/document/drawing-document'
+import type { EngineDocument } from '../../editor/engine/engine-document'
 import {
   brush,
-  openNow,
   pen,
   project,
   setup,
@@ -16,11 +17,17 @@ import type {
   ProjectEntry,
   Seen,
 } from '../../persistence/project-storage'
-import { createAutosaver } from '../autosave'
-import { bindDocument, createBoundWriter } from '../document-binding'
+import { createBoundWriter } from '../document-binding'
+import { createOwnWrites } from '../own-writes'
+import { createSavePreparation } from '../save-preparation'
 import { createSaveQueue } from '../save-queue'
+import { createWorkspace } from '../workspace'
+import {
+  createWorkspaceDocument,
+  type WorkspaceDocument,
+} from '../workspace-document'
 
-type Content = { id: string; title: string; document: DrawingDocument }
+export type Content = { id: string; title: string; document: DrawingDocument }
 
 export function memoryStore() {
   const entries = new Map<
@@ -32,18 +39,25 @@ export function memoryStore() {
   let holding = false
   const held: (() => void)[] = []
   const attempts: Content[] = []
+  async function answer() {
+    if (holding) await new Promise<void>((resolve) => held.push(resolve))
+    if (failure) throw failure
+  }
   return {
     entries,
     attempts,
     // Another tab changes or deletes the project.
-    changeElsewhere(id: string) {
+    changeElsewhere(id: string, revision = 'elsewhere') {
       const entry = entries.get(id)!
-      entries.set(id, { ...entry, revision: 'elsewhere', title: 'Elsewhere' })
+      entries.set(id, { ...entry, revision, title: 'Elsewhere' })
     },
     hold: () => (holding = true),
-    // Lets one held change finish; the later ones stay held.
-    async release() {
-      held.shift()!()
+    get held() {
+      return held.length
+    },
+    // Lets one held change finish, the oldest by default; the others stay held.
+    async release(at = 0) {
+      held.splice(at, 1)[0]()
       await flushPromises()
     },
     async releaseAll() {
@@ -53,8 +67,7 @@ export function memoryStore() {
     fail: (error: Error | null) => (failure = error),
     async save(content: Content, seen: Seen | null): Promise<ChangeResult> {
       attempts.push(content)
-      if (holding) await new Promise<void>((resolve) => held.push(resolve))
-      if (failure) throw failure
+      await answer()
       const stored = entries.get(content.id)
       if (stored?.revision !== seen?.revision)
         return { kind: 'refused', current: stored ?? null }
@@ -68,57 +81,129 @@ export function memoryStore() {
       entries.set(content.id, entry)
       return { kind: 'stored', entry }
     },
+    async remove(seen: Seen): Promise<ChangeResult> {
+      await answer()
+      const stored = entries.get(seen.id)
+      if (!stored || stored.revision !== seen.revision)
+        return { kind: 'refused', current: stored ?? null }
+      entries.delete(seen.id)
+      return { kind: 'stored', entry: stored }
+    },
   }
 }
 
-export async function openSession(id = 'a') {
+// Holds packing, as a slow worker would.
+function packing() {
+  const held: ((error?: Error) => void)[] = []
+  const log: string[] = []
+  let holding = false
+  return {
+    log,
+    hold: () => (holding = true),
+    get held() {
+      return held.length
+    },
+    async release(error?: Error) {
+      held.shift()!(error)
+      await flushPromises()
+    },
+    async pack(document: DrawingDocument): Promise<Content> {
+      log.push(document.id)
+      const { id, title } = document
+      if (holding)
+        await new Promise<void>((resolve, reject) =>
+          held.push((error) => (error ? reject(error) : resolve())),
+        )
+      return { id, title, document }
+    },
+  }
+}
+
+export async function openWorkspace(
+  options: { autosaves?: boolean; places?: number } = {},
+) {
   const t = setup()
-  await openNow(t, project(id, ['#ff0000']))
   const store = memoryStore()
   const queue = createSaveQueue()
-  const statuses: string[] = []
+  const preparation = createSavePreparation(options.places)
+  const packer = packing()
+  const ownWrites = createOwnWrites()
   const reported: unknown[] = []
-  const state = {
-    revision: 0,
-    dirty: false,
-    binding: bindDocument(id, t.engine.session(), null),
-  }
-  const write = createBoundWriter({
-    save: (content: Content, seen) => store.save(content, seen),
-  })
-  const autosave = createAutosaver({
-    engine: () => t.engine,
-    binding: () => state.binding,
+  const pictures: [Seen, string][] = []
+  const preferences = { autosaves: options.autosaves ?? false }
+  const workspace = createWorkspace(() => t.engine, { checks: true })
+  const services = {
     queue,
-    write: (document, _preview, binding) =>
-      write({ id: document.id, title: document.title, document }, binding!),
-    status: {
-      revision: () => state.revision,
-      dirty: () => state.dirty,
-      markSaved: () => (state.dirty = false),
-      setStatus: (text) => statuses.push(text),
-    },
-    report: (error) => reported.push(error),
-  })
-  const session = {
+    preparation,
+    autosaves: () => preferences.autosaves,
+    pack: packer.pack,
+    write: createBoundWriter<Content>({
+      save: store.save,
+      confirmed: (owner, from, entry) =>
+        ownWrites.confirmed(entry.id, from?.revision, entry.revision, owner),
+    }),
+    storeCopy: store.save,
+    isNewerDatabase: () => false,
+    measure: async () => null,
+    storeThumbnail: async (seen: Seen, preview: string) =>
+      void pictures.push([seen, preview]),
+    report: (error: unknown) => reported.push(error),
+  }
+  t.engine.onDocumentChange = (_change, editor) =>
+    workspace.byEditor(editor)?.changed()
+  t.engine.onSessionChange = (change, editor) => {
+    if (change === 'integrity' && editor?.integrity === 'suspect')
+      workspace.byEditor(editor)?.markDamaged()
+  }
+  const wrap = (editor: EngineDocument, entry: ProjectEntry | null, key = 0) =>
+    createWorkspaceDocument(key || workspace.newKey(), editor, entry, services)
+
+  // Opens the stored project, or a new unsaved one, beside the others.
+  async function open(
+    id: string,
+    replaced?: WorkspaceDocument,
+    colors = ['#ff0000'],
+  ) {
+    const entry = store.entries.get(id) ?? null
+    let opened!: WorkspaceDocument
+    const done = t.engine.open(entry?.document ?? project(id, colors), {
+      onCommitted(editor) {
+        opened = wrap(editor, entry, replaced?.key)
+        if (replaced) workspace.replace(replaced, opened)
+        else workspace.add(opened)
+      },
+    })
+    await t.decoder.drain()
+    await done
+    return opened
+  }
+  // Has the project stored and unchanged.
+  async function openStored(id: string) {
+    const document = await open(id)
+    await document.save()
+    return document
+  }
+
+  return {
     ...t,
     store,
     queue,
-    state,
-    statuses,
+    preparation,
+    packer,
+    ownWrites,
     reported,
-    save: autosave.save,
-    draw() {
-      t.engine.begin(pen(2, 2), brush)
-      t.engine.move(pen(5, 3))
+    pictures,
+    preferences,
+    workspace,
+    open,
+    openStored,
+    // Draws on the active document.
+    draw(x = 2) {
+      t.engine.begin(pen(x, 2), brush)
+      t.engine.move(pen(x + 3, 3))
       t.engine.end()
-      session.changed()
     },
-    changed() {
-      state.revision++
-      state.dirty = true
-    },
-    // A brush failure that cannot be undone.
+    // A brush failure in the active document that cannot be undone.
     async damage() {
       const { created } = t.rasters.fake
       t.engine.setRasterBrush(wasmBrush((pixels) => void pixels.fill(255)))
@@ -129,15 +214,33 @@ export async function openSession(id = 'a') {
       await flushPromises()
       for (const canvas of created) canvas.ctx.failWrites = false
     },
-    // Opens a document as the studio does.
-    async openAnother(other: string, seen: Seen | null = null) {
-      await openNow(t, project(other, ['']))
-      state.binding.open = false
-      state.binding = bindDocument(other, t.engine.session(), seen)
-      state.dirty = false
-    },
   }
-  return session
+}
+export type WorkspaceSetup = Awaited<ReturnType<typeof openWorkspace>>
+
+// One open document that was never stored, without unsaved changes.
+export async function openSession(id = 'a') {
+  const t = await openWorkspace()
+  const document = await t.open(id)
+  document.dirty = false
+  document.progress = 'Saved locally'
+  const statuses: string[] = []
+  watch(
+    () => document.progress,
+    (progress) => statuses.push(progress),
+    { flush: 'sync' },
+  )
+  return Object.assign(t, {
+    document,
+    statuses,
+    save: () => document.save(),
+    changed: () => document.changed(),
+    // Closes the document and opens another one.
+    async openAnother(other: string) {
+      t.workspace.remove(document)
+      return t.open(other)
+    },
+  })
 }
 export type ProjectSession = Awaited<ReturnType<typeof openSession>>
 

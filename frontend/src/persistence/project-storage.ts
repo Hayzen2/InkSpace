@@ -31,7 +31,8 @@ export interface ProjectContent {
   width: number
   height: number
   preview?: string
-  file: Blob
+  // Bytes, not a blob: a transaction would not wait until a blob is read.
+  file: ArrayBuffer
 }
 
 export const newRevision = () => crypto.randomUUID()
@@ -55,7 +56,14 @@ export async function packForStorage(
   const { file, reopenable } = await packProject(data)
   if (!reopenable) throw new StorageError('too-large')
   const { id, title, width, height } = data
-  return { id, title, width, height, preview, file }
+  return {
+    id,
+    title,
+    width,
+    height,
+    preview,
+    file: await file.arrayBuffer(),
+  }
 }
 
 // The id a project is stored under is its only identity. The file of a recovered
@@ -136,8 +144,6 @@ export const storage = {
     options: { keepThumbnail?: boolean } = {},
   ): Promise<ChangeResult> {
     const { file, ...description } = content
-    // Read before the transaction, which would not wait for it.
-    const bytes = await file.arrayBuffer()
     const result = await change<ChangeResult>(async ({ entries, files }) => {
       const stored = await entries.get(content.id)
       if (!isUnchanged(stored, seen))
@@ -149,7 +155,7 @@ export const storage = {
         updatedAt: Date.now(),
       }
       await entries.put(entry)
-      await files.put({ id: content.id, file: bytes })
+      await files.put({ id: content.id, file })
       return { kind: 'stored', entry }
     })
     if (result.kind === 'stored') announceChange(result.entry.id)

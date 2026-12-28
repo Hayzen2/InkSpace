@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Multi-document workspace in the browser",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "01-workspace.html"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "tabs",
+      "type": "frontend",
+      "label": "Document tabs",
+      "sublabel": "show and choose"
+    },
+    {
+      "id": "requests",
+      "type": "frontend",
+      "label": "Open and close",
+      "sublabel": "latest request wins"
+    },
+    {
+      "id": "workspace",
+      "type": "frontend",
+      "label": "Workspace",
+      "sublabel": "open list, active one"
+    },
+    {
+      "id": "document",
+      "type": "frontend",
+      "label": "Open document",
+      "sublabel": "one per tab"
+    },
+    {
+      "id": "engine",
+      "type": "frontend",
+      "label": "Drawing engine",
+      "sublabel": "one for all"
+    },
+    {
+      "id": "screen",
+      "type": "frontend",
+      "label": "Screen canvas",
+      "sublabel": "one for all"
+    },
+    {
+      "id": "brush",
+      "type": "backend",
+      "label": "Brush",
+      "sublabel": "Rust/WASM or Canvas"
+    },
+    {
+      "id": "queue",
+      "type": "frontend",
+      "label": "Save queue",
+      "sublabel": "turns per project"
+    },
+    {
+      "id": "prep",
+      "type": "frontend",
+      "label": "Save preparation",
+      "sublabel": "one at a time"
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "IndexedDB",
+      "sublabel": "browser storage"
+    }
+  ],
+  "connections": [
+    {
+      "id": "tabs-requests",
+      "from": "tabs",
+      "to": "requests",
+      "label": "choose",
+      "variant": "emphasis"
+    },
+    {
+      "id": "requests-workspace",
+      "from": "requests",
+      "to": "workspace",
+      "label": "activate",
+      "variant": "emphasis"
+    },
+    {
+      "id": "workspace-document",
+      "from": "workspace",
+      "to": "document",
+      "label": "owns",
+      "variant": "default"
+    },
+    {
+      "id": "workspace-engine",
+      "from": "workspace",
+      "to": "engine",
+      "label": "attach",
+      "variant": "emphasis"
+    },
+    {
+      "id": "engine-screen",
+      "from": "engine",
+      "to": "screen",
+      "label": "draw",
+      "variant": "default"
+    },
+    {
+      "id": "engine-brush",
+      "from": "engine",
+      "to": "brush",
+      "label": "paint",
+      "variant": "default"
+    },
+    {
+      "id": "document-queue",
+      "from": "document",
+      "to": "queue",
+      "label": "save",
+      "variant": "default"
+    },
+    {
+      "id": "queue-prep",
+      "from": "queue",
+      "to": "prep",
+      "label": "encode, pack",
+      "variant": "default"
+    },
+    {
+      "id": "queue-db",
+      "from": "queue",
+      "to": "db",
+      "label": "compare, write",
+      "variant": "default"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Browser: works without a server",
+      "wraps": [
+        "tabs",
+        "requests",
+        "workspace",
+        "document",
+        "engine",
+        "screen",
+        "brush",
+        "queue",
+        "prep",
+        "db"
+      ]
+    }
+  ]
+}

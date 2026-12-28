@@ -33,7 +33,6 @@ export const useToolSettings = defineStore('editor', {
     spacing: 18,
     size: 14,
     opacity: 100,
-    zoom: 100,
     stabilize: 28,
   }),
   actions: {

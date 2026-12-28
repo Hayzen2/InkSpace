@@ -128,19 +128,19 @@ for (const scheme of ['light', 'dark'] as const)
     }) => {
       await p.emulateMedia({ colorScheme: scheme })
       await p.setViewportSize({ width, height: 900 })
-      let release: (result: Result) => void = () => {}
-      await p.route('**/api/health/readiness', (route) =>
-        new Promise<Result>((resolve) => (release = resolve)).then((result) =>
-          answer(route, result),
-        ),
-      )
+      const requests: Route[] = []
+      await p.route('**/api/health/readiness', (route) => {
+        requests.push(route)
+      })
       await button(p, 'Start drawing').click()
       for (const result of ['available', 'degraded', 'unavailable'] as const) {
         await openCloud(p)
         await expect(status(p)).toHaveText(COPY.checking)
         const dialog = p.getByRole('dialog')
         const before = await dialog.boundingBox()
-        release(result)
+        // The dialog can be shown before its request arrives here.
+        await expect.poll(() => requests.length).toBe(1)
+        await answer(requests.pop()!, result)
         await expect(status(p)).toHaveText(COPY[result])
         expect(await dialog.boundingBox()).toEqual(before)
         await p.keyboard.press('Escape')

@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  brush,
   openNow,
+  pen,
   project,
   setup,
   W,
   H,
   type EngineSetup,
+  stateOf,
 } from '../../editor/test-support/engine-test-kit'
+import { RasterBudgetError } from '../../editor/raster/memory-budget'
 import { flushPromises } from '../../editor/test-support/scheduling'
 import {
   ENGINE_MISSING_MESSAGE,
@@ -14,14 +18,21 @@ import {
   overBudgetQuestion,
 } from '../open-document'
 import { createOpenRequests, type Current } from '../open-requests'
+import type { EngineDocument } from '../../editor/engine/engine-document'
 import type { DrawingDocument } from '../../editor/document/drawing-document'
 
 // Opens documents the way the app does and records what each step did.
-function editor(t: EngineSetup | undefined, confirmAnswer = true) {
+// Like the workspace, `commit` decides which documents stay open: here only the new one,
+// unless `beside` is set.
+function editor(
+  t: EngineSetup | undefined,
+  confirmAnswer = true,
+  beside = false,
+  mayShow = () => {},
+) {
   let busy = false
   const reported: unknown[] = []
   const commits: string[] = []
-  const saves: string[] = []
   const questions: string[] = []
   const requests = createOpenRequests({
     engine: () => t?.engine,
@@ -35,10 +46,13 @@ function editor(t: EngineSetup | undefined, confirmAnswer = true) {
         await openInEditor(
           {
             engine: t?.engine,
-            saveCurrent: async () =>
-              void saves.push(t?.engine.meta()?.id ?? 'none'),
+            hasOthers: () => beside,
             confirm: (q) => (questions.push(q), confirmAnswer),
-            commit: () => void commits.push(t!.engine.meta()!.id),
+            mayShow,
+            commit(document) {
+              commits.push(document.meta().id)
+              if (!beside) closeOthers(t!, document)
+            },
           },
           data,
           current,
@@ -50,11 +64,15 @@ function editor(t: EngineSetup | undefined, confirmAnswer = true) {
     requests,
     reported,
     commits,
-    saves,
     questions,
     isBusy: () => busy,
     setBusy: (on: boolean) => (busy = on),
   }
+}
+
+function closeOthers(t: EngineSetup, document: EngineDocument) {
+  for (const other of t.engine.documents())
+    if (other !== document) t.engine.close(other)
 }
 
 describe('open requests', () => {
@@ -65,7 +83,7 @@ describe('open requests', () => {
     const firstOutcome: string[] = []
     const first = e.open(project('a', ['#ff0000']), firstOutcome)
     await flushPromises()
-    expect(t.engine.state()).toBe('opening')
+    expect(stateOf(t.engine)).toBe('opening')
     const second = e.open(project('b', ['#00ff00']))
     // The older decode finishes first; its open must not commit.
     t.decoder.resolve(0)
@@ -74,7 +92,7 @@ describe('open requests', () => {
     await t.decoder.drain()
     await second
     expect(e.commits).toEqual(['b'])
-    expect(t.engine.meta()?.id).toBe('b')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('b')
     expect(e.isBusy()).toBe(false)
   })
 
@@ -93,8 +111,8 @@ describe('open requests', () => {
     await first
     await flushPromises()
     expect(e.commits).toEqual([])
-    expect(t.engine.meta()?.id).toBe('start')
-    expect(t.engine.state()).toBe('idle')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('start')
+    expect(stateOf(t.engine)).toBe('idle')
     expect(t.rasters.live).toBe(1)
     expect(e.isBusy()).toBe(false)
   })
@@ -113,46 +131,25 @@ describe('open requests', () => {
     t.decoder.resolve(0)
     await first
     expect(e.commits).toEqual([])
-    expect(t.engine.meta()?.id).toBe('start')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('start')
     expect(t.rasters.live).toBe(1)
   })
 
-  it('a request superseded during its pre-switch save stops before opening', async () => {
+  it('a request superseded while it waits for an undo stops before opening', async () => {
     const t = setup()
     await openNow(t, project('start', ['']))
-    let releaseSave!: () => void
-    let calls = 0
-    const requests = createOpenRequests({
-      engine: () => t.engine,
-      busy: () => false,
-      setBusy: () => {},
-      report: () => {},
-    })
-    const opened: string[] = []
-    const steps = {
-      engine: t.engine,
-      saveCurrent: () =>
-        calls++ === 0
-          ? new Promise<void>((r) => (releaseSave = r))
-          : Promise.resolve(),
-      confirm: () => true,
-      commit: () => void opened.push(t.engine.meta()!.id),
-    }
+    t.engine.begin(pen(2, 2), brush)
+    t.engine.end()
+    const e = editor(t)
+    const undo = t.engine.undo()
     const outcomes: string[] = []
-    const first = requests.run(async (current) => {
-      outcomes.push(
-        await openInEditor(steps, project('a', ['#ff0000']), current),
-      )
-    })
+    const first = e.open(project('a', ['#ff0000']), outcomes)
     await flushPromises()
-    const second = requests.run(async (current) => {
-      outcomes.push(await openInEditor(steps, project('b', ['']), current))
-    })
-    await second
-    releaseSave()
-    await first
-    expect(outcomes).toEqual(['opened', 'stale'])
-    expect(opened).toEqual(['b'])
+    const second = e.open(project('b', ['']), outcomes)
+    await t.decoder.drain()
+    await Promise.all([undo, first, second])
+    expect(outcomes.sort()).toEqual(['opened', 'stale'])
+    expect(e.commits).toEqual(['b'])
     // The older request never asked the engine to decode its document.
     expect(t.decoder.pending).toBe(0)
   })
@@ -195,6 +192,64 @@ describe('open requests', () => {
     expect(e.commits).toEqual(['big', 'big2'])
   })
 
+  it('refuses what is over the budget beside another document, without a question', async () => {
+    const t = setup({ budget: 5 * W * H * 4 })
+    await openNow(t, project('start', ['']))
+    const before = t.rasters.live
+    const e = editor(t, true, true)
+    await e.open(project('big', ['', '', '', '']))
+    expect(e.questions).toEqual([])
+    expect(e.reported).toEqual([expect.any(RasterBudgetError)])
+    expect(e.commits).toEqual([])
+    expect(t.rasters.live).toBe(before)
+    expect(t.engine.activeDocument?.meta()?.id).toBe('start')
+  })
+
+  it('switching runs beside another action and leaves it running', async () => {
+    const t = setup()
+    const e = editor(t)
+    e.setBusy(true)
+    const action = vi.fn(async () => {})
+    await e.requests.run(action, { switching: true })
+    expect(action).toHaveBeenCalledOnce()
+    expect(e.isBusy()).toBe(true)
+  })
+
+  it('nobody waits for a request that was stopped but never ends', async () => {
+    const e = editor(setup())
+    const silent = () => new Promise<void>(() => {})
+    const cancelled = e.requests.start(silent)
+    const settled = vi.fn()
+    void e.requests.settled().then(settled)
+    await flushPromises()
+    expect(settled).not.toHaveBeenCalled()
+    expect(cancelled.cancel()).toBe(true)
+    await flushPromises()
+    expect(settled).toHaveBeenCalledOnce()
+
+    e.requests.start(silent)
+    void e.requests.settled().then(settled)
+    e.requests.replace()
+    await flushPromises()
+    expect(settled).toHaveBeenCalledTimes(2)
+  })
+
+  it('switching replaces an opening and ends its work', async () => {
+    const t = setup()
+    await openNow(t, project('start', ['']))
+    const e = editor(t)
+    const opening = e.open(project('a', ['#ff0000']))
+    await flushPromises()
+    expect(e.isBusy()).toBe(true)
+    e.requests.replace()
+    await e.requests.settled()
+    expect(e.isBusy()).toBe(false)
+    t.decoder.resolve(0)
+    await opening
+    expect(e.commits).toEqual([])
+    expect(t.rasters.live).toBe(1)
+  })
+
   it('shows the missing-engine message instead of failing with a type error', async () => {
     const e = editor(undefined)
     await e.open(project('a', ['']))
@@ -230,10 +285,10 @@ describe('cancelling and committing', () => {
       new Promise<void>((resolve) => (gates[name] = resolve))
     const start = (
       data: DrawingDocument,
-      hold: { idle?: boolean; save?: boolean; commit?: () => unknown } = {},
+      hold: { idle?: boolean; after?: () => unknown } = {},
     ) =>
-      e.requests.start((current) =>
-        openInEditor(
+      e.requests.start(async (current) => {
+        await openInEditor(
           {
             engine: {
               get disposed() {
@@ -243,35 +298,33 @@ describe('cancelling and committing', () => {
               estimateOpen: (d) => t.engine.estimateOpen(d),
               open: (d, o) => t.engine.open(d, o),
             },
-            saveCurrent: () => (hold.save ? at('save') : Promise.resolve()),
+            hasOthers: () => false,
             confirm: () => true,
-            commit: async () => {
-              e.commits.push(t.engine.meta()!.id)
-              await hold.commit?.()
+            commit(document) {
+              e.commits.push(document.meta().id)
+              closeOthers(t, document)
             },
           },
           data,
           current,
-        ),
-      )
+        )
+        await hold.after?.()
+      })
     return { t, e, gates, start }
   }
 
-  it.each(['idle', 'save'] as const)(
-    'leaves no trace when cancelled while waiting (%s)',
-    async (step) => {
-      const { t, e, gates, start } = await creation()
-      const request = start(project('a', ['#ff0000']), { [step]: true })
-      await flushPromises()
-      expect(request.cancel()).toBe(true)
-      expect(e.isBusy()).toBe(false)
-      gates[step]()
-      expect(await request.done).toEqual({ kind: 'cancelled' })
-      expect(t.decoder.pending).toBe(0)
-      expect(e.commits).toEqual([])
-      expect(t.engine.meta()?.id).toBe('start')
-    },
-  )
+  it('leaves no trace when cancelled while waiting', async () => {
+    const { t, e, gates, start } = await creation()
+    const request = start(project('a', ['#ff0000']), { idle: true })
+    await flushPromises()
+    expect(request.cancel()).toBe(true)
+    expect(e.isBusy()).toBe(false)
+    gates.idle()
+    expect(await request.done).toEqual({ kind: 'cancelled' })
+    expect(t.decoder.pending).toBe(0)
+    expect(e.commits).toEqual([])
+    expect(t.engine.activeDocument?.meta()?.id).toBe('start')
+  })
 
   it('frees the rasters of an open cancelled in the engine', async () => {
     const { t, e, start } = await creation()
@@ -286,16 +339,35 @@ describe('cancelling and committing', () => {
     expect(await request.done).toEqual({ kind: 'cancelled' })
     expect(e.commits).toEqual([])
     expect(e.reported).toEqual([])
-    expect(t.engine.meta()?.id).toBe('start')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('start')
+  })
+
+  it('leaves no trace when the document may no longer be shown after decoding', async () => {
+    const t = setup()
+    await openNow(t, project('start', ['']))
+    let changed = false
+    const e = editor(t, true, false, () => {
+      if (changed) throw new Error('changed meanwhile')
+    })
+    const opening = e.open(project('a', ['#ff0000']))
+    await flushPromises()
+    changed = true
+    await t.decoder.drain()
+    await opening
+    expect(e.commits).toEqual([])
+    expect(e.reported).toEqual([new Error('changed meanwhile')])
+    expect(t.engine.activeDocument?.meta()!.id).toBe('start')
+    expect(stateOf(t.engine)).toBe('idle')
+    expect(t.rasters.live).toBe(1)
   })
 
   it('finishes a request that can no longer be cancelled', async () => {
     const { t, e, gates, start } = await creation()
     const request = start(project('a', ['']), {
-      commit: () => new Promise<void>((r) => (gates.commit = r)),
+      after: () => new Promise<void>((r) => (gates.commit = r)),
     })
     await flushPromises()
-    expect(t.engine.meta()?.id).toBe('a')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('a')
     expect(request.cancel()).toBe(false)
     expect(e.isBusy()).toBe(true)
     gates.commit()
@@ -327,14 +399,14 @@ describe('cancelling and committing', () => {
   it('finishes the interface steps before a newer request starts', async () => {
     const { t, e, gates, start } = await creation()
     const older = start(project('a', ['']), {
-      commit: () => new Promise<void>((r) => (gates.commit = r)),
+      after: () => new Promise<void>((r) => (gates.commit = r)),
     })
     await flushPromises()
     const newer = start(project('b', ['']))
     await flushPromises()
     // The newer request waits, so both sides still show the same document.
     expect(e.commits).toEqual(['a'])
-    expect(t.engine.meta()?.id).toBe('a')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('a')
     gates.commit()
     expect(await older.done).toEqual({ kind: 'opened' })
     expect(await newer.done).toEqual({ kind: 'opened' })
@@ -347,15 +419,15 @@ describe('cancelling and committing', () => {
     const session = t.engine.onSessionChange
     let newer: ReturnType<typeof start> | undefined
     // The engine announces the new session while its open has not returned.
-    t.engine.onSessionChange = (change) => {
-      session?.(change)
+    t.engine.onSessionChange = (change, document) => {
+      session?.(change, document)
       if (change === 'session') newer ??= start(project('b', ['']))
     }
     const older = start(project('a', ['']))
     expect(await older.done).toEqual({ kind: 'opened' })
     expect(await newer!.done).toEqual({ kind: 'opened' })
     expect(e.commits).toEqual(['a', 'b'])
-    expect(t.engine.meta()?.id).toBe('b')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('b')
   })
 
   it('reports a failure to its owner, or as a notice once the document is open', async () => {
@@ -367,10 +439,10 @@ describe('cancelling and committing', () => {
     expect(e.isBusy()).toBe(false)
     const late = new Error('late')
     const opened = start(project('b', ['']), {
-      commit: () => Promise.reject(late),
+      after: () => Promise.reject(late),
     })
     expect(await opened.done).toEqual({ kind: 'opened' })
     expect(e.reported).toEqual([late])
-    expect(t.engine.meta()?.id).toBe('b')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('b')
   })
 })

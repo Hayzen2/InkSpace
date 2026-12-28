@@ -71,6 +71,9 @@ export function setup(options: FakeCanvasOptions & { budget?: number } = {}) {
   }
 }
 
+// Which kind of work the engine does, as its rules see it.
+export const stateOf = (engine: DrawingEngine) => engine['_state']
+
 export async function openNow(t: EngineSetup, data: DrawingDocument) {
   const result = t.engine.open(data)
   await t.decoder.drain()

@@ -7,6 +7,7 @@ import {
   project,
   setup,
   stroke,
+  stateOf,
 } from '../../test-support/engine-test-kit'
 import { RasterAllocationError } from '../../raster/raster-factory'
 import { RasterBudgetError } from '../../raster/memory-budget'
@@ -17,12 +18,12 @@ import { blankDocument } from '../../document/drawing-document'
 describe('DrawingEngine opening', () => {
   it('starts empty and opens a project', async () => {
     const t = setup()
-    expect(t.engine.state()).toBe('empty')
+    expect(stateOf(t.engine)).toBe('empty')
     expect(t.engine.session()).toBe(0)
     await expect(openNow(t, project('a', ['#ff0000', '']))).resolves.toBe(
       'opened',
     )
-    expect(t.engine.state()).toBe('idle')
+    expect(stateOf(t.engine)).toBe('idle')
     expect(t.engine.session()).toBe(1)
     expect(t.engine.list().map((l) => l.id)).toEqual(['a-L1', 'a-L2'])
     expect(t.rasters.live).toBe(2)
@@ -32,8 +33,11 @@ describe('DrawingEngine opening', () => {
   it('gives each open a new session, even for the same project', async () => {
     const t = setup()
     await openNow(t, project('a', ['']))
+    const first = t.engine.activeDocument!
     await openNow(t, project('a', ['']))
     expect(t.engine.session()).toBe(2)
+    expect(first.session).toBe(1)
+    t.engine.close(first)
     expect(t.rasters.live).toBe(1)
   })
 
@@ -47,10 +51,10 @@ describe('DrawingEngine opening', () => {
     // The older decode settles first; it must change nothing.
     t.decoder.resolve(0)
     await expect(first).resolves.toBe('superseded')
-    expect(t.engine.state()).toBe('opening')
+    expect(stateOf(t.engine)).toBe('opening')
     await t.decoder.drain()
     await expect(second).resolves.toBe('opened')
-    expect(t.engine.meta()?.id).toBe('b')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('b')
     expect(t.engine.session()).toBe(1)
     expect(t.rasters.live).toBe(1)
   })
@@ -64,7 +68,7 @@ describe('DrawingEngine opening', () => {
     await expect(first).resolves.toBe('superseded')
     await t.decoder.drain()
     await expect(second).resolves.toBe('opened')
-    expect(t.engine.meta()?.id).toBe('c')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('c')
   })
 
   it('cancelPendingOpen keeps the current document and stops the open for good', async () => {
@@ -73,12 +77,12 @@ describe('DrawingEngine opening', () => {
     t.sessionEvents.length = 0
     const pending = t.engine.open(project('b', ['#ff0000']))
     t.engine.cancelPendingOpen()
-    expect(t.engine.state()).toBe('idle')
+    expect(stateOf(t.engine)).toBe('idle')
     expect(t.rasters.live).toBe(1)
     // The decode finishing later must not bring the cancelled open back.
     t.decoder.resolve(0)
     await expect(pending).resolves.toBe('superseded')
-    expect(t.engine.meta()?.id).toBe('a')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('a')
     expect(t.engine.session()).toBe(1)
     expect(t.sessionEvents).not.toContain('session')
   })
@@ -93,8 +97,8 @@ describe('DrawingEngine opening', () => {
     await expect(newer).rejects.toThrow('Could not decode')
     t.decoder.resolve(0)
     await expect(older).resolves.toBe('superseded')
-    expect(t.engine.meta()?.id).toBe('a')
-    expect(t.engine.state()).toBe('idle')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('a')
+    expect(stateOf(t.engine)).toBe('idle')
     expect(t.rasters.live).toBe(1)
   })
 
@@ -102,11 +106,11 @@ describe('DrawingEngine opening', () => {
     const t = setup()
     const pending = t.engine.open(project('a', ['#ff0000']))
     t.engine.cancelPendingOpen()
-    expect(t.engine.state()).toBe('empty')
+    expect(stateOf(t.engine)).toBe('empty')
     expect(t.rasters.live).toBe(0)
     await t.decoder.drain()
     await expect(pending).resolves.toBe('superseded')
-    expect(t.engine.state()).toBe('empty')
+    expect(stateOf(t.engine)).toBe('empty')
   })
 
   it('keeps the previous document when an open fails', async () => {
@@ -118,8 +122,8 @@ describe('DrawingEngine opening', () => {
     await flushPromises()
     t.decoder.reject(0)
     await expect(pending).rejects.toThrow('Could not decode')
-    expect(t.engine.state()).toBe('idle')
-    expect(t.engine.meta()?.id).toBe('a')
+    expect(stateOf(t.engine)).toBe('idle')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('a')
     expect(pixels(t, 0)).toBe(before)
     expect(t.rasters.live).toBe(1)
   })
@@ -135,7 +139,7 @@ describe('DrawingEngine opening', () => {
     )
     await t.decoder.drain()
     await refused
-    expect(t.engine.meta()?.id).toBe('a')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('a')
     expect(t.rasters.live).toBe(1)
     const copy = t.engine.open(other, { growth: true })
     await t.decoder.drain()
@@ -146,7 +150,7 @@ describe('DrawingEngine opening', () => {
     const t = setup()
     const bad = { ...project('a', ['']), width: 0 }
     await expect(t.engine.open(bad)).rejects.toThrow()
-    expect(t.engine.state()).toBe('empty')
+    expect(stateOf(t.engine)).toBe('empty')
     expect(t.rasters.fake.count()).toBe(0)
   })
 
@@ -157,7 +161,7 @@ describe('DrawingEngine opening', () => {
     t.decoder.resolve(0)
     await expect(pending).rejects.toBeInstanceOf(RasterAllocationError)
     expect(t.rasters.live).toBe(0)
-    expect(t.engine.state()).toBe('empty')
+    expect(stateOf(t.engine)).toBe('empty')
   })
 
   it('refuses an over-budget open unless the user accepted it', async () => {
@@ -178,7 +182,7 @@ describe('DrawingEngine opening', () => {
   it('a failed renderer rollback still releases the candidate and keeps the document', async () => {
     const t = setup()
     await openNow(t, project('a', ['#ff0000']))
-    const kept = t.engine.serialize()
+    const kept = t.engine.activeDocument!.serialize()
     t.docEvents.length = 0
     t.sessionEvents.length = 0
     // Every draw to the screen fails, so attaching the new document and
@@ -196,9 +200,9 @@ describe('DrawingEngine opening', () => {
         .slice(1)
         .every((c) => c.width === 0 || c.data.length === 0),
     ).toBe(true)
-    expect(t.engine.state()).toBe('idle')
+    expect(stateOf(t.engine)).toBe('idle')
     expect(t.engine.session()).toBe(1)
-    expect(t.engine.serialize()).toEqual(kept)
+    expect(t.engine.activeDocument!.serialize()).toEqual(kept)
     expect(t.docEvents).toEqual([])
     expect(t.sessionEvents).not.toContain('session')
     // The engine keeps working on the kept document.
@@ -268,7 +272,8 @@ describe('new canvases', () => {
     const t = setup({ budget: 8 * B })
     await openNow(t, project('a', ['']))
     const seen: (string | undefined)[] = []
-    const onCommitted = () => void seen.push(t.engine.meta()?.id)
+    const onCommitted = () =>
+      void seen.push(t.engine.activeDocument?.meta()?.id)
     const older = t.engine.open(project('b', ['#ff0000']), { onCommitted })
     t.engine.cancelPendingOpen()
     await t.decoder.drain()
@@ -321,7 +326,7 @@ describe('new canvases', () => {
     await expect(
       t.engine.open(blankDocument({ width: W, height: H }), { growth: true }),
     ).rejects.toThrow(RasterAllocationError)
-    expect(t.engine.meta()?.id).toBe('a')
+    expect(t.engine.activeDocument?.meta()?.id).toBe('a')
     expect(t.engine.canUndo()).toBe(true)
     expect(t.rasters.live).toBe(live)
   })
@@ -331,7 +336,7 @@ describe('new canvases', () => {
     async (background) => {
       const t = setup()
       await t.engine.open(blankDocument({ width: W, height: H, background }))
-      expect(t.engine.meta()?.background).toBe(background)
+      expect(t.engine.activeDocument?.meta()?.background).toBe(background)
       const [layer] = t.rasters.fake.created
       expect(layer.data.every((v) => v === 0)).toBe(true)
     },

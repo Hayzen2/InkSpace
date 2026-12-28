@@ -7,6 +7,7 @@ import {
   project,
   setup,
   stroke,
+  stateOf,
 } from '../../test-support/engine-test-kit'
 import { flushPromises } from '../../test-support/scheduling'
 
@@ -14,7 +15,7 @@ describe('DrawingEngine lifecycle guards', () => {
   it('refuses editing with no document and ignores harmless calls', async () => {
     const t = setup()
     expect(() => t.engine.addLayer()).toThrow(NO_DOCUMENT_MESSAGE)
-    expect(() => t.engine.serialize()).toThrow(NO_DOCUMENT_MESSAGE)
+    expect(t.engine.activeDocument).toBeNull()
     expect(t.engine.setActive('x')).toBe(false)
     expect(t.engine.begin(pen(1, 1), brush)).toBe(false)
     await expect(t.engine.undo()).resolves.toBeUndefined()
@@ -27,7 +28,7 @@ describe('DrawingEngine lifecycle guards', () => {
     const pending = t.engine.open(project('b', ['#ff0000']))
     expect(() => t.engine.addLayer()).toThrow(BUSY_MESSAGE)
     expect(() => t.engine.setOpacity('a-L1', 0.2)).toThrow(BUSY_MESSAGE)
-    expect(t.engine.serialize().id).toBe('a')
+    expect(t.engine.activeDocument!.serialize().id).toBe('a')
     await t.decoder.drain()
     await pending
   })
@@ -36,13 +37,13 @@ describe('DrawingEngine lifecycle guards', () => {
     const t = setup()
     await openNow(t, project('a', ['', '']))
     expect(t.engine.begin(pen(2, 2), brush)).toBe(true)
-    expect(t.engine.state()).toBe('drawing')
+    expect(stateOf(t.engine)).toBe('drawing')
     expect(() => t.engine.addLayer()).toThrow(BUSY_MESSAGE)
-    expect(() => t.engine.serialize()).toThrow(BUSY_MESSAGE)
+    expect(() => t.engine.activeDocument!.serialize()).toThrow(BUSY_MESSAGE)
     t.engine.rename('a-L1', 'Sketch')
     expect(t.engine.canUndo()).toBe(false)
     t.engine.end()
-    expect(t.engine.state()).toBe('idle')
+    expect(stateOf(t.engine)).toBe('idle')
     expect(t.engine.canUndo()).toBe(true)
   })
 
@@ -58,12 +59,13 @@ describe('DrawingEngine lifecycle guards', () => {
   it('dispose is final, idempotent and silent afterwards', async () => {
     const t = setup()
     await openNow(t, project('a', ['#ff0000', '']))
+    const document = t.engine.activeDocument!
     t.engine.dispose()
     t.engine.dispose()
     expect(t.engine.disposed).toBe(true)
     expect(t.rasters.live).toBe(0)
     expect(() => t.engine.addLayer()).toThrow()
-    expect(() => t.engine.serialize()).toThrow()
+    expect(() => document.serialize()).toThrow('closed')
     await expect(t.engine.open(project('b', ['']))).rejects.toThrow()
     expect(t.scheduler.pending).toBe(0)
   })
@@ -90,7 +92,7 @@ describe('DrawingEngine lifecycle guards', () => {
     t.engine.dispose()
     t.decoder.reject(0)
     await expect(pending).resolves.toBe('disposed')
-    expect(t.engine.state()).toBe('disposed')
+    expect(stateOf(t.engine)).toBe('disposed')
   })
 })
 
@@ -119,7 +121,7 @@ describe('DrawingEngine lifecycle table', () => {
     if (state === 'drawing') t.engine.begin(pen(2, 2), brush)
     if (state === 'restoring') void t.engine.undo()
     if (state === 'disposed') t.engine.dispose()
-    expect(t.engine.state()).toBe(state)
+    expect(stateOf(t.engine)).toBe(state)
     return t
   }
 
@@ -152,10 +154,6 @@ describe('DrawingEngine lifecycle table', () => {
       async (t) => (t.engine.setOpacity('a-L1', 0.5), 'run'),
       ['no document', 'run', 'busy', 'run', 'run', 'closed'],
     ],
-    updateMeta: [
-      async (t) => (t.engine.updateMeta({ title: 'Renamed' }), 'run'),
-      ['no document', 'run', 'busy', 'run', 'run', 'closed'],
-    ],
     setActive: [
       async (t) => (t.engine.setActive('a-L2') ? 'run' : 'ignored'),
       ['ignored', 'run', 'busy', 'run', 'run', 'closed'],
@@ -172,9 +170,22 @@ describe('DrawingEngine lifecycle table', () => {
       },
       ['ignored', 'run', 'ignored', 'ignored', 'ignored', 'closed'],
     ],
-    serialize: [
-      async (t) => (t.engine.serialize().id === 'a' ? 'run' : 'wrong document'),
-      ['no document', 'run', 'run', 'busy', 'busy', 'closed'],
+    'saving the shown document': [
+      async (t) => {
+        const document = t.engine.activeDocument
+        if (!document) return 'ignored'
+        return document.serialize().id === 'a' ? 'run' : 'wrong document'
+      },
+      ['ignored', 'run', 'run', 'busy', 'busy', 'ignored'],
+    ],
+    'renaming the shown document': [
+      async (t) => {
+        const document = t.engine.activeDocument
+        return document
+          ? (document.updateMeta({ title: 'Renamed' }), 'run')
+          : 'ignored'
+      },
+      ['ignored', 'run', 'run', 'run', 'run', 'ignored'],
     ],
     exportPNG: [
       async (t) =>
@@ -216,8 +227,8 @@ describe('DrawingEngine lifecycle table', () => {
       }
       await t.decoder.drain()
       await expect(result).resolves.toBe('opened')
-      expect(t.engine.meta()?.id).toBe('c')
-      expect(t.engine.state()).toBe('idle')
+      expect(t.engine.activeDocument?.meta()?.id).toBe('c')
+      expect(stateOf(t.engine)).toBe('idle')
     }
   })
 })

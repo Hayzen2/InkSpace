@@ -7,7 +7,13 @@ import { busy, notice } from '../../session/studio-session'
 import type { ProjectActions } from '../use-project-actions'
 
 const props = defineProps<{ actions: ProjectActions }>()
-const { selected, opening, question, state, isLocked } = props.actions
+const { selected, openDocument, opening, question, state, isLocked } =
+  props.actions
+const differs = computed(
+  () =>
+    !!openDocument.value &&
+    (openDocument.value.dirty || openDocument.value.binding.refused),
+)
 
 const STATES: Record<ChangeState, string> = {
   checking: 'Waiting for your browser’s storage…',
@@ -31,7 +37,15 @@ const status = computed(() => {
     <DeleteProject
       v-if="question"
       :item="selected"
-      :changed="question === 'delete-changed'"
+      :changed="
+        question === 'delete-changed'
+          ? 'elsewhere'
+          : question === 'delete-edited'
+            ? 'here'
+            : null
+      "
+      :open="!!openDocument"
+      :unsaved="!!openDocument?.dirty"
       :blocked="busy || isLocked"
       @keep="question = null"
       @delete="actions.remove(selected)"
@@ -42,6 +56,7 @@ const status = computed(() => {
       :item="selected"
       :busy="busy"
       :locked="isLocked"
+      :open-differs="differs"
       @rename="actions.rename(selected, $event)"
       @duplicate="actions.duplicate(selected)"
       @export="actions.exportProject(selected)"

@@ -60,10 +60,10 @@ export function createShortcuts(
         break
       case '+':
       case '=':
-        input.zoom(settings.zoom * 1.2)
+        input.zoomBy(1.2)
         break
       case '-':
-        input.zoom(settings.zoom / 1.2)
+        input.zoomBy(1 / 1.2)
         break
       case '[':
         settings.size = Math.max(1, settings.size - 1)

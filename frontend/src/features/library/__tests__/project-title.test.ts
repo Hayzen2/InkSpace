@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  cleanTitle,
-  comparable,
-  copyTitle,
-  isNewTitle,
-  shownTitle,
-} from '../project-title'
+import { cleanTitle, comparable, copyTitle, isNewTitle } from '../project-title'
+import { shownTitle } from '../../../shared/shown-title'
 
 describe('cleanTitle', () => {
   it.each([

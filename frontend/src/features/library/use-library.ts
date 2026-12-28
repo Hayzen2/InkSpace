@@ -42,6 +42,9 @@ export function useLibrary(account: () => string, shown: () => boolean) {
   const newer = ref(false)
   // Whether every local project is known. Until then the library is never called empty.
   const complete = ref(false)
+  // Whether a project changed since the list was read. An empty list may then be wrong,
+  // because reading that project alone can fail or take long.
+  const changedSinceList = ref(false)
   const blocked = ref(false)
   const slow = ref(false)
 
@@ -51,7 +54,9 @@ export function useLibrary(account: () => string, shown: () => boolean) {
     ...cloud.value,
   ])
   const wait = computed<LibraryWait | null>(() => {
-    if (complete.value || storageError.value) return null
+    const known =
+      complete.value && !(changedSinceList.value && !stored.value.length)
+    if (known || storageError.value) return null
     return blocked.value ? 'blocked' : slow.value ? 'slow' : 'opening'
   })
   const error = computed(() => storageError.value || cloudError.value)
@@ -63,6 +68,9 @@ export function useLibrary(account: () => string, shown: () => boolean) {
     const others = stored.value.filter((item) => item.id !== id)
     stored.value = entry ? [localItem(entry), ...others].sort(byNewest) : others
     if (entry) stuck.value = stuck.value.filter((item) => item.id !== id)
+    // The project that is still unread may be the only one left.
+    if (changedSinceList.value && !stored.value.length && isShown() && !listing)
+      void refreshLocal()
   }
   // For a result of this tab or a single read, requested at `mark`.
   function applyAnswer(id: string, entry: ProjectEntry | null, mark: number) {
@@ -84,10 +92,16 @@ export function useLibrary(account: () => string, shown: () => boolean) {
   let reader = 0
   let reading = false
   function readAgain(id: string) {
+    changedSinceList.value = true
     // Every visit reads the whole list, so a hidden library needs nothing else.
     if (!isShown()) return
     waiting.add(id)
-    if (!reading && !listing) void readWaiting()
+    if (!reading && !listing) readAllWaiting()
+  }
+  function readAllWaiting() {
+    // Unlike a single read, reading the list also explains slow storage and failures.
+    if (stored.value.length) void readWaiting()
+    else void refreshLocal()
   }
   async function readWaiting() {
     const own = ++reader
@@ -179,7 +193,12 @@ export function useLibrary(account: () => string, shown: () => boolean) {
       ...entries.filter((entry) => !outdated.includes(entry.id)).map(localItem),
       ...stored.value.filter((item) => outdated.includes(item.id)),
     ].sort(byNewest)
-    outdated.forEach(readAgain)
+    changedSinceList.value = false
+    // Also those that had to wait for the list, which may be older than their change.
+    const unread = [...outdated, ...waiting]
+    if (unread.length) changedSinceList.value = true
+    unread.forEach((id) => waiting.add(id))
+    if (waiting.size && isShown()) readAllWaiting()
     return true
   }
   async function refreshLocal() {

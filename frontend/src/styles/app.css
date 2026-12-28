@@ -699,8 +699,50 @@ dialog label input:not([type='checkbox']) {
   justify-content: flex-start;
   text-align: left;
 }
+.studio-documents {
+  display: grid;
+  gap: 2px;
+}
+.studio-documents h3 {
+  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--muted);
+}
+.studio-documents button {
+  border: 0;
+  padding-inline: 6px;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 620;
+  justify-content: flex-start;
+  text-align: left;
+}
+.studio-documents button:not([aria-pressed='true']) {
+  --rest: transparent;
+}
+.studio-documents span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio-documents small {
+  flex: none;
+  color: var(--muted);
+}
+.studio-documents .attention {
+  color: var(--error);
+}
 .studio-commands svg {
   color: var(--selection-text);
+}
+/* All buttons of the header stay in one row. */
+@media (max-width: 430px) {
+  .to-studio span {
+    display: none;
+  }
 }
 @media (max-width: 470px) {
   .action-message {

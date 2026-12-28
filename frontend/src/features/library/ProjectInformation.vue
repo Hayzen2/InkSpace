@@ -1,12 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import type { Item } from '../../services'
-import {
-  cleanTitle,
-  isNewTitle,
-  MAX_TITLE_LENGTH,
-  shownTitle,
-} from './project-title'
+import { cleanTitle, isNewTitle, MAX_TITLE_LENGTH } from './project-title'
+import { shownTitle } from '../../shared/shown-title'
 import ProjectThumbnail from './ProjectThumbnail.vue'
 
 const props = defineProps<{
@@ -14,6 +10,8 @@ const props = defineProps<{
   busy: boolean
   // A change of this project has no result yet, so no other one can start.
   locked: boolean
+  // The open document shows something else than the library.
+  openDiffers: boolean
 }>()
 const emit = defineEmits<{
   rename: [title: string]
@@ -96,5 +94,8 @@ function askToDelete() {
         Delete
       </button>
     </nav>
+    <p v-if="openDiffers" class="hint">
+      Duplicate and Export use the last saved version.
+    </p>
   </form>
 </template>

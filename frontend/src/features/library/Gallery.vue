@@ -17,7 +17,7 @@ import {
 import { samples } from '../../services/sample-artworks'
 import type { Item } from '../../services'
 import { FILTERS, findProjects, libraryView, ORDERS } from './library-view'
-import { shownTitle } from './project-title'
+import { shownTitle } from '../../shared/shown-title'
 import ProjectThumbnail from './ProjectThumbnail.vue'
 import type { LibraryWait } from './use-library'
 const props = defineProps<{
@@ -25,6 +25,8 @@ const props = defineProps<{
   items: Item[]
   // Local projects with a document tab.
   openIds: string[]
+  // Whether a drawing is open that is not known to be stored.
+  hasUnstoredDrawing: boolean
   account: string
   // Why the local projects are not shown yet.
   wait: LibraryWait | null
@@ -76,6 +78,14 @@ const showsWait = computed(() => {
   )
 })
 
+// Said instead of calling the library empty.
+const showsUnstored = computed(
+  () =>
+    props.hasUnstoredDrawing &&
+    !searching.value &&
+    libraryView.filter !== 'Mock cloud',
+)
+
 // The focus follows the project, because its card moves when the order changes and
 // disappears when it is deleted.
 type CardButton = '.work' | '.more'
@@ -109,6 +119,7 @@ watch(visible, (_, before) => {
   if (place >= 0) managed.place = place
 })
 defineExpose({
+  focusNewCanvas: () => newCanvas.value?.focus(),
   focusManaged: () => focusCard(managed.key, managed.place, '.more'),
 })
 
@@ -230,7 +241,11 @@ onUpdated(() => {
     </section>
     <section v-else-if="!visible.length && (!error || searching)" class="empty">
       <Images />
-      <h2>{{ searching ? 'No matches' : 'Your first canvas awaits' }}</h2>
+      <h2 v-if="showsUnstored">Your drawing is not saved</h2>
+      <h2 v-else>
+        {{ searching ? 'No matches' : 'Your first canvas awaits' }}
+      </h2>
+      <p v-if="showsUnstored">It is still open in the studio.</p>
       <button v-if="searching" @click="libraryView.query = ''">
         Clear search</button
       ><button v-else @click="$emit('create')">New canvas</button>

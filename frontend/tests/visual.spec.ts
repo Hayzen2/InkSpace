@@ -2,6 +2,14 @@ import { test, expect } from '@playwright/test'
 import { pngUrl } from '../src/persistence/test-support/project-samples'
 import { row, seed } from './test-support/library-projects'
 import {
+  changeElsewhere,
+  closeTab,
+  notSavedQuestion,
+  openProjects,
+  strip,
+  switchTo,
+} from './test-support/open-documents'
+import {
   holdProjectChanges,
   storeProject,
   storedProjects,
@@ -12,11 +20,13 @@ import {
   dialog,
   draw,
   manage,
-  menu,
   openLibrary,
   startDrawing,
   status,
+  title,
 } from './test-support/studio-actions'
+
+const UNTITLED = 'Untitled illustration'
 
 for (const [width, height] of [
   [1920, 1080],
@@ -108,8 +118,12 @@ for (const [width, height, colorScheme] of [
         mask: [p.getByText('Another tab saved')],
       })
     await startDrawing(p)
-    const [{ id, title }] = await storedProjects(p)
-    await storeProject(p, { id, title }, new Uint8Array([0]))
+    const [stored] = await storedProjects(p)
+    await storeProject(
+      p,
+      { id: stored.id, title: stored.title },
+      new Uint8Array([0]),
+    )
     await draw(p)
     await expect(status(p)).toHaveText('Changed in another tab')
     await button(status(p), 'Changed in another tab').click()
@@ -123,12 +137,13 @@ for (const [width, height, colorScheme] of [
       }
     })
     await draw(p)
-    await menu(p, 'Library')
-    await expect(dialog(p, 'Changes not saved')).toBeVisible()
+    await expect(status(p)).toHaveText('Save failed')
+    await closeTab(p, UNTITLED)
+    await expect(notSavedQuestion(p, UNTITLED)).toBeVisible()
     await shot('leave-unsaved')
 
     // Without this, the browser would ask about the unsaved drawing.
-    await button(p, 'Leave without saving').click()
+    await button(p, 'Discard changes').click()
     const tool = await context.newPage()
     await tool.goto('/ink.svg')
     await holdProjectChanges(tool)
@@ -137,6 +152,38 @@ for (const [width, height, colorScheme] of [
       timeout: 8000,
     })
     await shot('slow-storage')
+  })
+
+for (const [width, height, colorScheme] of [
+  [1440, 900, 'dark'],
+  [390, 844, 'light'],
+] as const)
+  test('several documents ' + width, async ({ page: p, context }) => {
+    await p.setViewportSize({ width, height })
+    await p.emulateMedia({ colorScheme })
+    const shot = (label: string) =>
+      expect(p).toHaveScreenshot(`${width}-${label}.png`, {
+        animations: 'disabled',
+        maxDiffPixelRatio: 0.001,
+      })
+    const all = ['Harbour', 'A long title for a small drawing', 'Study']
+    const tool = await openProjects(p, context, all, { autosave: false })
+    await changeElsewhere(tool, 'Harbour')
+    await expect(strip(p).locator('.attention')).toHaveCount(1)
+    await switchTo(p, all[1])
+    await draw(p)
+    await expect(status(p)).toHaveText('Unsaved')
+    await p.evaluate(() => document.fonts.ready.then(() => {}))
+    await shot('documents')
+    await title(p, 'Studio menu').click()
+    await shot('documents-menu')
+    await p.keyboard.press('Escape')
+    await closeTab(p, all[1])
+    // Long names are shortened in the question.
+    await expect(
+      p.getByRole('dialog', { name: /^Save changes to “A long title/ }),
+    ).toBeVisible()
+    await shot('close-unsaved')
   })
 
 test.describe('stored projects', () => {

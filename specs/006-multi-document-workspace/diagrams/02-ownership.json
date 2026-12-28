@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "diagram_type": "tree",
+  "meta": {
+    "title": "Who owns which state",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "02-ownership.html"
+  },
+  "layout": {
+    "direction": "right"
+  },
+  "nodes": [
+    {
+      "id": "app",
+      "label": "Browser tab",
+      "sublabel": "lives until reload"
+    },
+    {
+      "id": "ws",
+      "label": "Workspace",
+      "parent": "app",
+      "sublabel": "one"
+    },
+    {
+      "id": "pref",
+      "label": "Tools and preferences",
+      "parent": "app",
+      "sublabel": "shared by all"
+    },
+    {
+      "id": "eng",
+      "label": "Engine",
+      "parent": "app",
+      "sublabel": "one"
+    },
+    {
+      "id": "order",
+      "label": "Order, active document",
+      "parent": "ws"
+    },
+    {
+      "id": "doc",
+      "label": "Open document",
+      "parent": "ws",
+      "sublabel": "one per tab"
+    },
+    {
+      "id": "pixels",
+      "label": "Pixels and layers",
+      "parent": "doc",
+      "sublabel": "until closed"
+    },
+    {
+      "id": "history",
+      "label": "Undo and redo",
+      "parent": "doc"
+    },
+    {
+      "id": "store",
+      "label": "Storage state",
+      "parent": "doc",
+      "sublabel": "session, revision, mark"
+    },
+    {
+      "id": "view",
+      "label": "Zoom and position",
+      "parent": "doc"
+    },
+    {
+      "id": "tool",
+      "label": "Tool, brush, color",
+      "parent": "pref"
+    },
+    {
+      "id": "panel",
+      "label": "Panels, theme",
+      "parent": "pref"
+    },
+    {
+      "id": "screen",
+      "label": "Screen canvas",
+      "parent": "eng"
+    },
+    {
+      "id": "budget",
+      "label": "Memory budget",
+      "parent": "eng"
+    },
+    {
+      "id": "stroke",
+      "label": "Running stroke",
+      "parent": "eng"
+    },
+    {
+      "id": "saves",
+      "label": "Save preparation",
+      "parent": "app",
+      "sublabel": "one at a time"
+    }
+  ]
+}

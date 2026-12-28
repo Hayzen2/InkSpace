@@ -41,7 +41,6 @@ Each top-level checkbox represents one specification. The nested scope items pre
 - [ ] **F007 — Canvas Navigation and Modification**
   - Canvas Navigation: Zoom, pan, rotation, mirroring, navigator. (Original F010)
   - Canvas Resizing and Cropping: Dimension changes and pixel preservation. (Original F011)
-  - Follow-up from F004: *Resize canvas* loses the entered width and height when the user chooses *Stay* in the question about an unsaved document. *New canvas* keeps its settings in that case.
 
 - [ ] **F008 — Local Autosave and Recovery**
   - Local Autosave and Recovery: Automatic saving, checkpoints, crash recovery. (Original F012)
@@ -169,6 +168,14 @@ Each top-level checkbox represents one specification. The nested scope items pre
     - Compare stroke timing (frame pacing, long tasks, stroke-end latency) with the pre-F002 baseline over five runs, for W1–W3.
     - Run the open-and-dispose workload (W4) and check that the JS heap returns to its starting level.
   - Deferred from F003: presets that need a side longer than 4096 px. Once such canvases are supported, restore 5K (5120 × 2880 px) and Long webtoon (800 × 10000 px) under new preset ids, and add a B4 manga manuscript at 600 DPI (6071 × 8598 px).
+  - Deferred from F006: suspending inactive documents to free canvas memory. F006 keeps every open document in memory and refuses what does not fit, because PNG through the canvas changes translucent pixels slightly in WebKit and encoding blocks the page (see `specs/006-multi-document-workspace/spec.md`, §16.2).
+    - Suspend and restore documents with exactly the same pixels, proven by comparing pixels. A valid PNG header is no proof.
+    - Limit peak memory during the conversion.
+    - Keep the page responsive during the conversion, or make it interruptible.
+    - Keep unsaved artwork, undo and redo steps, and all document information.
+    - Recover from a failure at any step without losing the document.
+    - Check device and browser support.
+    - Verify time and memory with workloads that fit this purpose.
 
 - [ ] **F030 — Production Security, Deployment and Recovery**
   - Application Security: Production authentication, validation, rate limits, secure configuration. (Original F075)

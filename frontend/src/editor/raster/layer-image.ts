@@ -17,6 +17,10 @@ export function encodeLayer({ canvas }: RasterSurface) {
   return png
 }
 
+// The kept PNG, if there is one. Never encodes.
+export const knownEncoding = ({ canvas }: RasterSurface) =>
+  encodedLayers.get(canvas)
+
 export function markLayerEncoded({ canvas }: RasterSurface, png: string) {
   encodedLayers.set(canvas, png)
 }

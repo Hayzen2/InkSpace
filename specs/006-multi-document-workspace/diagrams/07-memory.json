@@ -1,0 +1,156 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "One budget for all open documents",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "07-memory.html"
+  },
+  "lanes": [
+    {
+      "id": "main",
+      "label": "Before pixels are allocated"
+    },
+    {
+      "id": "else",
+      "label": "Too large"
+    }
+  ],
+  "mainPath": [
+    "need",
+    "sum",
+    "fits",
+    "go"
+  ],
+  "nodes": [
+    {
+      "id": "need",
+      "lane": "main",
+      "col": 0,
+      "type": "external",
+      "label": "Open, create, add"
+    },
+    {
+      "id": "sum",
+      "lane": "main",
+      "col": 1,
+      "type": "frontend",
+      "label": "Add up",
+      "sublabel": "All documents, screen"
+    },
+    {
+      "id": "fits",
+      "lane": "main",
+      "col": 2,
+      "type": "frontend",
+      "label": "Fits?",
+      "sublabel": "Shared budget",
+      "icon": "decision"
+    },
+    {
+      "id": "go",
+      "lane": "main",
+      "col": 3,
+      "type": "frontend",
+      "label": "Allocate"
+    },
+    {
+      "id": "close",
+      "lane": "else",
+      "col": 0,
+      "type": "frontend",
+      "label": "User closes tabs",
+      "sublabel": "Then tries again"
+    },
+    {
+      "id": "refuse",
+      "lane": "else",
+      "col": 1,
+      "type": "security",
+      "label": "Refuse, say why",
+      "sublabel": "Nothing is released"
+    },
+    {
+      "id": "alone",
+      "lane": "else",
+      "col": 2,
+      "type": "security",
+      "label": "Project, alone?",
+      "sublabel": "No other is open",
+      "icon": "decision"
+    },
+    {
+      "id": "ask",
+      "lane": "else",
+      "col": 3,
+      "type": "security",
+      "label": "Ask first",
+      "sublabel": "As until now"
+    }
+  ],
+  "edges": [
+    {
+      "id": "need-sum",
+      "from": "need",
+      "to": "sum",
+      "variant": "default"
+    },
+    {
+      "id": "sum-fits",
+      "from": "sum",
+      "to": "fits",
+      "variant": "default"
+    },
+    {
+      "id": "fits-go",
+      "from": "fits",
+      "to": "go",
+      "label": "yes",
+      "variant": "emphasis"
+    },
+    {
+      "id": "fits-alone",
+      "from": "fits",
+      "to": "alone",
+      "label": "no",
+      "variant": "security"
+    },
+    {
+      "id": "alone-refuse",
+      "from": "alone",
+      "to": "refuse",
+      "label": "no",
+      "variant": "security"
+    },
+    {
+      "id": "alone-ask",
+      "from": "alone",
+      "to": "ask",
+      "label": "yes",
+      "variant": "default"
+    },
+    {
+      "id": "ask-go",
+      "from": "ask",
+      "to": "go",
+      "label": "yes",
+      "variant": "default"
+    },
+    {
+      "id": "refuse-close",
+      "from": "refuse",
+      "to": "close",
+      "variant": "default"
+    },
+    {
+      "id": "close-need",
+      "from": "close",
+      "to": "need",
+      "variant": "default"
+    }
+  ]
+}

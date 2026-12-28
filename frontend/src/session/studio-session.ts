@@ -1,9 +1,11 @@
-import { computed, ref, shallowReactive, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import type {
   DrawingEngine,
   SessionChange,
 } from '../editor/engine/drawing-engine'
-import type { DocumentMeta } from '../editor/document/document-state'
+import type { EngineDocument } from '../editor/engine/engine-document'
+import type { DrawingDocument } from '../editor/document/drawing-document'
+import { onChangeElsewhere } from '../persistence/project-changes'
 import { isNewerDatabase } from '../persistence/project-database'
 import {
   packForStorage,
@@ -13,66 +15,88 @@ import {
   type ProjectEntry,
 } from '../persistence/project-storage'
 import { autosaveEnabled } from '../shared/preferences'
-import { AUTOSAVE_PAUSED, createAutosaver } from './autosave'
-import {
-  bindDocument,
-  createBoundWriter,
-  type DocumentBinding,
-} from './document-binding'
+import { quotedTitle } from '../shared/shown-title'
+import { imagesOf, UNSAVED } from './autosave'
+import { createBoundWriter } from './document-binding'
+import type { Owner } from './document-owner'
+import { isSafeToClose } from './leave-document'
+import { closingHelps, explainRefusal } from './memory-refusal'
+import { createMemoryUsage } from './memory-usage'
 import { createOpenRequests } from './open-requests'
+import { ownWrites } from './own-writes'
 import { projectNews } from './project-news'
-import { createCopier } from './save-as-copy'
+import { savePreparation } from './save-preparation'
 import { saveQueue } from './save-queue'
-import { createThumbnailRepair, measureImage } from './thumbnail-repair'
+import { measureImage } from './thumbnail-repair'
+import { createVersionCheck } from './version-check'
+import { createWorkspace } from './workspace'
+import {
+  bytesOf,
+  createWorkspaceDocument,
+  LOCAL_ONLY,
+  statusOf,
+  type WorkspaceDocument,
+  type WorkspaceServices,
+} from './workspace-document'
 
 const NOTICE_MS = 4500
-const AUTOSAVE_DELAY_MS = 1200
 
 export const engine = shallowRef<DrawingEngine>()
-// Only metadata: pixels and layer images never live in Vue state.
-export const documentMeta = shallowRef<DocumentMeta>()
-// Counts document changes, which need saving.
+export const workspace = createWorkspace(() => engine.value, {
+  checks: import.meta.env.DEV,
+})
+// What components show comes from this one: only metadata, never pixels.
+export const activeDocument = workspace.active
+
+// Counts document changes, for the panels.
 export const revision = ref(0)
-// Counts other editor changes, such as the active layer or undo availability.
+// Counts other editor changes, such as the active layer, undo availability or another
+// document on the canvas.
 export const sessionChanges = ref(0)
 // Counts changes in canvas memory. Only the New canvas dialog may read it: a
 // panel that did would create previews, which change memory again.
 export const memoryChanges = ref(0)
 
-export const dirty = ref(false)
-// The stored project of the open document.
-export const binding = shallowRef<DocumentBinding>()
-// Whether a brush failure may have left wrong pixels on a layer.
-export const mayBeDamaged = computed(() => {
-  void sessionChanges.value
-  return engine.value?.integrity() === 'suspect'
-})
-const saveProgress = ref('Unsaved')
-// A lasting problem hides the progress of single saves. Damage comes first, because
-// it also rules out saving a copy.
+export const documentMeta = computed(() => activeDocument.value?.meta)
+export const binding = computed(() => activeDocument.value?.binding)
 export const saveStatus = computed(() =>
-  mayBeDamaged.value
-    ? AUTOSAVE_PAUSED
-    : binding.value?.refused
-      ? 'Changed in another tab'
-      : binding.value?.unanswered
-        ? 'Storage is not responding'
-        : saveProgress.value,
+  activeDocument.value ? statusOf(activeDocument.value) : UNSAVED,
 )
-// Writes without an answer, including those of documents that were left.
+export const cloudStatus = computed(
+  () => activeDocument.value?.cloudStatus ?? LOCAL_ONLY,
+)
+// Writes without an answer, including those of documents that were closed.
 export const unfinishedWrites = ref(0)
 // The latest project this tab stored, for the library. The mark tells when it was
 // requested (see project-news).
 export const lastStored = shallowRef<{ entry: ProjectEntry; mark: number }>()
-export const cloudStatus = ref('Local only')
 export const notice = ref('')
+// Whether closing documents would solve what the notice says.
+export const noticeLeadsToDocuments = ref(false)
 // The title of the open dialog, or an empty string.
 export const activeDialog = ref('')
+// The document that the open dialog is about, whatever becomes active meanwhile.
+export const dialogDocument = shallowRef<WorkspaceDocument | null>(null)
+watch(
+  activeDialog,
+  (dialog, before) => {
+    if (!dialog) dialogDocument.value = null
+    else if (!before) dialogDocument.value = activeDocument.value
+  },
+  { flush: 'sync' },
+)
 export const busy = ref(false)
 
 let noticeTimer: number
 export function notify(message: unknown) {
-  notice.value = message instanceof Error ? message.message : String(message)
+  const error = explainRefusal(message, {
+    open: workspace.documents.value.length,
+    // The active document needs the memory itself.
+    closable: workspace.documents.value.length - 1,
+    kept: activeDocument.value ? bytesOf(activeDocument.value) : 0,
+  })
+  notice.value = error instanceof Error ? error.message : String(error)
+  noticeLeadsToDocuments.value = closingHelps(error)
   clearTimeout(noticeTimer)
   noticeTimer = window.setTimeout(() => (notice.value = ''), NOTICE_MS)
 }
@@ -97,153 +121,154 @@ export const openRequests = createOpenRequests({
   report: notify,
 })
 
-// Counts a write until storage answers, and tells the library about it.
-async function saveProject(
-  ...args: Parameters<typeof storage.save>
-): ReturnType<typeof storage.save> {
+// The page warns before it is left while one of these has no answer.
+export async function countWrite<T>(write: Promise<T>): Promise<T> {
   unfinishedWrites.value++
-  const mark = projectNews.start()
   try {
-    const result = await storage.save(...args)
-    if (result.kind === 'stored')
-      lastStored.value = { entry: result.entry, mark }
-    return result
+    return await write
   } finally {
     unfinishedWrites.value--
   }
 }
 
-const writeBound = createBoundWriter<ProjectContent>({
-  save: saveProject,
-  refused: ({ open, current }) =>
-    notify(
-      `This project was ${current ? 'changed' : 'deleted'} in another tab, so your last changes ${
-        open
-          ? 'are not stored. Select “Changed in another tab” to decide.'
-          : 'to it were not stored.'
-      }`,
-    ),
-})
-
-const autosaver = createAutosaver({
+export const memory = createMemoryUsage({
   engine: () => engine.value,
-  binding: () => binding.value,
-  queue: saveQueue,
-  async write(data, preview, bound) {
-    try {
-      await writeBound(await packForStorage(data, preview), bound!)
-    } catch (error) {
-      console.warn('Inkspace could not store a project.', error)
-      if (!bound!.open)
-        notify('The last changes to a project you left were not stored.')
-      throw error
-    }
-  },
-  status: {
-    revision: () => revision.value,
-    dirty: () => dirty.value,
-    markSaved: () => (dirty.value = false),
-    setStatus: (text) => (saveProgress.value = text),
-  },
-  report: notify,
+  documents: () => workspace.documents.value,
 })
 
-// Connects the document the engine just opened to its stored project, or to none.
-export function bindOpenDocument(stored: ProjectEntry | null) {
-  releaseDocument()
-  const { id } = engine.value!.meta()!
-  binding.value = shallowReactive(
-    bindDocument(id, engine.value!.session(), stored),
+// Bytes of the pictures in a snapshot, which are plain text.
+export const textLength = (data: DrawingDocument) =>
+  imagesOf(data).reduce((length, image) => length + image.length, 0)
+
+function pack(data: DrawingDocument, preview: string | undefined) {
+  return memory.whileHolding('archives', textLength(data), () =>
+    packForStorage(data, preview),
   )
-  dirty.value = !stored
-  saveProgress.value = stored ? 'Saved locally' : 'Unsaved'
 }
 
-// The document was left: it starts no more saves, and its results no longer show.
-export function releaseDocument() {
-  cancelAutosave()
-  if (binding.value) binding.value.open = false
-  dirty.value = false
-}
-
-// Stores a project that is not open, under an id that was never used.
-export async function storeNewProject(content: ProjectContent) {
-  let result!: ChangeResult
-  await saveQueue.enqueue({
-    id: content.id,
-    seq: saveQueue.nextSeq(),
-    async write() {
-      result = await saveProject(content, null)
-    },
-  })
+// Tells the library about the result.
+export async function saveProject(
+  ...args: Parameters<typeof storage.save>
+): Promise<ChangeResult> {
+  const mark = projectNews.start()
+  const result = await memory.whileHolding(
+    'archives',
+    args[0].file.byteLength,
+    () => countWrite(storage.save(...args)),
+  )
+  if (result.kind === 'stored') lastStored.value = { entry: result.entry, mark }
   return result
 }
 
-export const saveAsCopy = createCopier({
-  engine: () => engine.value,
-  binding: () => binding.value,
-  queue: saveQueue,
-  revision: () => revision.value,
-  save: async (data, preview, seen) =>
-    saveProject(await packForStorage(data, preview), seen),
-  adopted(entry, current) {
-    bindOpenDocument(entry)
-    documentMeta.value = engine.value!.meta()
-    if (!current) documentChanged()
+const isActive = ({ document }: Pick<Owner, 'document'>) =>
+  document === activeDocument.value
+
+const writeBound = createBoundWriter<ProjectContent>({
+  save: saveProject,
+  confirmed: (owner, from, { id, revision }) =>
+    ownWrites.confirmed(id, from?.revision, revision, owner),
+  refused(owner, { title }) {
+    const { open, current } = owner.binding
+    const project = isActive(owner) ? 'This project' : quotedTitle(title)
+    notify(
+      `${project} was ${current ? 'changed' : 'deleted'} in another tab, so your last changes ${
+        !open
+          ? 'to it were not stored.'
+          : isActive(owner)
+            ? `are not stored. Select “${statusOf(activeDocument.value!)}” to decide.`
+            : 'are not stored. Open it to decide.'
+      }`,
+    )
   },
 })
 
-// Looks at the library picture of a project that was just opened.
-export const repairThumbnail = createThumbnailRepair({
-  engine: () => engine.value,
-  binding: () => binding.value,
-  revision: () => revision.value,
+const documentServices: WorkspaceServices<ProjectContent> = {
+  queue: saveQueue,
+  preparation: savePreparation,
+  autosaves: () => autosaveEnabled.value,
+  pack,
+  async write(content, owner) {
+    try {
+      await writeBound(content, owner)
+    } catch (error) {
+      console.warn('Inkspace could not store a project.', error)
+      if (!owner.binding.open)
+        notify(
+          `The last changes to ${quotedTitle(content.title)} were not stored.`,
+        )
+      throw error
+    }
+  },
+  storeCopy: saveProject,
   isNewerDatabase,
   measure: measureImage,
-  async store(seen, preview) {
+  async storeThumbnail(seen, preview) {
     const mark = projectNews.start()
     const entry = await storage.replaceThumbnail(seen, preview)
     if (entry) lastStored.value = { entry, mark }
   },
+  report(error, document) {
+    // The write itself reports what was lost with a closed document.
+    if (!workspace.has(document)) return
+    if (document === activeDocument.value) return notify(error)
+    notify(
+      `${quotedTitle(document.meta.title)} was not saved. ${(error as Error).message}`,
+    )
+  },
+}
+
+// For a document the engine has just shown.
+export const createDocument = (
+  editor: EngineDocument,
+  stored: ProjectEntry | null,
+  key = workspace.newKey(),
+) => createWorkspaceDocument(key, editor, stored, documentServices)
+
+export const versionCheck = createVersionCheck({
+  read: storage.entry,
+  writesEnded: saveQueue.flush,
+  isWriting: saveQueue.isBusy,
+  isHidden: () => document.hidden,
+  // The tabs of the others show it.
+  marked(document) {
+    if (document === activeDocument.value)
+      notify(
+        `${quotedTitle(document.meta.title)} was ${document.binding.current ? 'changed' : 'deleted'} in another tab. Your work here is kept.`,
+      )
+  },
+})
+onChangeElsewhere((id) => {
+  const open = workspace.byProject(id)
+  if (open) versionCheck.check(open)
 })
 
-let autosaveTimer: number
-export function save() {
-  cancelAutosave()
-  return autosaver.save()
+// Stores a project that is not open, under an id that was never used.
+export function storeNewProject(content: ProjectContent) {
+  return saveQueue.inTurn(content.id, () => saveProject(content, null))
 }
-// Called when another document opens, so the timer of the previous one cannot
-// fire for it.
-export function cancelAutosave() {
-  clearTimeout(autosaveTimer)
-}
+// Packs a project that is not saved from an open document.
+export const packInPlace = (data: DrawingDocument, preview?: string) =>
+  savePreparation.run(() => pack(data, preview))
 
-export function documentChanged() {
+export function documentChanged(editor: EngineDocument) {
   revision.value++
-  dirty.value = true
-  saveProgress.value = 'Unsaved'
-  cancelAutosave()
-  if (!autosaveEnabled.value) return
-  const session = engine.value?.session()
-  autosaveTimer = window.setTimeout(
-    () => autosaver.save(session).catch(notify),
-    AUTOSAVE_DELAY_MS,
-  )
+  workspace.byEditor(editor)?.changed()
 }
 
-export function sessionChanged(change?: SessionChange) {
+export function sessionChanged(
+  change: SessionChange,
+  editor: EngineDocument | null,
+) {
   sessionChanges.value++
-  if (change === 'integrity' && engine.value?.integrity() === 'suspect') {
-    // The screen may show a damaged layer. Keep the saved copy, and still warn
-    // when the user leaves the page.
-    cancelAutosave()
-    dirty.value = true
-  }
+  if (change === 'integrity' && editor?.integrity === 'suspect')
+    // Keeps the saved copy, and still warns when the user leaves the page.
+    workspace.byEditor(editor)?.markDamaged()
 }
 
 watch(autosaveEnabled, (on) => {
-  if (!on) cancelAutosave()
-  else if (dirty.value) save().catch(notify)
+  for (const document of workspace.documents.value)
+    if (on) document.autosave()
+    else document.stopAutosave()
 })
 let leavingPage = false
 // The user has already decided to leave, so the browser need not ask again.
@@ -252,11 +277,14 @@ export function reloadPage() {
   location.reload()
 }
 window.addEventListener('beforeunload', (event) => {
-  if (leavingPage || (!dirty.value && !unfinishedWrites.value)) return
+  const isSafe =
+    workspace.documents.value.every(isSafeToClose) && !unfinishedWrites.value
+  if (leavingPage || isSafe) return
   event.preventDefault()
   event.returnValue = true
 })
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && dirty.value && autosaveEnabled.value)
-    save().catch(notify)
+  if (!document.hidden) return versionCheck.pageShown()
+  // Only an attempt: the browser may end the page before the saves are done.
+  for (const open of workspace.documents.value) open.autosave()
 })

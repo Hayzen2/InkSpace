@@ -1,0 +1,199 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Closing a document",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    },
+    "output": "05-close.html"
+  },
+  "lanes": [
+    {
+      "id": "main",
+      "label": "Close"
+    },
+    {
+      "id": "ask",
+      "label": "Needs a decision"
+    }
+  ],
+  "mainPath": [
+    "close",
+    "safe",
+    "auto",
+    "save",
+    "next",
+    "release"
+  ],
+  "nodes": [
+    {
+      "id": "close",
+      "lane": "main",
+      "col": 0,
+      "type": "external",
+      "label": "Close tab"
+    },
+    {
+      "id": "safe",
+      "lane": "main",
+      "col": 1,
+      "type": "frontend",
+      "label": "Safe?",
+      "sublabel": "Stored, no problem",
+      "icon": "decision"
+    },
+    {
+      "id": "auto",
+      "lane": "main",
+      "col": 2,
+      "type": "frontend",
+      "label": "Autosave on?",
+      "sublabel": "Only unsaved",
+      "icon": "decision"
+    },
+    {
+      "id": "save",
+      "lane": "main",
+      "col": 3,
+      "type": "database",
+      "label": "Save"
+    },
+    {
+      "id": "next",
+      "lane": "main",
+      "col": 4,
+      "type": "frontend",
+      "label": "Show neighbour",
+      "sublabel": "Or the library"
+    },
+    {
+      "id": "release",
+      "lane": "main",
+      "col": 5,
+      "type": "frontend",
+      "label": "Release",
+      "sublabel": "Pixels and undo"
+    },
+    {
+      "id": "stay",
+      "lane": "ask",
+      "col": 1,
+      "type": "frontend",
+      "label": "Keep drawing",
+      "sublabel": "Nothing changed"
+    },
+    {
+      "id": "ask",
+      "lane": "ask",
+      "col": 2,
+      "type": "security",
+      "label": "Ask",
+      "sublabel": "Name and reason"
+    },
+    {
+      "id": "why",
+      "lane": "ask",
+      "col": 3,
+      "type": "security",
+      "label": "Not stored",
+      "sublabel": "Say why, ask again"
+    },
+    {
+      "id": "discard",
+      "lane": "ask",
+      "col": 4,
+      "type": "security",
+      "label": "Discard",
+      "sublabel": "If unchanged since"
+    }
+  ],
+  "edges": [
+    {
+      "id": "close-safe",
+      "from": "close",
+      "to": "safe",
+      "variant": "default"
+    },
+    {
+      "id": "safe-next",
+      "from": "safe",
+      "to": "next",
+      "label": "yes",
+      "variant": "emphasis",
+      "fromSide": "top",
+      "toSide": "top",
+      "route": "up-channel"
+    },
+    {
+      "id": "safe-auto",
+      "from": "safe",
+      "to": "auto",
+      "label": "no",
+      "variant": "default"
+    },
+    {
+      "id": "auto-save",
+      "from": "auto",
+      "to": "save",
+      "label": "yes",
+      "variant": "emphasis"
+    },
+    {
+      "id": "save-next",
+      "from": "save",
+      "to": "next",
+      "label": "stored",
+      "variant": "emphasis"
+    },
+    {
+      "id": "next-release",
+      "from": "next",
+      "to": "release",
+      "variant": "default"
+    },
+    {
+      "id": "auto-ask",
+      "from": "auto",
+      "to": "ask",
+      "label": "no",
+      "variant": "default"
+    },
+    {
+      "id": "ask-save",
+      "from": "ask",
+      "to": "save",
+      "label": "save",
+      "variant": "default"
+    },
+    {
+      "id": "save-why",
+      "from": "save",
+      "to": "why",
+      "label": "no",
+      "variant": "security"
+    },
+    {
+      "id": "ask-stay",
+      "from": "ask",
+      "to": "stay",
+      "label": "cancel",
+      "variant": "default"
+    },
+    {
+      "id": "why-discard",
+      "from": "why",
+      "to": "discard",
+      "label": "discard",
+      "variant": "security"
+    },
+    {
+      "id": "discard-next",
+      "from": "discard",
+      "to": "next",
+      "variant": "default"
+    }
+  ]
+}

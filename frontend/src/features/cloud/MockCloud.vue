@@ -3,15 +3,14 @@ import { onUnmounted, ref } from 'vue'
 import { storage } from '../../persistence/project-storage'
 import { services, type BackendStatus } from '../../services'
 import { answerInTime } from '../../session/storage-answer'
-import {
-  cloudStatus,
-  dirty,
-  documentMeta,
-  runExclusive,
-  save,
-} from '../../session/studio-session'
+import { runExclusive } from '../../session/studio-session'
+import type { WorkspaceDocument } from '../../session/workspace-document'
 
-defineProps<{ account: string; offline: boolean }>()
+const props = defineProps<{
+  document: WorkspaceDocument
+  account: string
+  offline: boolean
+}>()
 const emit = defineEmits<{ signIn: [] }>()
 
 const backendMessages = {
@@ -37,12 +36,15 @@ function upload(replace = false) {
   void runExclusive(() => answerInTime(send(replace), () => {}))
 }
 async function send(replace: boolean) {
-  await save()
-  if (dirty.value) throw new Error('Save this project before uploading it.')
-  const stored = await storage.read(documentMeta.value!.id)
+  const { document } = props
+  await document.save()
+  if (document.dirty) throw new Error('Save this project before uploading it.')
+  const { binding } = document
+  const stored = await storage.read(binding.projectId)
   if (!stored) throw new Error('Save this project before uploading it.')
   const upload = { ...stored.entry, file: stored.file }
-  cloudStatus.value = 'Mock · ' + (await services.sync.upload(upload, replace))
+  const status = await services.sync.upload(upload, replace)
+  if (document.binding === binding) document.cloudStatus = 'Mock · ' + status
 }
 </script>
 
@@ -51,7 +53,7 @@ async function send(replace: boolean) {
     Session preview only. Uploads disappear on sign-out or reload. No remote
     backup.
   </p>
-  <p>{{ cloudStatus }} {{ offline ? '· Offline' : '' }}</p>
+  <p>{{ document.cloudStatus }} {{ offline ? '· Offline' : '' }}</p>
   <p data-backend-status style="display: grid">
     <span role="status" style="grid-area: 1 / 1">{{
       backendMessages[backend]
@@ -66,7 +68,10 @@ async function send(replace: boolean) {
     >
   </p>
   <button v-if="!account" @click="emit('signIn')">Sign in to demo</button
-  ><button v-else-if="cloudStatus.includes('Conflict')" @click="upload(true)">
+  ><button
+    v-else-if="document.cloudStatus.includes('Conflict')"
+    @click="upload(true)"
+  >
     Replace mock copy</button
   ><button v-else @click="upload()">Simulate upload</button>
 </template>

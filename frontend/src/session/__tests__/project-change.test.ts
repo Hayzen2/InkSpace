@@ -35,6 +35,7 @@ const steps = {
 }
 const late = vi.fn()
 const moved = vi.fn()
+const endTurn = vi.fn()
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -50,9 +51,10 @@ beforeEach(() => {
   steps.store.mockReset().mockImplementation(() => store.promise)
   late.mockReset()
   moved.mockReset()
+  endTurn.mockReset()
   changes = createProjectChanges({
     news: createProjectNews(),
-    flush: () => flush.promise,
+    takeTurn: () => flush.promise.then(() => endTurn),
     moveEarlier,
     moved,
   })
@@ -354,5 +356,36 @@ describe('storing without an answer', () => {
     expect(changes.isLocked('a')).toBe(false)
     expect(late.mock.calls).toEqual([[report]])
     expect(steps.store).toHaveBeenCalledOnce()
+  })
+})
+
+describe('the turn among the saves of the project', () => {
+  it('lasts until the write has its answer, also when the user no longer waits', async () => {
+    const { said } = run()
+    await toStoring()
+    await wait(LIMIT)
+    expect(said()).toContain('does not know yet')
+    expect(endTurn).not.toHaveBeenCalled()
+    store.answer('stored')
+    await wait()
+    expect(endTurn).toHaveBeenCalledOnce()
+  })
+
+  it('ends with a change that stored nothing', async () => {
+    run()
+    flush.answer()
+    check.answer({ result: 'refused' })
+    await wait()
+    expect(endTurn).toHaveBeenCalledOnce()
+  })
+
+  it('is given back when it comes after the change was cancelled', async () => {
+    const { change } = run()
+    change.cancel()
+    await wait()
+    flush.answer()
+    await wait()
+    expect(steps.check).not.toHaveBeenCalled()
+    expect(endTurn).toHaveBeenCalledOnce()
   })
 })

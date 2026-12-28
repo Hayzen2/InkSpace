@@ -100,6 +100,7 @@ Pure logic changes with Vitest coverage, and backend-only or Rust-only changes, 
 | Saved canvas presets: storage, several tabs, moving earlier presets, storage failures | `presets` |
 | Studio menu commands, document tabs, closing documents | `controls` |
 | Dropdowns, comboboxes, listboxes | `dropdown` |
+| Moving the keyboard focus after a click, on every page | `keyboard-focus` on all browsers |
 | Drawing, erasing, undo/redo, layers, viewport, export, local recovery, library, account states, mobile drawer, theme | `studio` |
 | Storage failures, motion, pinch/touch navigation | `recovery` |
 | Library and gallery layout stability | `stability` |
@@ -111,6 +112,9 @@ Pure logic changes with Vitest coverage, and backend-only or Rust-only changes, 
 | Rename, duplicate and delete: silent storage, cancelling, names, copies, two tabs at once | `library-actions` |
 | Library that follows other tabs, answers that arrive late, message channel | `library-tabs` |
 | Conflict, leave, import, large-project and project information dialogs, library notices | `project-dialogs` |
+| Several open documents: switching, what each keeps, tabs, menu list, shared memory limit | `workspace` |
+| Closing documents, the questions about unsaved work, reloading, the browser's warning | `workspace-closing` |
+| Several open documents and storage: order of saves, late answers, changes from other tabs, copies, downloads | `workspace-storage` |
 | Engine rendering or memory performance | the opt-in `tests/perf` workloads (one worker) |
 | Any visible layout change | `visual` (chromium only) |
 
