@@ -331,7 +331,6 @@ test('keeping a document asks about the next one, and both keep their strokes', 
   await switchTo(p, 'A')
   await showsPicture(p, strokesOfA)
   await switchTo(p, 'B')
-  // Leaves the question that switching to a changed project can ask.
   await showsPicture(p, strokesOfB)
   // Neither answer stored or deleted anything.
   const after = await storedProjects(tool)

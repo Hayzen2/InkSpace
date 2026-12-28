@@ -1,7 +1,5 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
-
-const button = (scope: Page | Locator, name: string) =>
-  scope.getByRole('button', { name, exact: true })
+import { expect, test, type Locator } from '@playwright/test'
+import { button, draw } from './test-support/studio-actions'
 
 // Not every browser focuses a button that is clicked.
 async function clickAndFocus(control: Locator) {
@@ -45,6 +43,18 @@ test.describe('after a click on a button, Shift+Tab goes back', () => {
     await p.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
     await expect(opener).toBeFocused()
+  })
+
+  test('from a button that its click disabled', async ({ page: p }) => {
+    await p.goto('/')
+    await button(p, 'New canvas').click()
+    await button(p, 'Create canvas').click()
+    await draw(p)
+    const undo = p.getByTitle('Undo', { exact: true })
+    await undo.click()
+    await expect(undo).toBeDisabled()
+    await p.keyboard.press('Shift+Tab')
+    await expect(p.getByTitle('New canvas', { exact: true })).toBeFocused()
   })
 
   test('through the document tabs', async ({ page: p }) => {
