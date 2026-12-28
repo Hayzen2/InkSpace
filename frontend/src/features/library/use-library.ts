@@ -42,8 +42,9 @@ export function useLibrary(account: () => string, shown: () => boolean) {
   const newer = ref(false)
   // Whether every local project is known. Until then the library is never called empty.
   const complete = ref(false)
-  // Whether something changed that was not read yet. An empty list may then be wrong.
-  const missed = ref(false)
+  // Whether a project changed since the list was read. An empty list may then be wrong,
+  // because reading that project alone can fail or take long.
+  const changedSinceList = ref(false)
   const blocked = ref(false)
   const slow = ref(false)
 
@@ -53,7 +54,8 @@ export function useLibrary(account: () => string, shown: () => boolean) {
     ...cloud.value,
   ])
   const wait = computed<LibraryWait | null>(() => {
-    const known = complete.value && !(missed.value && !stored.value.length)
+    const known =
+      complete.value && !(changedSinceList.value && !stored.value.length)
     if (known || storageError.value) return null
     return blocked.value ? 'blocked' : slow.value ? 'slow' : 'opening'
   })
@@ -66,6 +68,9 @@ export function useLibrary(account: () => string, shown: () => boolean) {
     const others = stored.value.filter((item) => item.id !== id)
     stored.value = entry ? [localItem(entry), ...others].sort(byNewest) : others
     if (entry) stuck.value = stuck.value.filter((item) => item.id !== id)
+    // The project that is still unread may be the only one left.
+    if (changedSinceList.value && !stored.value.length && isShown() && !listing)
+      void refreshLocal()
   }
   // For a result of this tab or a single read, requested at `mark`.
   function applyAnswer(id: string, entry: ProjectEntry | null, mark: number) {
@@ -87,12 +92,11 @@ export function useLibrary(account: () => string, shown: () => boolean) {
   let reader = 0
   let reading = false
   function readAgain(id: string) {
-    const empty = !stored.value.length
-    if (!isShown() || empty) missed.value = true
+    changedSinceList.value = true
     // Every visit reads the whole list, so a hidden library needs nothing else.
     if (!isShown()) return
     // Unlike a single read, reading the list also explains slow storage and failures.
-    if (empty) return void refreshLocal()
+    if (!stored.value.length) return void refreshLocal()
     waiting.add(id)
     if (!reading && !listing) void readWaiting()
   }
@@ -101,11 +105,7 @@ export function useLibrary(account: () => string, shown: () => boolean) {
     reading = true
     try {
       for (const id of waiting) {
-        if (own !== reader) break
-        if (!isShown()) {
-          missed.value = true
-          break
-        }
+        if (own !== reader || !isShown()) break
         // Taken out first: a message during the read must cause another one.
         waiting.delete(id)
         const mark = projectNews.start()
@@ -190,7 +190,7 @@ export function useLibrary(account: () => string, shown: () => boolean) {
       ...entries.filter((entry) => !outdated.includes(entry.id)).map(localItem),
       ...stored.value.filter((item) => outdated.includes(item.id)),
     ].sort(byNewest)
-    missed.value = false
+    changedSinceList.value = false
     outdated.forEach(readAgain)
     return true
   }

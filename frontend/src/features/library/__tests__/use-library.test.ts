@@ -104,6 +104,10 @@ async function openEmptyLibrary() {
         await settled()
       }
     },
+    async deleteHere(id: string) {
+      library.applyDeletion(id)
+      await settled()
+    },
   }
   await t.visit()
   await t.answer('list', [])
@@ -193,5 +197,41 @@ describe('a library with projects', () => {
     await t.answer('list', [project('a')])
     await t.answer('entry', project('b'))
     expect(t.titles().sort()).toEqual(['a', 'b'])
+  })
+
+  describe('is not called empty when its last project goes and another was not read', () => {
+    it('because the storage went silent between the two reads', async () => {
+      await t.changeElsewhere('a')
+      await t.changeElsewhere('b')
+      await t.answer('entry', null)
+      expect(t.says()).toBe('opening')
+      await t.answer('list', [project('b')])
+      expect(t.titles()).toEqual(['b'])
+    })
+
+    it('because its read failed', async () => {
+      await t.changeElsewhere('b')
+      await t.answer('entry', new Error('Unreadable'))
+      await t.deleteHere('a')
+      expect(t.says()).toBe('opening')
+      await t.answer('list', [project('b')])
+      expect(t.titles()).toEqual(['b'])
+    })
+
+    it('because the list is still being read', async () => {
+      await t.changeElsewhere('b')
+      await t.answer('entry', new Error('Unreadable'))
+      await t.visit()
+      await t.deleteHere('a')
+      expect(t.says()).toBe('opening')
+      // The list was read before the deletion.
+      await t.answer('list', [project('a'), project('b')])
+      expect(t.titles()).toEqual(['b'])
+    })
+  })
+
+  it('is empty at once when its last project is deleted and nothing is unread', async () => {
+    await t.deleteHere('a')
+    expect(t.says()).toBe('empty')
   })
 })
