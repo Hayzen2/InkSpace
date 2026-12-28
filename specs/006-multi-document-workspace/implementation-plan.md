@@ -37,8 +37,8 @@
 | G4 Start | Authorized on 2026-12-27 | Explicit authorization to implement on that same branch |
 | G5 Local | Reached on 2026-12-27 | All tasks done, all local checks pass and are logged |
 | G6 Publish code | Authorized with conditions on 2026-12-27, made exact on 2026-12-28 | Authorization to push and to dispatch CI. A pull request is not included |
-| G7 Branch CI | Passed on 2026-12-28 for `7773232` | CI and the dispatched full-stack run pass on the commit to be merged |
-| G8 Merge | T13 | Separate approval |
+| G7 Branch CI | Passed on 2026-12-28 for `88b688f` | CI and the dispatched full-stack run pass on the commit to be merged |
+| G8 Merge | Authorized with conditions on 2026-12-28 | Separate approval |
 | G9 After merge | T13 | CI on `main` passes, including the stack job. Only then is F006 marked complete |
 
 A change to code, tests or configuration after G5 or G7 makes their evidence outdated. The checks it can affect are run again, and CI runs again on the new commit.
@@ -328,7 +328,7 @@ T02 to T05 do not change what the user sees: until T06, the app closes the previ
 - [ ] Open a pull request, with separate authorization.
 - [ ] After G7 and G8: merge. Check CI on `main`.
 - [ ] After G9: mark F006 complete in `docs/tasks.md` and publish with separate approval.
-- [ ] Report the result of AC-66 and ask whether the *Resize canvas* note under F007 may be removed. Without a passed test and an approval, it stays.
+- [x] Report the result of AC-66 and ask whether the *Resize canvas* note under F007 may be removed. Without a passed test and an approval, it stays.
 
 **Verification steps:** CI on the merged commit, including the stack job.
 

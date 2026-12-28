@@ -10,7 +10,9 @@ Windows 11 Home, 16 GB RAM, Node 22, Playwright 1.66.0 with at most two workers.
 
 G4 was given on 2026-12-27 in a separate chat: implementation and local commits on `feat/006-multi-document-workspace`. Pushing, a pull request, dispatching CI and merging were excluded.
 
-G6 was given on 2026-12-27 with conditions: once the second review has passed and all mandatory local checks are green, the branch may be pushed and CI with the full-stack job may be dispatched. On 2026-12-28 the conditions were made exact: the six WebKit failures and both cases of the empty library must be fixed first, although `main` has the first ones too. The time limits on the slow Windows machine are accepted as long as the same tests pass on Linux with the versions of CI. The correction of design §8 (a second question waits for the first one) is approved. A pull request, the merge and the completion entry in `docs/tasks.md` are still excluded.
+G6 was given on 2026-12-27 with conditions: once the second review has passed and all mandatory local checks are green, the branch may be pushed and CI with the full-stack job may be dispatched. On 2026-12-28 the conditions were made exact: the six WebKit failures and both cases of the empty library must be fixed first, although `main` has the first ones too. The time limits on the slow Windows machine are accepted as long as the same tests pass on Linux with the versions of CI. The correction of design §8 (a second question waits for the first one) is approved. A pull request, the merge and the completion entry in `docs/tasks.md` were excluded.
+
+G8 was given on 2026-12-28 with conditions: a complete Firefox run, a review of the focus correction, of the library and of the fixed waits, and all 88 criteria. It covers the pull request, the merge through it, and the completion entry once CI on `main` has passed.
 
 ## T01 — Baseline (2026-12-27, application code of `c73275d`)
 
@@ -295,8 +297,6 @@ The application code is that of `e3c6ac2`; the later commits hold tests, screens
 ## Known limitations
 
 - After a change of another tab, deleting the last project shows "Opening library…" until the list was read again, and only then the empty library. The app cannot know earlier that nothing is left.
-- Until the first save of a drawing is confirmed, a visit to an empty library with silent storage calls it empty. The project is not known to be stored then. It stays open under *Studio*.
-- Many quick changes of another tab make an empty library read its list once for each of them.
 - Two deliberate, quick clicks on *Close* at the same place close one tab.
 
 ## Local checks after the corrections (2026-12-28)
@@ -422,12 +422,72 @@ In both runs: 829 unit tests, 406 browser tests in Chromium with the screenshots
 
 **Rust brush.** The stack job built the WASM brush from source, started all services in Docker and passed all 7 tests in Chromium. They check that the page draws with *Rust / WASM*, that strokes in two documents of different size stay in their own, and how damaged brush memory is handled. The e2e job has no WASM build, so its drawing tests cover the Canvas 2D brush.
 
+## Final verification before the merge (2026-12-28)
+
+Code: `88b688f`. Clean container of the CI image, Node 22.23.4, Playwright 1.66.0, at most two workers, one suite at a time.
+
+### Firefox
+
+The timeouts had causes in the tests. No fault of the app was found.
+
+| What was seen | Cause | Correction |
+|---|---|---|
+| Copies of *Samples* and *Mock cloud* use up 60 s, also on `main` | The helper that reads stored files sent every byte as a number of its own. In Firefox this took 9 to 18 s of about 20 s | It sends base64 now. The test compares the same bytes. Ten runs took 5 to 11 s, before 14 to 48 s in eight runs |
+| `foundation`, *the dialog does not move or resize*, failed once in the first complete run | The test answered the request 22 ms before it arrived (seen in the trace), so nothing answered it. With a handler that is 300 ms late it always failed, in Chromium too | The test waits for the request. It passes with the late handler |
+
+This replaces the explanation under *Copies of large pictures that run out of time*: opening the copy was not the slow step in these runs. The limits, the assertions and the number of attempts are unchanged.
+
+The copy tests find real faults: a copy that keeps its cloud link, that goes on after it was cancelled, that cannot be read or that is never shown makes both fail.
+
+The single failure of `project-files` (*unknown information opens as a copy*) did not come back. Its cause stays unknown. `docs/tasks.md` lists a stall of the first storage read in Firefox that may be the same; that is not shown.
+
+### Shift+Tab after a click
+
+`shift-tab-after-click.ts` is unchanged. It acts only on Shift+Tab, only once after a click, and only while the clicked button has the focus. So it takes the focus from no other control and undoes no change made by the app. A removed button never has the focus, and a disabled one cannot get it. Its two listeners live as long as the page and hold the button weakly. There is no check for a browser in it.
+
+Two tests are new: the focus was moved after the click, and the clicked button was removed. With the call removed, all six *interaction states* and three `keyboard-focus` tests fail in WebKit. With it, both specs pass in all three browsers.
+
+### Library
+
+- **Unsaved drawing.** With an open drawing whose first save was not confirmed, or whose project another tab deleted, the empty library said "Your first canvas awaits". It now says "Your drawing is not saved. It is still open in the studio." Three browser tests cover a silent save, automatic saving turned off, and the deletion. They failed before.
+- **Many changes of another tab.** An empty library started one list read for each, all at once: four changes, four reads. It now reads once and then once more for all of them. The unit test failed before.
+
+Late answers, deletions and titles were checked by the reviewer with 60,000 random orders of events against the library: no deleted project came back, nothing was forgotten, and at most 11 answers were needed to come to rest.
+
+### Fixed waits in the new tests
+
+Five of the six are gone. The tests now wait until the timers of the page have run, the held images have loaded and the next frames are done. Each was checked with a fault put in on purpose, and each finds it.
+
+One stays: *a slow project can be left for an open one* watches for 500 ms that nothing opens, because a stopped opening leaves nothing to wait for. **This test had been blind:** its helper let the database transaction end, so the held read always failed and the test passed even if a stale opening went on. The helper now keeps the transaction open, and the test finds that fault.
+
+### Independent review
+
+A new agent reviewed the corrections. Verdict **pass**, nothing critical or important. Of three minor findings, two were corrected: the message for a project deleted elsewhere, and a focus test that expected too little. The third stays: with automatic saving off, an untouched canvas also counts as not saved, which is true. The reviewer ran no browser.
+
+### Results
+
+| Check | Commit | Result |
+|---|---|---|
+| Firefox, complete | `7523e29` | 395 passed, **1 failed** (the request above), 1 skipped |
+| Firefox, complete, after the correction | `88b688f` | **396 passed**, 1 skipped |
+| WebKit, complete | `7523e29` | 396 passed, 1 skipped |
+| Chromium with the screenshots, complete | `7523e29` | 411 passed |
+| `foundation` in all three browsers | `88b688f` | passed. It is the only file changed after `7523e29` |
+| Unit tests | `7523e29` | 830 passed. A run before had two failures in `workspace`, seeds 2 and 3. Their message was not kept. The seeds are fixed, and the tests passed in the next four runs, in about 1 s of the 5 s allowed |
+| Lint, format, type check, build | `7523e29` | passed |
+| CI: [52274471953](https://github.com/Hayzen2/InkSpace/actions/runs/52274471953), push | `88b688f` | passed: 830 unit, 411 browser, 5 Rust, 78 + 27 backend tests |
+| CI with the full stack: [52274472467](https://github.com/Hayzen2/InkSpace/actions/runs/52274472467) | `88b688f` | passed: the same, and 7 of 7 against Docker with the Rust brush |
+
+The skipped test checks accessibility with a tool that runs in Chromium only, where it passes. `compat` and `earlier-builds` were not repeated: reading, writing and the database are the same as in their last run.
+
+**Acceptance criteria.** AC-01 to AC-88 are met by the tests listed above, on this code. AC-88 only asks that the times are recorded. The exceptions accepted earlier stay: time limits on the slow Windows machine.
+
 ## Follow-up of *Resize canvas* (F007)
 
-AC-66 passed in all three browsers: with a failing, a silent and a refused save, no question appears and the resized copy opens. After a refusal for memory, the form keeps its values. The note in the backlog stays until its removal is approved.
+AC-66 passed in all three browsers: with a failing, a silent and a refused save, no question appears and the resized copy opens. After a refusal for memory, the form keeps its values. It passed again on `88b688f`. The removal of the note under F007 in the backlog was approved on 2026-12-28, and only the note was removed.
 
 ## Open
 
-G8 and G9: merge, CI on `main`, and the completion entry in `docs/tasks.md`. A pull request, the merge and the entry each need their own authorization.
+G9: CI on `main` and the completion entry in `docs/tasks.md`.
 
 Not run, and not claimed as passed: the timing comparison and the workloads W3 to W5 (F029). Deferred: a limit for undo memory (F014), calibration of the budget and suspending documents (F029).

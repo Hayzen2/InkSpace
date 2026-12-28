@@ -470,6 +470,8 @@ Not done: releasing by time or pressure, shortening undo steps, reloading from s
 - `openIds` is computed from the workspace.
 - `goTo('Library')` and Home no longer ask. They end a stroke, request a save of the active document as in §9.2 and change the page. `Workspace.vue` stays hidden as today. The engine keeps its documents and draws nothing.
 - The header shows *Studio* while the workspace is not empty.
+- An empty library is only called empty when nothing is missing in it. With an open drawing whose first save is not confirmed, or whose project was deleted elsewhere, it says "Your drawing is not saved. It is still open in the studio."
+- Changes of other tabs that arrive while the list is read cause one more read together, not one each.
 - Rename and delete: §9.4, §9.5. Both replace the "wait for saves, then act" of today with a turn in the queue. The steps and cancelling of `project-change.ts` stay.
 - Rename, duplicate or opening may find out that a project is gone. Until now this removed the tab. Now the document is marked.
 - *Duplicate* and *Export* still read storage. The dialog gets one more sentence when the open document has other content.
