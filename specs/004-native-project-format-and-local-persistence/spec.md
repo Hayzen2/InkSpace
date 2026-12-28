@@ -41,16 +41,16 @@ The preset database `inkspace-presets` has its own version and guard from F003 a
 
 | Area | Where |
 |---|---|
-| `.inkproj`: a ZIP with one `project.json`; layers as lossless PNG data URLs | [`project-archive.ts`](../../frontend/src/persistence/project-archive.ts), [`drawing-document.ts`](../../frontend/src/editor/document/drawing-document.ts) |
+| `.inkproj`: a ZIP with one `project.json`; layers as lossless PNG data URLs | [`project-archive.ts`](../../frontend/src/persistence/project-files/project-archive.ts), [`drawing-document.ts`](../../frontend/src/editor/document/drawing-document.ts) |
 | Saved: id, optional cloud id, title, size, DPI, background; per layer: id, order, name, visibility, opacity, lock, blend mode, pixels | [`document-conversion.ts`](../../frontend/src/editor/engine/document-conversion.ts) |
 | Unchanged layers keep their exact PNG through open and save | [`layer-image.ts`](../../frontend/src/editor/raster/layer-image.ts) |
 | Validation of version, size, DPI, background, layer count and properties, duplicate layer ids | `validateDocument`, compared with a frozen copy in tests |
 | Limits on archive size (25 MiB) and unpacked size (100 MiB) | `project-archive.ts` |
-| Imports get a new project id and lose any cloud link, so they never replace a project | [`use-documents.ts`](../../frontend/src/app/use-documents.ts) |
+| Imports get a new project id and lose any cloud link, so they never replace a project | [`use-documents.ts`](../../frontend/src/app/composables/use-documents.ts) |
 | Atomic document replacement, memory budget, over-budget question, release on failure | [`drawing-engine.ts`](../../frontend/src/editor/engine/drawing-engine.ts) |
-| Save order per project within one tab; results apply only to the same session and revision | [`save-queue.ts`](../../frontend/src/session/save-queue.ts), [`autosave.ts`](../../frontend/src/session/autosave.ts) |
+| Save order per project within one tab; results apply only to the same session and revision | [`save-queue.ts`](../../frontend/src/session/saving/save-queue.ts), [`autosave.ts`](../../frontend/src/session/saving/autosave.ts) |
 | A failed save keeps the document open, unsaved and exportable; saving pauses while the document may be damaged | `autosave.ts`, [`studio-session.ts`](../../frontend/src/session/studio-session.ts) |
-| A record is replaced in one transaction, so an interrupted save keeps the previous one | [`project-storage.ts`](../../frontend/src/persistence/project-storage.ts) |
+| A record is replaced in one transaction, so an interrupted save keeps the previous one | [`project-storage.ts`](../../frontend/src/persistence/storage/project-storage.ts) |
 | Records hold the file as an array buffer; older records with a Blob are still read | `project-storage.ts` |
 | Compatibility fixture, frozen validator, and a two-build browser test | [`fixtures/`](../../frontend/src/editor/fixtures), [`compat.spec.ts`](../../frontend/tests/compat.spec.ts) |
 

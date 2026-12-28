@@ -35,11 +35,11 @@ Objectives:
 | Layers and metadata, separate from the renderer | [`document-state.ts`](../../frontend/src/editor/document/document-state.ts) | Complete, can exist several times |
 | Counted rasters with one budget | [`raster-factory.ts`](../../frontend/src/editor/raster/raster-factory.ts), [`memory-budget.ts`](../../frontend/src/editor/raster/memory-budget.ts) | Complete. Already counts everything one factory made |
 | Showing another document without a blank frame | [`renderer.ts`](../../frontend/src/editor/rendering/renderer.ts), `attach` | Complete |
-| Latest request wins, cancelling | [`open-requests.ts`](../../frontend/src/session/open-requests.ts) | Complete |
-| Write order per project | [`save-queue.ts`](../../frontend/src/session/save-queue.ts) | Complete, already for several projects |
-| Link between a document and its stored revision | [`document-binding.ts`](../../frontend/src/session/document-binding.ts) | Complete, one object per opened document |
-| Autosave, copy after a conflict, thumbnail repair | [`autosave.ts`](../../frontend/src/session/autosave.ts), [`save-as-copy.ts`](../../frontend/src/session/save-as-copy.ts), [`thumbnail-repair.ts`](../../frontend/src/session/thumbnail-repair.ts) | Complete. They get their document from outside |
-| The question before unsaved work is lost | [`leave-document.ts`](../../frontend/src/session/leave-document.ts) | Complete, for the one open document |
+| Latest request wins, cancelling | [`open-requests.ts`](../../frontend/src/session/documents/open-requests.ts) | Complete |
+| Write order per project | [`save-queue.ts`](../../frontend/src/session/saving/save-queue.ts) | Complete, already for several projects |
+| Link between a document and its stored revision | [`document-binding.ts`](../../frontend/src/session/documents/document-binding.ts) | Complete, one object per opened document |
+| Autosave, copy after a conflict, thumbnail repair | [`autosave.ts`](../../frontend/src/session/saving/autosave.ts), [`save-as-copy.ts`](../../frontend/src/session/saving/save-as-copy.ts), [`thumbnail-repair.ts`](../../frontend/src/session/saving/thumbnail-repair.ts) | Complete. They get their document from outside |
+| The question before unsaved work is lost | [`leave-document.ts`](../../frontend/src/session/documents/leave-document.ts) | Complete, for the one open document |
 | Brush, Rust/WASM and Canvas 2D | [`wasm-brush.ts`](../../frontend/src/editor/brush/wasm-brush.ts), [`canvas-brush.ts`](../../frontend/src/editor/brush/canvas-brush.ts) | Complete. Keeps no document state |
 
 **Simulated:** the tabs themselves. `use-documents.ts` holds a list of ids and names. Only one entry has a document behind it.

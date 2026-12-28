@@ -67,12 +67,51 @@ Keep `README.md` short: only what a newcomer needs to understand the app and sta
 - Use descriptive names and avoid unexplained abbreviations. Vue components use `PascalCase.vue`, other frontend files `kebab-case.ts`, and composables `use-….ts`.
 - Never rename stored keys, database names, serialized fields, preset IDs, API routes or WASM exports for style.
 
+### Folders inside a feature
+
+A feature with one or two files stays flat. Once it mixes several kinds of files, sort them by what they do:
+
+| Folder | Holds |
+|---|---|
+| `components/` | Vue components: layout and events. Rules and longer state logic go into the folders below. |
+| `composables/` | `use-….ts` files: reactive state, lifecycle, and the link to the session. |
+| `domain/` | Rules and calculations. No Vue, no storage, no session. |
+| `stores/` | State that outlives the components that show it. |
+| `services/` | Storage or network access that only this feature needs. |
+| `styles/` | The stylesheets of the feature. |
+
+- Use only the folders a feature needs. A part with its own name, such as `presets/`, can be a folder of its own that keeps its rules and storage together.
+- Go at most one level deeper than these folders, as in `components/panels/`.
+- `session/`, `persistence/` and `editor/` are sorted by topic instead, such as `session/saving/`. Keep the one file that ties an area together at its root.
+- A file that belongs to no folder, such as one that connects a feature to another area, can stay at the root of the feature.
+- Every folder has its own `__tests__/`, and a test is named after the file it checks.
+
+### Dependencies
+
+- `app/` puts everything together and may import from any area. Nothing imports from `app/` except `main.ts`.
+- Features don't import from each other. What two features need goes to `session/` or `shared/`; what combines them goes to `app/`.
+- Components never change stored projects or raster buffers themselves. They go through `session/` and the engine.
+- `persistence/storage/` may use `persistence/project-files/`, never the other way round. `persistence/` doesn't import from `session/`, `features/` or `app/`.
+- Each piece of state has one owner. Don't copy it into a second store to make imports shorter.
+- No import cycles at runtime. Type-only imports may point both ways between two closely related files.
+
+### Styles
+
+- Put a stylesheet with the feature it belongs to. `styles/` holds the theme, base elements, page frame, dialogs and messages that all pages share.
+- `styles/app.css` lists the global stylesheets. Their order decides which rule wins, so add a new one on purpose and don't sort the list.
+
+### When you add a file
+
+- Look at the whole folder first. If the new file makes it hard to see what belongs together, sort the folder in a commit of its own before you add to it. Don't wait until it is cluttered.
+- There is no fixed limit for files in a folder or lines in a file. Judge by whether a newcomer finds the right file by its name.
+- Update `docs/codebase-map.md` when a folder is added, moved or removed.
+
 ## Feature work
 
 - **Specifications and code are separate steps.** Approval of a specification doesn't approve the implementation. Write no code, and create no feature branch, until the user explicitly asks for it. Pushing and merging each need their own approval.
 - Read the related files first and reuse what exists.
 - Update imports, tests, docs and diagrams in the same change that moves or changes code.
-- Before calling a feature complete, review its names, comments, file sizes and folder placement.
+- Before calling a feature complete, review its names, comments, file sizes and folder placement, and check every folder it touched against the rules in *Code organization*.
 - Don't mix large unrelated refactors into feature work. Suggest them separately.
 
 ## Playwright: max 2 workers
