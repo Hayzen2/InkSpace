@@ -1,4 +1,3 @@
-import { reactive } from 'vue'
 import type { Item } from '../../../services'
 import { shownTitle } from '../../../shared/shown-title'
 import { comparable } from './project-title'
@@ -14,14 +13,6 @@ export interface LibraryView {
   query: string
   order: Order
 }
-
-// Kept while the user visits other pages, until the page is reloaded.
-export const libraryView = reactive<LibraryView & { list: boolean }>({
-  filter: 'Recent',
-  query: '',
-  order: 'newest',
-  list: false,
-})
 
 type Compare = (a: Item, b: Item) => number
 

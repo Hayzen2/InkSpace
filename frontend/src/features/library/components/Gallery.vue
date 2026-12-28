@@ -16,12 +16,8 @@ import {
 } from 'lucide-vue-next'
 import { samples } from '../../../services/sample-artworks'
 import type { Item } from '../../../services'
-import {
-  FILTERS,
-  findProjects,
-  libraryView,
-  ORDERS,
-} from '../domain/library-view'
+import { FILTERS, findProjects, ORDERS } from '../domain/library-view'
+import { libraryView } from '../stores/library-view-state'
 import { shownTitle } from '../../../shared/shown-title'
 import ProjectThumbnail from './ProjectThumbnail.vue'
 import type { LibraryWait } from '../composables/use-library'
