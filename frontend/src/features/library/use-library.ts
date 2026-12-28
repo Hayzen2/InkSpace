@@ -42,6 +42,8 @@ export function useLibrary(account: () => string, shown: () => boolean) {
   const newer = ref(false)
   // Whether every local project is known. Until then the library is never called empty.
   const complete = ref(false)
+  // Whether something changed that was not read yet. An empty list may then be wrong.
+  const missed = ref(false)
   const blocked = ref(false)
   const slow = ref(false)
 
@@ -51,7 +53,8 @@ export function useLibrary(account: () => string, shown: () => boolean) {
     ...cloud.value,
   ])
   const wait = computed<LibraryWait | null>(() => {
-    if (complete.value || storageError.value) return null
+    const known = complete.value && !(missed.value && !stored.value.length)
+    if (known || storageError.value) return null
     return blocked.value ? 'blocked' : slow.value ? 'slow' : 'opening'
   })
   const error = computed(() => storageError.value || cloudError.value)
@@ -84,8 +87,12 @@ export function useLibrary(account: () => string, shown: () => boolean) {
   let reader = 0
   let reading = false
   function readAgain(id: string) {
+    const empty = !stored.value.length
+    if (!isShown() || empty) missed.value = true
     // Every visit reads the whole list, so a hidden library needs nothing else.
     if (!isShown()) return
+    // Unlike a single read, reading the list also explains slow storage and failures.
+    if (empty) return void refreshLocal()
     waiting.add(id)
     if (!reading && !listing) void readWaiting()
   }
@@ -94,7 +101,11 @@ export function useLibrary(account: () => string, shown: () => boolean) {
     reading = true
     try {
       for (const id of waiting) {
-        if (own !== reader || !isShown()) break
+        if (own !== reader) break
+        if (!isShown()) {
+          missed.value = true
+          break
+        }
         // Taken out first: a message during the read must cause another one.
         waiting.delete(id)
         const mark = projectNews.start()
@@ -179,6 +190,7 @@ export function useLibrary(account: () => string, shown: () => boolean) {
       ...entries.filter((entry) => !outdated.includes(entry.id)).map(localItem),
       ...stored.value.filter((item) => outdated.includes(item.id)),
     ].sort(byNewest)
+    missed.value = false
     outdated.forEach(readAgain)
     return true
   }

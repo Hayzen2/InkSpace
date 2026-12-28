@@ -5,7 +5,7 @@ import {
   archiveOf,
   pngUrl,
 } from '../src/persistence/test-support/project-samples'
-import { holdImage } from './test-support/library-probes'
+import { holdImage, holdNextRead } from './test-support/library-probes'
 import { notSavedQuestion } from './test-support/open-documents'
 import {
   createEarlierDatabase,
@@ -1004,12 +1004,50 @@ test.describe('storage problems', () => {
     expect(await storedProjects(tool)).toHaveLength(2)
   })
 
+  test('a project stored while the list was read is not forgotten', async ({
+    page: p,
+    context,
+  }) => {
+    await openLibrary(p)
+    await expect(p.getByText('Your first canvas awaits')).toBeVisible()
+    const tool = await outside(context)
+    const list = await holdNextRead(p, 'entries', 'getAll')
+    await button(p, 'Home').click()
+    await list.asked()
+    // The first save is requested before the list arrives, and confirmed after it.
+    const write = await holdProjectChanges(tool, 'moved')
+    await p.evaluate(() => {
+      const { get } = IDBObjectStore.prototype
+      IDBObjectStore.prototype.get = function (key) {
+        if (this.transaction.mode === 'readwrite')
+          Object.assign(window, { writing: true })
+        return get.call(this, key)
+      }
+    })
+    await button(p, 'Start drawing').click()
+    await p.waitForFunction(() => 'writing' in window)
+    await list.release()
+    await write()
+    await isSaved(p)
+
+    const release = await holdProjectChanges(tool)
+    await menu(p, 'Library')
+    await expect(p.getByText('Opening library…')).toBeVisible()
+    await expect(p.getByText('Your first canvas awaits')).toHaveCount(0)
+    await release()
+    await expect(card(p, UNTITLED)).toBeVisible()
+  })
+
   test('newer changes are saved once when the answer arrives', async ({
     page: p,
     context,
   }) => {
     await p.clock.install()
     await startDrawing(p)
+    // The library knows the project before storage becomes silent.
+    await menu(p, 'Library')
+    await expect(card(p, UNTITLED)).toBeVisible()
+    await button(p, 'Studio').click()
     const tool = await outside(context)
     const release = await holdProjectChanges(tool)
     await draw(p)
