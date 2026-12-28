@@ -36,7 +36,7 @@
 | G3 Documentation CI | After G2 | CI passes on that commit |
 | G4 Start | Authorized on 2026-12-27 | Explicit authorization to implement on that same branch |
 | G5 Local | Reached on 2026-12-27 | All tasks done, all local checks pass and are logged |
-| G6 Publish code | T13 | Authorization to push and to dispatch CI |
+| G6 Publish code | Authorized with conditions on 2026-12-27 | Authorization to push and to dispatch CI |
 | G7 Branch CI | T13 | CI and the dispatched full-stack run pass on the commit to be merged |
 | G8 Merge | T13 | Separate approval |
 | G9 After merge | T13 | CI on `main` passes, including the stack job. Only then is F006 marked complete |

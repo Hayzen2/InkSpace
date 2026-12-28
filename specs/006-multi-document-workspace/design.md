@@ -284,7 +284,7 @@ A write that has started goes on. Its result finds a binding that is left, so no
 
 **Several reasons.** The question lists all that apply. Integrity is checked first: with possible damage, saving and copying are not offered, whatever else is wrong. Each reason has its own state, so solving one leaves the others.
 
-Only one question is open at a time. A second close request answers the first with *Keep drawing*, as today.
+Only one question is open at a time. The next one waits until it is answered. An older close whose save fails late must not put its question in place of an open one, because the answer would then count for the wrong document. A question goes away when its document closes for another reason.
 
 **Reload** uses the same questions and releases nothing:
 
@@ -496,7 +496,7 @@ New texts:
 | Changed elsewhere, no unsaved changes | "Another tab saved a newer version of “{title}” on {date}. What you see here is the earlier version with your undo steps." |
 | Changed elsewhere, unsaved | As today |
 | Open the newer version | "Open the newer version of “{title}”? Your undo steps here will be lost." With unsaved changes: "Your unsaved changes and undo steps here will be lost." |
-| Deleted elsewhere | Status "Project deleted". "“{title}” was deleted from the library. What you see here is no longer stored." |
+| Deleted elsewhere | Status "Project deleted". "“{title}” was deleted from the library. What you see here is no longer stored." With unsaved changes also "Your unsaved changes exist only here." |
 | Not enough memory | "“{title}” needs about {x} MiB of canvas memory, and {y} MiB are free. {n} documents are open. Close one or more and try again." *Show open documents* in the library |
 | Not enough memory, one document open | As today: "… Use fewer or smaller layers." |
 | Reload, one of several | "“{title}” has unsaved changes. Documents saved before stay saved if you keep drawing." |
