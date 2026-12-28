@@ -35,7 +35,7 @@ Each top-level checkbox represents one specification. The nested scope items pre
 - [x] **F005 — Project Library and Management**
   - Project Library and Management: Real local projects, thumbnails, search, rename, duplicate, delete. (Original F008)
 
-- [ ] **F006 — Multi-Document Workspace**
+- [x] **F006 — Multi-Document Workspace**
   - Multi-Document Workspace: Document tabs, switching, independent document states. (Original F009)
 
 - [ ] **F007 — Canvas Navigation and Modification**

@@ -486,8 +486,16 @@ The skipped test checks accessibility with a tool that runs in Chromium only, wh
 
 AC-66 passed in all three browsers: with a failing, a silent and a refused save, no question appears and the resized copy opens. After a refusal for memory, the form keeps its values. It passed again on `88b688f`. The removal of the note under F007 in the backlog was approved on 2026-12-28, and only the note was removed.
 
-## Open
+## Merge (2026-12-28)
 
-G9: CI on `main` and the completion entry in `docs/tasks.md`.
+| Step | Result |
+|---|---|
+| Pull request [#7](https://github.com/Hayzen2/InkSpace/pull/7), head `52af84f` | Runs [52277014326](https://github.com/Hayzen2/InkSpace/actions/runs/52277014326) and [52277065293](https://github.com/Hayzen2/InkSpace/actions/runs/52277065293) passed. The stack job does not run for pull requests |
+| Merge commit `e1362f7` | Same content as `52af84f`. `main` had not changed since the branch was made |
+| CI on `main`: [52278183301](https://github.com/Hayzen2/InkSpace/actions/runs/52278183301) | All five jobs passed: 830 unit, 411 browser, 5 Rust, 78 + 27 backend tests, and 7 of 7 against Docker with the Rust brush |
+
+F006 is complete. The branch is kept.
+
+## Open
 
 Not run, and not claimed as passed: the timing comparison and the workloads W3 to W5 (F029). Deferred: a limit for undo memory (F014), calibration of the budget and suspending documents (F029).

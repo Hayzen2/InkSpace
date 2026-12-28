@@ -8,7 +8,7 @@
 
 **Spec:** [spec.md](spec.md) · **Design:** [design.md](design.md)
 
-**Status:** Approved on 2026-12-27 with decisions D1 to D13 and E1 to E6 and the clarifications in spec §17.3 (G1). Publishing these documents was authorized separately on the same day (G2). Implementation was authorized separately on the same day (G4) in a separate chat, without publishing. Results are in [verification-log.md](verification-log.md). F006 is not complete before G9.
+**Status:** Approved on 2026-12-27 with decisions D1 to D13 and E1 to E6 and the clarifications in spec §17.3 (G1). Publishing these documents was authorized separately on the same day (G2). Implementation was authorized separately on the same day (G4) in a separate chat, without publishing. Results are in [verification-log.md](verification-log.md). Merged into `main` and completed on 2026-12-28 (G9).
 
 ## Global constraints
 
@@ -38,8 +38,8 @@
 | G5 Local | Reached on 2026-12-27 | All tasks done, all local checks pass and are logged |
 | G6 Publish code | Authorized with conditions on 2026-12-27, made exact on 2026-12-28 | Authorization to push and to dispatch CI. A pull request is not included |
 | G7 Branch CI | Passed on 2026-12-28 for `88b688f` | CI and the dispatched full-stack run pass on the commit to be merged |
-| G8 Merge | Authorized with conditions on 2026-12-28 | Separate approval |
-| G9 After merge | T13 | CI on `main` passes, including the stack job. Only then is F006 marked complete |
+| G8 Merge | Merged on 2026-12-28, [#7](https://github.com/Hayzen2/InkSpace/pull/7) | Separate approval |
+| G9 After merge | Passed on 2026-12-28 for `e1362f7` | CI on `main` passes, including the stack job. Only then is F006 marked complete |
 
 A change to code, tests or configuration after G5 or G7 makes their evidence outdated. The checks it can affect are run again, and CI runs again on the new commit.
 
@@ -325,9 +325,9 @@ T02 to T05 do not change what the user sees: until T06, the app closes the previ
 
 - [x] Review the whole change against the review focus. Fix confirmed findings with a failing test first.
 - [x] After G6: push, dispatch CI with the full-stack job, and read the results.
-- [ ] Open a pull request, with separate authorization.
-- [ ] After G7 and G8: merge. Check CI on `main`.
-- [ ] After G9: mark F006 complete in `docs/tasks.md` and publish with separate approval.
+- [x] Open a pull request, with separate authorization.
+- [x] After G7 and G8: merge. Check CI on `main`.
+- [x] After G9: mark F006 complete in `docs/tasks.md` and publish with separate approval.
 - [x] Report the result of AC-66 and ask whether the *Resize canvas* note under F007 may be removed. Without a passed test and an approval, it stays.
 
 **Verification steps:** CI on the merged commit, including the stack job.
