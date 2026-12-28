@@ -100,6 +100,7 @@ Pure logic changes with Vitest coverage, and backend-only or Rust-only changes, 
 | Saved canvas presets: storage, several tabs, moving earlier presets, storage failures | `presets` |
 | Studio menu commands, document tabs, closing documents | `controls` |
 | Dropdowns, comboboxes, listboxes | `dropdown` |
+| Moving the keyboard focus after a click, on every page | `keyboard-focus` on all browsers |
 | Drawing, erasing, undo/redo, layers, viewport, export, local recovery, library, account states, mobile drawer, theme | `studio` |
 | Storage failures, motion, pinch/touch navigation | `recovery` |
 | Library and gallery layout stability | `stability` |
