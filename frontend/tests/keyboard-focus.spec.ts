@@ -57,6 +57,38 @@ test.describe('after a click on a button, Shift+Tab goes back', () => {
     await expect(p.getByTitle('New canvas', { exact: true })).toBeFocused()
   })
 
+  test('from where the focus was moved to since', async ({ page: p }) => {
+    await p.goto('/')
+    await button(p, 'Library').click()
+    const search = p.getByRole('searchbox')
+    await search.focus()
+    await p.evaluate(() => {
+      const focused: string[] = []
+      Object.assign(window, { focused })
+      document.addEventListener('focusin', ({ target }) =>
+        focused.push((target as HTMLElement).innerText),
+      )
+    })
+    await p.keyboard.press('Shift+Tab')
+    await expect(button(p, 'Samples')).toBeFocused()
+    // The clicked button got the focus at no time.
+    const focused = await p.evaluate(
+      () => (window as unknown as { focused: string[] }).focused,
+    )
+    expect(focused).toEqual(['Samples'])
+  })
+
+  test('after the clicked button was removed', async ({ page: p }) => {
+    await p.goto('/')
+    await button(p, 'Library').click()
+    const search = p.getByRole('searchbox')
+    await search.fill('nothing')
+    await button(p, 'Clear search').click()
+    await expect(button(p, 'Clear search')).toHaveCount(0)
+    await p.keyboard.press('Shift+Tab')
+    await expect(button(p, 'List view')).toBeFocused()
+  })
+
   test('through the document tabs', async ({ page: p }) => {
     await p.goto('/')
     await button(p, 'New canvas').click()
