@@ -95,10 +95,13 @@ export function useLibrary(account: () => string, shown: () => boolean) {
     changedSinceList.value = true
     // Every visit reads the whole list, so a hidden library needs nothing else.
     if (!isShown()) return
-    // Unlike a single read, reading the list also explains slow storage and failures.
-    if (!stored.value.length) return void refreshLocal()
     waiting.add(id)
-    if (!reading && !listing) void readWaiting()
+    if (!reading && !listing) readAllWaiting()
+  }
+  function readAllWaiting() {
+    // Unlike a single read, reading the list also explains slow storage and failures.
+    if (stored.value.length) void readWaiting()
+    else void refreshLocal()
   }
   async function readWaiting() {
     const own = ++reader
@@ -192,9 +195,10 @@ export function useLibrary(account: () => string, shown: () => boolean) {
     ].sort(byNewest)
     changedSinceList.value = false
     // Also those that had to wait for the list, which may be older than their change.
-    const unread = new Set([...outdated, ...waiting])
-    waiting.clear()
-    unread.forEach(readAgain)
+    const unread = [...outdated, ...waiting]
+    if (unread.length) changedSinceList.value = true
+    unread.forEach((id) => waiting.add(id))
+    if (waiting.size && isShown()) readAllWaiting()
     return true
   }
   async function refreshLocal() {

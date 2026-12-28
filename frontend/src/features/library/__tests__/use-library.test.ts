@@ -81,6 +81,7 @@ async function openEmptyLibrary() {
       await settled()
     },
     leave: () => (shown.value = false),
+    asked: () => browser.requests.map(({ kind }) => kind),
     close: () => scope.stop(),
     titles: () => library.items.value.map((item) => item.title),
     async answer(kind: Request['kind'], answer: unknown) {
@@ -162,6 +163,18 @@ describe('a library with an unread change is not called empty while storage is s
     await t.answer('list', [])
     expect(t.says()).toBe('opening')
   })
+})
+
+it('reads an empty library once more, however many projects changed meanwhile', async () => {
+  for (const id of ['a', 'b', 'c', 'd']) await t.changeElsewhere(id)
+  expect(t.asked()).toEqual(['list'])
+  // The list was read before the last changes.
+  await t.answer('list', [])
+  expect(t.says()).toBe('opening')
+  expect(t.asked()).toEqual(['list'])
+  await t.answer('list', [project('d')])
+  expect(t.titles()).toEqual(['d'])
+  expect(t.asked()).toEqual([])
 })
 
 it('a failed read is reported, and the next visit tries again', async () => {
