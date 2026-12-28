@@ -1,4 +1,4 @@
-import { sameSettings } from '../canvas-draft'
+import { sameSettings } from '../domain/canvas-draft'
 import type { Preset } from './preset-catalog'
 import { parsePreset, pickSettings } from './preset-validation'
 

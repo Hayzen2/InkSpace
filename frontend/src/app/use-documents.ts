@@ -9,7 +9,7 @@ import {
   CLOSED_MESSAGE,
   type EngineDocument,
 } from '../editor/engine/engine-document'
-import type { useLibrary } from '../features/library/use-library'
+import type { useLibrary } from '../features/library/composables/use-library'
 import { readProject, type Concern } from '../persistence/project-reader'
 import type { ProjectEntry } from '../persistence/project-storage'
 import { services, type Item } from '../services'

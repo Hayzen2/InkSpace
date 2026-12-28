@@ -1,4 +1,4 @@
-import { units, type Unit } from '../canvas-dimensions'
+import { units, type Unit } from '../domain/canvas-dimensions'
 import {
   categories,
   type Category,

@@ -10,14 +10,14 @@ import {
   UserRound,
 } from 'lucide-vue-next'
 import SignInForm from '../features/account/SignInForm.vue'
-import NewCanvasDialog from '../features/canvas-creation/NewCanvasDialog.vue'
+import NewCanvasDialog from '../features/canvas-creation/components/NewCanvasDialog.vue'
 import MockCloud from '../features/cloud/MockCloud.vue'
-import Gallery from '../features/library/Gallery.vue'
-import { useLibrary } from '../features/library/use-library'
-import ResizeCanvasForm from '../features/studio/ResizeCanvasForm.vue'
-import TabletDiagnostics from '../features/studio/TabletDiagnostics.vue'
-import UnavailableTools from '../features/studio/UnavailableTools.vue'
-import Workspace from '../features/studio/Workspace.vue'
+import Gallery from '../features/library/components/Gallery.vue'
+import { useLibrary } from '../features/library/composables/use-library'
+import ResizeCanvasForm from '../features/studio/components/ResizeCanvasForm.vue'
+import TabletDiagnostics from '../features/studio/components/TabletDiagnostics.vue'
+import UnavailableTools from '../features/studio/components/UnavailableTools.vue'
+import StudioWorkspace from '../features/studio/components/StudioWorkspace.vue'
 import { services } from '../services'
 import {
   activeDialog,
@@ -62,7 +62,7 @@ const CONFLICT = 'Changed in another tab'
 const DELETED = 'Project deleted'
 
 const page = ref<Page>('Home')
-const studio = ref<InstanceType<typeof Workspace>>()
+const studio = ref<InstanceType<typeof StudioWorkspace>>()
 const newCanvasDialog = ref<InstanceType<typeof NewCanvasDialog>>()
 const importDialog = ref<InstanceType<typeof ImportProject>>()
 const offline = ref(!navigator.onLine)
@@ -313,7 +313,7 @@ function nextTheme() {
       </button>
     </footer>
   </template>
-  <Workspace
+  <StudioWorkspace
     ref="studio"
     v-show="page === 'Studio'"
     :visible="page === 'Studio'"
