@@ -221,4 +221,3 @@ export function createAutosaver<Content>(
     snapshotImages: () => running?.images ?? [],
   }
 }
-export type Autosaver = ReturnType<typeof createAutosaver>

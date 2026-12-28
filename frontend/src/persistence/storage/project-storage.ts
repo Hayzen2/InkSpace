@@ -226,4 +226,3 @@ export const storage = {
     return result
   },
 }
-export type ProjectStorage = typeof storage
