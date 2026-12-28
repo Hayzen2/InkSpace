@@ -30,32 +30,32 @@ export interface DatabaseContent {
   projects: EarlierRow[]
 }
 
-export function databaseContent(p: Page): Promise<DatabaseContent> {
-  return p.evaluate(async () => {
+export async function databaseContent(p: Page): Promise<DatabaseContent> {
+  const content = await p.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('inkspace-local')
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)
     })
     const stores = [...db.objectStoreNames]
+    type StoredRow = { id: string; file?: unknown }
+    // As text, because sending every byte as a number takes seconds for a large file.
+    const base64 = (file: BlobPart) =>
+      new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve((reader.result as string).split(',')[1])
+        reader.onerror = () => reject(reader.error)
+        reader.readAsDataURL(new Blob([file]))
+      })
     const all = async (name: string) => {
       if (!stores.includes(name)) return []
       const request = db.transaction(name).objectStore(name).getAll()
-      const rows = await new Promise<Record<string, unknown>[]>(
-        (resolve, reject) => {
-          request.onsuccess = () => resolve(request.result)
-          request.onerror = () => reject(request.error)
-        },
-      )
+      const rows = await new Promise<StoredRow[]>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
       for (const row of rows)
-        if (row.file)
-          row.file = Array.from(
-            new Uint8Array(
-              row.file instanceof Blob
-                ? await new Response(row.file).arrayBuffer()
-                : (row.file as ArrayBuffer),
-            ),
-          )
+        if (row.file) row.file = await base64(row.file as BlobPart)
       return rows
     }
     const content = {
@@ -67,8 +67,12 @@ export function databaseContent(p: Page): Promise<DatabaseContent> {
       projects: await all('projects'),
     }
     db.close()
-    return content as never
+    return content
   })
+  for (const row of [...content.files, ...content.projects])
+    if (typeof row.file === 'string')
+      row.file = [...Buffer.from(row.file, 'base64')]
+  return content as unknown as DatabaseContent
 }
 
 // Every stored project with its file, as one row each.
