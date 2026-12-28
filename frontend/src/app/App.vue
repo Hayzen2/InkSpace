@@ -32,12 +32,15 @@ import {
   versionCheck,
   workspace,
 } from '../session/studio-session'
-import { decisionAbout, type LeaveChoice } from '../session/leave-document'
+import {
+  decisionAbout,
+  type LeaveChoice,
+} from '../session/documents/leave-document'
 import {
   LOCAL_ONLY,
   type WorkspaceDocument,
-} from '../session/workspace-document'
-import { answerInTime } from '../session/storage-answer'
+} from '../session/documents/workspace-document'
+import { answerInTime } from '../session/saving/storage-answer'
 import { CLOSED_MESSAGE } from '../editor/engine/engine-document'
 import Modal from '../shared/Modal.vue'
 import { quotedTitle } from '../shared/shown-title'

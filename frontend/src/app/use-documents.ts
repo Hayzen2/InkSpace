@@ -13,10 +13,13 @@ import type { useLibrary } from '../features/library/composables/use-library'
 import { readProject, type Concern } from '../persistence/project-reader'
 import type { ProjectEntry } from '../persistence/project-storage'
 import { services, type Item } from '../services'
-import { noteOwner, sameContent } from '../session/document-owner'
-import { explainRefusal } from '../session/memory-refusal'
-import { ENGINE_MISSING_MESSAGE, openInEditor } from '../session/open-document'
-import type { Current, OpenRequest } from '../session/open-requests'
+import { noteOwner, sameContent } from '../session/documents/document-owner'
+import { explainRefusal } from '../session/memory/memory-refusal'
+import {
+  ENGINE_MISSING_MESSAGE,
+  openInEditor,
+} from '../session/documents/open-document'
+import type { Current, OpenRequest } from '../session/documents/open-requests'
 import {
   activeDialog,
   activeDocument,
@@ -28,7 +31,10 @@ import {
   versionCheck,
   workspace,
 } from '../session/studio-session'
-import { bytesOf, type WorkspaceDocument } from '../session/workspace-document'
+import {
+  bytesOf,
+  type WorkspaceDocument,
+} from '../session/documents/workspace-document'
 import { shownTitle } from '../shared/shown-title'
 import {
   copyQuestion,

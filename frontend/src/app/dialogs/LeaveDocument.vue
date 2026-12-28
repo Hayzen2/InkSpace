@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { LeaveChoice, LeaveQuestion } from '../../session/leave-document'
+import type {
+  LeaveChoice,
+  LeaveQuestion,
+} from '../../session/documents/leave-document'
 import { notice } from '../../session/studio-session'
 import { shownTitle } from '../../shared/shown-title'
 

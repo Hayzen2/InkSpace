@@ -4,7 +4,7 @@ import {
   project,
   setup,
 } from '../../editor/test-support/engine-test-kit'
-import { saveQueue } from '../../session/save-queue'
+import { saveQueue } from '../../session/saving/save-queue'
 import {
   createDocument,
   documentChanged,

@@ -25,8 +25,8 @@ import {
   closingHelps,
   refusalText,
   wouldFit,
-} from '../../../session/memory-refusal'
-import type { OpenRequest } from '../../../session/open-requests'
+} from '../../../session/memory/memory-refusal'
+import type { OpenRequest } from '../../../session/documents/open-requests'
 import {
   busy,
   engine,

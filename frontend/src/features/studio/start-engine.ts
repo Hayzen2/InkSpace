@@ -1,6 +1,6 @@
 import { loadWasmBrush } from '../../editor/brush/wasm-brush'
 import { DrawingEngine } from '../../editor/engine/drawing-engine'
-import { ENGINE_MISSING_MESSAGE } from '../../session/open-document'
+import { ENGINE_MISSING_MESSAGE } from '../../session/documents/open-document'
 import {
   documentChanged,
   engine,

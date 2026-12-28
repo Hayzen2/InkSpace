@@ -20,14 +20,14 @@ import {
   type ChangeRequest,
   type ChangeState,
   type ChangeSteps,
-} from '../session/project-change'
-import { projectNews } from '../session/project-news'
-import { noteOwner, sameContent } from '../session/document-owner'
-import { createLibraryChanges } from '../session/library-changes'
-import { ownWrites } from '../session/own-writes'
-import { savePreparation } from '../session/save-preparation'
-import { saveQueue } from '../session/save-queue'
-import { answerInTime, NOTHING_DONE } from '../session/storage-answer'
+} from '../session/project-changes/project-change'
+import { projectNews } from '../session/project-changes/project-news'
+import { noteOwner, sameContent } from '../session/documents/document-owner'
+import { createLibraryChanges } from '../session/project-changes/library-changes'
+import { ownWrites } from '../session/project-changes/own-writes'
+import { savePreparation } from '../session/saving/save-preparation'
+import { saveQueue } from '../session/saving/save-queue'
+import { answerInTime, NOTHING_DONE } from '../session/saving/storage-answer'
 import {
   activeDialog,
   countWrite,
@@ -39,7 +39,7 @@ import {
   storeNewProject,
   workspace,
 } from '../session/studio-session'
-import type { WorkspaceDocument } from '../session/workspace-document'
+import type { WorkspaceDocument } from '../session/documents/workspace-document'
 import { download } from '../shared/download'
 import { quotedTitle } from '../shared/shown-title'
 import { readStoredFile, type StoredProject } from './stored-projects'

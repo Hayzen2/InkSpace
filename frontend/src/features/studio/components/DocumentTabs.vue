@@ -6,7 +6,7 @@ import {
   markerOf,
   stateText,
   type WorkspaceDocument,
-} from '../../../session/workspace-document'
+} from '../../../session/documents/workspace-document'
 import { shownTitle } from '../../../shared/shown-title'
 
 const props = defineProps<{ visible: boolean }>()

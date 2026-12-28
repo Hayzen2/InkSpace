@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '../../editor/test-support/scheduling'
 import { autosaveEnabled } from '../../shared/preferences'
 import { activeDialog, workspace } from '../../session/studio-session'
-import type { WorkspaceDocument } from '../../session/workspace-document'
+import type { WorkspaceDocument } from '../../session/documents/workspace-document'
 import { holdSaves, openStudio } from '../test-support/open-studio'
 import { useClosing } from '../use-closing'
 

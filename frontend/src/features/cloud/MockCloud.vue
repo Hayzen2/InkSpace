@@ -2,9 +2,9 @@
 import { onUnmounted, ref } from 'vue'
 import { storage } from '../../persistence/project-storage'
 import { services, type BackendStatus } from '../../services'
-import { answerInTime } from '../../session/storage-answer'
+import { answerInTime } from '../../session/saving/storage-answer'
 import { runExclusive } from '../../session/studio-session'
-import type { WorkspaceDocument } from '../../session/workspace-document'
+import type { WorkspaceDocument } from '../../session/documents/workspace-document'
 
 const props = defineProps<{
   document: WorkspaceDocument

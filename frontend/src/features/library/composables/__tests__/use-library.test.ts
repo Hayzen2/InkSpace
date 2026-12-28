@@ -60,7 +60,8 @@ async function openEmptyLibrary() {
   browser.requests.length = 0
   vi.stubGlobal('document', { hidden: false, addEventListener() {} })
   const { useLibrary } = await import('../use-library')
-  const { projectNews } = await import('../../../../session/project-news')
+  const { projectNews } =
+    await import('../../../../session/project-changes/project-news')
   const shown = ref(true)
   const scope = effectScope()
   const library = scope.run(() =>

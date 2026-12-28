@@ -11,7 +11,7 @@ import {
   type ProjectEntry,
 } from '../persistence/project-storage'
 import type { Item } from '../services'
-import { saveQueue } from '../session/save-queue'
+import { saveQueue } from '../session/saving/save-queue'
 
 type LocalItem = Pick<Item, 'id' | 'revision'>
 

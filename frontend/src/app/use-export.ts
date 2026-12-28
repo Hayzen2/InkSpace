@@ -5,9 +5,13 @@ import {
 } from '../persistence/project-archive'
 import { projectFilename } from '../persistence/project-filename'
 import { CLOSED_MESSAGE } from '../editor/engine/engine-document'
-import { imagesOf } from '../session/autosave'
-import { noteOwner, sameContent, type Owner } from '../session/document-owner'
-import { savePreparation } from '../session/save-preparation'
+import { imagesOf } from '../session/saving/autosave'
+import {
+  noteOwner,
+  sameContent,
+  type Owner,
+} from '../session/documents/document-owner'
+import { savePreparation } from '../session/saving/save-preparation'
 import {
   activeDialog,
   engine,
@@ -15,7 +19,7 @@ import {
   notify,
   textLength,
 } from '../session/studio-session'
-import type { WorkspaceDocument } from '../session/workspace-document'
+import type { WorkspaceDocument } from '../session/documents/workspace-document'
 import { download } from '../shared/download'
 
 // An export can also start from a dialog that must stay open, such as the one shown

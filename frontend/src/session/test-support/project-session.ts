@@ -17,15 +17,15 @@ import type {
   ProjectEntry,
   Seen,
 } from '../../persistence/project-storage'
-import { createBoundWriter } from '../document-binding'
-import { createOwnWrites } from '../own-writes'
-import { createSavePreparation } from '../save-preparation'
-import { createSaveQueue } from '../save-queue'
-import { createWorkspace } from '../workspace'
+import { createBoundWriter } from '../documents/document-binding'
+import { createOwnWrites } from '../project-changes/own-writes'
+import { createSavePreparation } from '../saving/save-preparation'
+import { createSaveQueue } from '../saving/save-queue'
+import { createWorkspace } from '../documents/workspace'
 import {
   createWorkspaceDocument,
   type WorkspaceDocument,
-} from '../workspace-document'
+} from '../documents/workspace-document'
 
 export type Content = { id: string; title: string; document: DrawingDocument }
 

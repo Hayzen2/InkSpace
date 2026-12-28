@@ -19,7 +19,7 @@ import {
   type ProjectEntry,
 } from '../../../persistence/project-storage'
 import { services, type Item } from '../../../services'
-import { projectNews } from '../../../session/project-news'
+import { projectNews } from '../../../session/project-changes/project-news'
 import { lastStored } from '../../../session/studio-session'
 import { byNewest } from '../domain/library-view'
 

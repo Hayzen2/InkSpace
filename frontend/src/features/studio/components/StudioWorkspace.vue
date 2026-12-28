@@ -36,7 +36,7 @@ import {
   sessionChanges,
 } from '../../../session/studio-session'
 import { inspectorOnLeft } from '../../../shared/preferences'
-import type { WorkspaceDocument } from '../../../session/workspace-document'
+import type { WorkspaceDocument } from '../../../session/documents/workspace-document'
 import DocumentTabs from './DocumentTabs.vue'
 import Inspector from './Inspector.vue'
 import { useCanvasInput } from '../composables/use-canvas-input'
