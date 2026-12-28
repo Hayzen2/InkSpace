@@ -1,14 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onErrorCaptured, onMounted, ref, watch } from 'vue'
-import {
-  Keyboard,
-  Monitor,
-  Moon,
-  PenTool,
-  Settings,
-  Sun,
-  UserRound,
-} from 'lucide-vue-next'
+import { Keyboard } from 'lucide-vue-next'
 import SignInForm from '../features/account/SignInForm.vue'
 import NewCanvasDialog from '../features/canvas-creation/components/NewCanvasDialog.vue'
 import MockCloud from '../features/cloud/MockCloud.vue'
@@ -25,7 +17,6 @@ import {
   busy,
   dialogDocument,
   notice,
-  noticeLeadsToDocuments,
   notify,
   openRequests,
   runExclusive,
@@ -44,7 +35,6 @@ import { answerInTime } from '../session/saving/storage-answer'
 import { CLOSED_MESSAGE } from '../editor/engine/engine-document'
 import Modal from '../shared/Modal.vue'
 import { quotedTitle } from '../shared/shown-title'
-import { theme, themes } from '../shared/preferences'
 import ExportArtwork from './dialogs/ExportArtwork.vue'
 import ImportProject from './dialogs/ImportProject.vue'
 import LargeProject from './dialogs/LargeProject.vue'
@@ -54,6 +44,8 @@ import KeyboardShortcuts from './dialogs/KeyboardShortcuts.vue'
 import Preferences from './dialogs/Preferences.vue'
 import SaveConflict from './dialogs/SaveConflict.vue'
 import StudioMenu from './dialogs/StudioMenu.vue'
+import SiteHeader from './SiteHeader.vue'
+import StatusMessages from './StatusMessages.vue'
 import { useClosing } from './composables/use-closing'
 import {
   saveAfterPaint,
@@ -241,54 +233,18 @@ function signOut() {
   activeDialog.value = ''
   void refresh()
 }
-
-function nextTheme() {
-  theme.value = themes[(themes.indexOf(theme.value) + 1) % themes.length]
-}
 </script>
 
 <template>
   <template v-if="page !== 'Studio'">
-    <header class="site">
-      <button class="brand" @click="goTo('Home')">
-        <img src="/ink.svg" alt="" />Inkspace
-      </button>
-      <nav aria-label="Pages">
-        <button
-          v-for="name in ['Home', 'Library'] as const"
-          :key="name"
-          :aria-current="page === name ? 'page' : undefined"
-          @click="goTo(name)"
-        >
-          {{ name }}
-        </button>
-      </nav>
-      <button
-        v-if="activeDocument"
-        class="to-studio end"
-        aria-label="Studio"
-        @click="showStudio"
-      >
-        <PenTool aria-hidden="true" /><span>Studio</span>
-      </button>
-      <button
-        :class="{ end: !activeDocument }"
-        :title="'Theme: ' + theme"
-        @click="nextTheme"
-      >
-        <Monitor v-if="theme === 'system'" /><Moon
-          v-else-if="theme === 'dark'"
-        /><Sun v-else />
-      </button>
-      <button title="Preferences" @click="activeDialog = 'Preferences'">
-        <Settings /></button
-      ><button
-        :aria-label="account ? 'Account' : 'Sign in'"
-        @click="openAccount"
-      >
-        <UserRound /><span>{{ account ? 'Account' : 'Sign in' }}</span>
-      </button>
-    </header>
+    <SiteHeader
+      :page="page"
+      :signed-in="!!account"
+      :has-document="!!activeDocument"
+      @navigate="goTo"
+      @studio="showStudio"
+      @account="openAccount"
+    />
     <Gallery
       ref="gallery"
       :key="page"
@@ -453,49 +409,20 @@ function nextTheme() {
       @close="exporting.closeTooLarge"
     />
   </Modal>
-  <div class="toasts" v-if="!dialogOpen">
-    <template v-if="page !== 'Studio'">
-      <div v-if="wait && items.length" class="toast patient" role="status">
-        <template v-if="wait === 'opening'"
-          >Still loading your projects…</template
-        >
-        <template v-else-if="wait === 'blocked'"
-          >Close other Inkspace tabs to see all projects.</template
-        >
-        <template v-else>
-          Your browser’s storage is slow. More projects appear when it is ready.
-          <button @click="closing.reload">Reload</button>
-        </template>
-      </div>
-      <div v-if="newer" class="toast" role="status">
-        Inkspace was updated in another tab. Reload to save projects here.
-        <button @click="closing.reload">Reload</button>
-      </div>
-      <div v-if="late.length" class="toast" role="status">
-        <span
-          >An older Inkspace tab saved changes to
-          {{ late.length === 1 ? 'a project' : `${late.length} projects` }}.
-          Close or reload that tab, then recover them.</span
-        >
-        <button @click="recoverLateProjects">Recover as copies</button>
-      </div>
-    </template>
-    <div v-if="slowOpen" class="toast" role="status">
-      Storage is slow…
-      <button @click="documents.cancelSlowOpen">Cancel</button>
-    </div>
-    <div v-else-if="waiting" class="toast" role="status">
-      Saving your changes…
-      <button @click="waiting.cancel">Cancel</button>
-    </div>
-    <div v-else-if="notice || offline || busy" class="toast" role="status">
-      {{ notice || (busy ? 'Working…' : 'Offline') }}
-      <button
-        v-if="notice && noticeLeadsToDocuments && page !== 'Studio'"
-        @click="showStudio"
-      >
-        Show open documents
-      </button>
-    </div>
-  </div>
+  <StatusMessages
+    v-if="!dialogOpen"
+    :in-studio="page === 'Studio'"
+    :list-shown="!!items.length"
+    :wait="wait"
+    :newer="newer"
+    :late-count="late.length"
+    :slow-open="!!slowOpen"
+    :saving="!!waiting"
+    :offline="offline"
+    @reload="closing.reload"
+    @recover="recoverLateProjects"
+    @cancel-opening="documents.cancelSlowOpen"
+    @cancel-saving="waiting?.cancel()"
+    @show-documents="showStudio"
+  />
 </template>
