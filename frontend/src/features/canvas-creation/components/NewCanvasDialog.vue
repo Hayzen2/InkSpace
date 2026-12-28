@@ -1,13 +1,5 @@
 <script setup lang="ts">
-import {
-  computed,
-  nextTick,
-  onMounted,
-  onUnmounted,
-  ref,
-  shallowRef,
-  watch,
-} from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   ArrowLeftRight,
   BookmarkPlus,
@@ -35,7 +27,6 @@ import {
   workspace,
 } from '../../../session/studio-session'
 import Dropdown from '../../../shared/Dropdown.vue'
-import CanvasPreview from './CanvasPreview.vue'
 import { resolutions, units } from '../domain/canvas-dimensions'
 import {
   canLock,
@@ -43,20 +34,17 @@ import {
   isEdited,
   orientation,
 } from '../domain/canvas-draft'
-import PresetChangeDialog from './PresetChangeDialog.vue'
-import PresetList from './PresetList.vue'
 import { catalog, type Category, type Preset } from '../presets/preset-catalog'
-import type { ChangeResult } from '../presets/preset-store'
-import {
-  rememberRecent,
-  removeRecent,
-  renameRecent,
-} from '../presets/recent-presets'
-import { useSavedPresets } from '../composables/use-saved-presets'
+import { rememberRecent } from '../presets/recent-presets'
 import {
   useCanvasForm,
   type BackgroundMode,
 } from '../composables/use-canvas-form'
+import { usePresetChanges } from '../composables/use-preset-changes'
+import { useSavedPresets } from '../composables/use-saved-presets'
+import CanvasPreview from './CanvasPreview.vue'
+import PresetChangeDialog from './PresetChangeDialog.vue'
+import PresetList from './PresetList.vue'
 import '../styles/new-canvas-dialog.css'
 
 const props = defineProps<{
@@ -64,6 +52,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: []; showDocuments: [] }>()
 
+const form = useCanvasForm(catalog[0])
 const {
   draft,
   size,
@@ -77,19 +66,13 @@ const {
   editDpi,
   chooseResolution,
   applyPreset,
-  setBase,
   chooseUnit,
   toggleRatioLock,
   turn,
   swap,
-} = useCanvasForm(catalog[0])
-const {
-  saved,
-  recent,
-  problem: presetProblem,
-  store,
-  reloadRecent,
-} = useSavedPresets()
+} = form
+const savedPresets = useSavedPresets()
+const { saved, recent, problem: presetProblem } = savedPresets
 
 const projectName = ref('Untitled illustration')
 const projectNameInput = ref<HTMLInputElement>()
@@ -143,66 +126,18 @@ function choosePreset(preset: Preset) {
   nextTick(() => listToggle.value?.focus())
 }
 
-type PresetOperation = 'Save' | 'Rename' | 'Delete'
-const operation = ref<PresetOperation | ''>('')
-const target = shallowRef<Preset>()
-const changeDialog = ref<InstanceType<typeof PresetChangeDialog>>()
-const refusal = ref('')
-const pending = ref(false)
-
-function startChange(kind: PresetOperation, preset?: Preset) {
-  operation.value = kind
-  target.value = preset
-  refusal.value = ''
-}
-function startSaving() {
-  const from = base.value
-  const own = edited.value && saved.value?.some((p) => p.id === from?.id)
-  startChange('Save', own ? from! : undefined)
-}
-function closeChangeDialog() {
-  changeDialog.value?.close()
-  operation.value = ''
-}
-
-// Shows a change only once it is stored.
-async function applyChange(
-  request: Promise<ChangeResult>,
-  updateRecent: () => boolean = () => true,
-) {
-  const asked = operation.value
-  const seen = target.value
-  pending.value = true
-  const result = await request
-  pending.value = false
-  if (result.saved) saved.value = result.saved
-  const inUse = !!seen && base.value?.id === seen.id
-  if (!result.ok) {
-    if (operation.value === asked) refusal.value = result.message
-    else presetProblem.value = result.message
-    // Show the preset as it is now, so the change can be repeated knowingly.
-    const now = result.saved?.find((p) => p.id === seen?.id)
-    if (result.reason === 'missing') {
-      target.value = undefined
-      if (inUse) setBase(null)
-    } else if (now) {
-      target.value = now
-      if (inUse && asked === 'Save') setBase(now)
-    }
-    return
-  }
-  if (asked === 'Save') setBase(result.preset)
-  else if (inUse)
-    // Only the name: the settings may have changed in another tab.
-    setBase(result.preset ? { ...base.value!, name: result.preset.name } : null)
-  presetProblem.value = updateRecent()
-    ? ''
-    : `Preset ${asked === 'Delete' ? 'deleted' : 'saved'}. The recent list could not be updated.`
-  reloadRecent()
-  if (operation.value !== asked) return
-  closeChangeDialog()
-  await showSavedPresets()
-}
+const {
+  operation,
+  target,
+  changeDialog,
+  refusal,
+  pending,
+  startChange,
+  startSaving,
+  closeChangeDialog,
+  confirmChange,
+  updateTarget,
+} = usePresetChanges(savedPresets, form, edited, showSavedPresets)
 async function showSavedPresets() {
   category.value = 'Saved Presets'
   query.value = ''
@@ -214,24 +149,6 @@ async function showSavedPresets() {
     listToggle.value?.scrollIntoView({ block: 'nearest' })
   } else if (saveButton.value?.disabled) presetList.value?.focusSearch()
   else saveButton.value?.focus()
-}
-function confirmChange(name: string) {
-  const seen = target.value
-  if (operation.value === 'Save') {
-    const presetCategory = base.value?.category ?? 'Custom'
-    void applyChange(
-      store.add(name, draftSettings(draft.value), presetCategory),
-    )
-  } else if (seen && operation.value === 'Rename')
-    void applyChange(store.rename(seen, name), () =>
-      renameRecent(seen.id, name),
-    )
-  else if (seen)
-    void applyChange(store.remove(seen), () => removeRecent(seen.id))
-}
-function updateTarget() {
-  if (target.value && !pending.value)
-    void applyChange(store.update(target.value, draftSettings(draft.value)))
 }
 
 const invalid = computed(
