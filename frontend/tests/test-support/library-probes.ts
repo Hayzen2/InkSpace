@@ -71,6 +71,44 @@ export function countWork(p: Page) {
     }
   })
 }
+// Lets everything run that the page planned for its next frames.
+export const nextFrames = (p: Page) =>
+  p.evaluate(async () => {
+    for (let i = 0; i < 3; i++)
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => setTimeout(resolve)),
+      )
+  })
+
+// Follows the timers of the page from its next start.
+export async function watchTimers(p: Page) {
+  await p.addInitScript(() => {
+    const planned = new Map<number, number>()
+    Object.assign(window, { planned })
+    const { setTimeout, clearTimeout } = window
+    window.setTimeout = ((work: () => void, ms = 0) => {
+      const timer = setTimeout(() => {
+        planned.delete(timer)
+        work()
+      }, ms)
+      planned.set(timer, ms)
+      return timer
+    }) as typeof window.setTimeout
+    window.clearTimeout = (timer) => {
+      planned.delete(timer as number)
+      clearTimeout(timer)
+    }
+  })
+  type Watched = { planned: Map<number, number> }
+  return {
+    // The delays of the timers that have not run yet.
+    planned: () =>
+      p.evaluate(() => [...(window as unknown as Watched).planned.values()]),
+    // Resolves when no timer is left that would start something by itself.
+    ended: () =>
+      p.waitForFunction(() => !(window as unknown as Watched).planned.size),
+  }
+}
 const readWork = (p: Page) =>
   p.evaluate(() => ({ ...(window as unknown as { work: Work }).work }))
 export const work = readWork
@@ -96,12 +134,15 @@ export async function holdNextRead(
 ) {
   await p.evaluate(
     ({ store, method }) => {
-      const held = { asked: false, release: () => {} }
-      const released = new Promise<void>(
-        (resolve) => (held.release = () => resolve()),
-      )
+      const held = {
+        asked: false,
+        released: false,
+        answered: false,
+        release: () => {},
+      }
       Object.assign(window, { heldRead: held })
       const { prototype } = IDBObjectStore
+      const { get } = prototype
       const original = prototype[method] as (...args: unknown[]) => IDBRequest
       Object.assign(prototype, {
         [method](this: IDBObjectStore, ...args: unknown[]) {
@@ -113,29 +154,53 @@ export async function holdNextRead(
           Object.defineProperty(request, 'onsuccess', {
             set: (given) => (listener = given),
           })
-          request.addEventListener('success', () => {
+          // Other reads may follow in a transaction over several stores, so it must stay
+          // open. A single read must not hold up the writes of other tabs.
+          const staysOpen = this.transaction.objectStoreNames.length > 1
+          const answer = () => {
             held.asked = true
-            void released.then(() =>
-              // The browser empties the event after its dispatch.
-              listener?.call(request, {
-                target: request,
-                stopPropagation() {},
-                preventDefault() {},
-              }),
-            )
-          })
+            if (held.released) deliver()
+            else if (staysOpen) get.call(this, 'none').onsuccess = answer
+            else held.release = deliver
+          }
+          const deliver = () => {
+            // The browser empties the event after its dispatch.
+            listener?.call(request, {
+              target: request,
+              stopPropagation() {},
+              preventDefault() {},
+            })
+            held.answered = true
+          }
+          request.addEventListener('success', answer)
           return request
         },
       })
     },
     { store, method },
   )
-  type Held = { heldRead: { asked: boolean; release(): void } }
+  type Held = {
+    heldRead: {
+      asked: boolean
+      released: boolean
+      answered: boolean
+      release(): void
+    }
+  }
   return {
     asked: () =>
       p.waitForFunction(() => (window as unknown as Held).heldRead.asked),
-    release: () =>
-      p.evaluate(() => (window as unknown as Held).heldRead.release()),
+    // Resolves once the page has the answer it waited for.
+    async release() {
+      await p.evaluate(() => {
+        const { heldRead } = window as unknown as Held
+        heldRead.released = true
+        heldRead.release()
+      })
+      await p.waitForFunction(
+        () => (window as unknown as Held).heldRead.answered,
+      )
+    },
   }
 }
 

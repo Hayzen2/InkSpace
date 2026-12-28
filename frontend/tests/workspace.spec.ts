@@ -4,7 +4,9 @@ import {
   countKept,
   countWork,
   holdNextRead,
+  nextFrames,
   setHidden,
+  watchTimers,
   workOf,
 } from './test-support/library-probes'
 import { projectFile, seed, fullRow } from './test-support/library-projects'
@@ -156,7 +158,7 @@ test('a switch between stored documents only draws', async ({
   const before = await databaseContent(tool)
   const work = await workOf(p, async () => {
     for (let i = 0; i < 20; i++) await switchTo(p, 'ABC'[i % 3])
-    await p.waitForTimeout(200)
+    await nextFrames(p)
   })
   // At most the entry of the document that was chosen.
   expect(work.entries).toBeLessThanOrEqual(20)
@@ -248,6 +250,8 @@ test('the document that is left is saved, or not with autosave off', async ({
   page: p,
   context,
 }) => {
+  await countWork(p)
+  const timers = await watchTimers(p)
   const tool = await openProjects(p, context, ['A', 'B'])
   const before = await storedProjects(tool)
   await draw(p)
@@ -265,12 +269,18 @@ test('the document that is left is saved, or not with autosave off', async ({
   await button(p, 'Library').first().click()
   await openCard(p, 'A')
   await isActive(p, 'A')
-  await draw(p)
   const stored = await storedProjects(tool)
-  await goToLibrary(p)
-  await openCard(p, 'B')
-  await isActive(p, 'B')
-  await p.waitForTimeout(1500)
+  const work = await workOf(p, async () => {
+    await draw(p)
+    // The timer that saves would be the only one.
+    expect(await timers.planned()).toEqual([])
+    await goToLibrary(p)
+    await openCard(p, 'B')
+    await isActive(p, 'B')
+    await timers.ended()
+    await nextFrames(p)
+  })
+  expect(work.writes ?? 0).toBe(0)
   expect(await storedProjects(tool)).toEqual(stored)
   expect(await states(p)).toEqual(['1 of 2, unsaved changes', '2 of 2, saved'])
 })
@@ -747,7 +757,9 @@ test('a slow project can be left for an open one', async ({
   await openCard(p, 'A')
   await isActive(p, 'A')
   await read.release()
-  await p.waitForTimeout(100)
+  // A stopped opening leaves nothing to wait for. One that went on would show its tab
+  // within this time.
+  await p.waitForTimeout(500)
   expect(await names(p)).toEqual(['A'])
 })
 
@@ -757,6 +769,7 @@ test('fifty switches leave nothing behind, and idle documents draw nothing', asy
   context,
 }) => {
   const kept = await countKept(p)
+  const timers = await watchTimers(p)
   await countWork(p)
   await p.addInitScript(() => {
     const drawn = { images: 0 }
@@ -781,8 +794,9 @@ test('fifty switches leave nothing behind, and idle documents draw nothing', asy
 
   // Without input, nothing is drawn or stored, for the shown document or another.
   const work = await workOf(p, async () => {
+    await timers.ended()
     const images = await drawn()
-    await p.waitForTimeout(1500)
+    await nextFrames(p)
     expect(await drawn()).toBe(images)
   })
   expect(work).toEqual({})

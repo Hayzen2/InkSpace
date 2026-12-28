@@ -1,7 +1,13 @@
 // Several open documents and their stored projects: saves in turn, late answers, and
 // changes that come from other tabs.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
-import { countWork, setHidden, workOf } from './test-support/library-probes'
+import {
+  countWork,
+  nextFrames,
+  setHidden,
+  watchTimers,
+  workOf,
+} from './test-support/library-probes'
 import { projectFile, seed } from './test-support/library-projects'
 import {
   changeElsewhere,
@@ -290,6 +296,7 @@ test.describe('saving', () => {
     context,
   }) => {
     const all = ['A', 'B', 'C', 'D']
+    const timers = await watchTimers(p)
     const tool = await openLarge(p, context, all)
     const packing = await holdPacking(p)
     for (const name of all) {
@@ -301,7 +308,9 @@ test.describe('saving', () => {
     await switchTo(p, 'B')
     await nameLayer(p, 'Last B')
     await switchTo(p, 'D')
-    await p.waitForTimeout(1500)
+    // Every document has asked for its save now.
+    await timers.ended()
+    await nextFrames(p)
     expect(await packing.counts()).toEqual({ started: 1, running: 1, most: 1 })
     expect((await states(p)).every((s) => s!.includes('unsaved'))).toBe(true)
     await packing.all()

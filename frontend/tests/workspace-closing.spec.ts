@@ -1,7 +1,7 @@
 // Closing documents and leaving the page: what is asked, what is stored, what is shown.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { holdNextRead } from './test-support/library-probes'
+import { holdNextRead, nextFrames } from './test-support/library-probes'
 import { fullRow, projectFile, seed } from './test-support/library-projects'
 import {
   changeElsewhere,
@@ -380,7 +380,7 @@ test('closing beside an opening that is held', async ({ page: p, context }) => {
   await close('B')
   await expect(strip(p).locator('.tab-title')).toHaveCount(0)
   await again.release()
-  await p.waitForTimeout(200)
+  await nextFrames(p)
   await expect(p.getByRole('heading', { name: 'Library' })).toBeVisible()
   await expect(strip(p).locator('.tab-title')).toHaveCount(0)
 })

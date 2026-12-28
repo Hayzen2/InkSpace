@@ -242,10 +242,16 @@ export async function holdLayerImages(p: Page, ending = '') {
   await p.evaluate((ending) => {
     const { prototype } = HTMLImageElement
     const src = Object.getOwnPropertyDescriptor(prototype, 'src')!
-    const held = { asked: 0, release: () => {} }
-    const released = new Promise<void>(
-      (resolve) => (held.release = () => resolve()),
-    )
+    const loads: Promise<void>[] = []
+    let letGo = () => {}
+    const released = new Promise<void>((resolve) => (letGo = resolve))
+    const held = {
+      asked: 0,
+      async release() {
+        letGo()
+        await Promise.all(loads)
+      },
+    }
     Object.assign(window, { heldLayers: held })
     Object.defineProperty(prototype, 'src', {
       ...src,
@@ -254,14 +260,21 @@ export async function holdLayerImages(p: Page, ending = '') {
         if (this.isConnected || !this.onload || !url.endsWith(ending))
           return src.set!.call(this, url)
         held.asked++
+        loads.push(
+          new Promise((resolve) => {
+            for (const end of ['load', 'error'])
+              this.addEventListener(end, () => resolve())
+          }),
+        )
         void released.then(() => src.set!.call(this, url))
       },
     })
   }, ending)
-  type Held = { heldLayers: { asked: number; release(): void } }
+  type Held = { heldLayers: { asked: number; release(): Promise<void> } }
   return {
     asked: () =>
       p.waitForFunction(() => (window as unknown as Held).heldLayers.asked),
+    // Resolves when the held images have loaded.
     release: () =>
       p.evaluate(() => (window as unknown as Held).heldLayers.release()),
   }
