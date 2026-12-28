@@ -2,8 +2,8 @@ import { shallowRef } from 'vue'
 import {
   EARLIER_ARCHIVE_BYTES,
   packProject,
-} from '../persistence/project-archive'
-import { projectFilename } from '../persistence/project-filename'
+} from '../persistence/project-files/project-archive'
+import { projectFilename } from '../persistence/project-files/project-filename'
 import { CLOSED_MESSAGE } from '../editor/engine/engine-document'
 import { imagesOf } from '../session/saving/autosave'
 import {

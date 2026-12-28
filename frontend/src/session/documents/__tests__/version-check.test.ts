@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { flushPromises } from '../../../editor/test-support/scheduling'
-import type { ProjectEntry } from '../../../persistence/project-storage'
+import type { ProjectEntry } from '../../../persistence/storage/project-storage'
 import { openWorkspace } from '../../test-support/project-session'
 import { createVersionCheck } from '../version-check'
 

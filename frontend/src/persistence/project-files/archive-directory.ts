@@ -1,7 +1,7 @@
 // Finds and unpacks the one entry of a project archive. This is not a general ZIP
 // reader: everything Inkspace never writes is refused.
 import { Inflate, strFromU8 } from 'fflate'
-import { crc32 } from '../editor/raster/crc32'
+import { crc32 } from '../../editor/raster/crc32'
 import {
   PROJECT_ENTRY,
   ProjectFileError,

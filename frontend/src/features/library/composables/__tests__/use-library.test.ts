@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref, type ShallowRef } from 'vue'
-import type { ProjectEntry } from '../../../../persistence/project-storage'
+import type { ProjectEntry } from '../../../../persistence/storage/project-storage'
 
 type Request = {
   kind: 'list' | 'entry'
@@ -15,22 +15,22 @@ const browser = vi.hoisted(() => ({
   changeElsewhere: (() => {}) as (id: string) => void,
   lastStored: null as unknown,
 }))
-vi.mock('../../../../persistence/earlier-projects', () => ({
+vi.mock('../../../../persistence/storage/earlier-projects', () => ({
   findEarlierProjects: async () => ({ waiting: [], late: [] }),
 }))
-vi.mock('../../../../persistence/library-startup-marks', () => ({
+vi.mock('../../../../persistence/storage/library-startup-marks', () => ({
   markStartup() {},
   restartStartupMarks() {},
 }))
-vi.mock('../../../../persistence/project-changes', () => ({
+vi.mock('../../../../persistence/storage/project-changes', () => ({
   onChangeElsewhere: (listener: (id: string) => void) =>
     (browser.changeElsewhere = listener),
 }))
-vi.mock('../../../../persistence/project-database', () => ({
+vi.mock('../../../../persistence/storage/project-database', () => ({
   isNewerDatabase: () => false,
   onDatabaseBlocked() {},
 }))
-vi.mock('../../../../persistence/project-storage', () => {
+vi.mock('../../../../persistence/storage/project-storage', () => {
   const ask = (kind: Request['kind']) => () =>
     new Promise((resolve, reject) =>
       browser.requests.push({ kind, resolve, reject }),

@@ -5,15 +5,15 @@ import type {
 } from '../editor/engine/drawing-engine'
 import type { EngineDocument } from '../editor/engine/engine-document'
 import type { DrawingDocument } from '../editor/document/drawing-document'
-import { onChangeElsewhere } from '../persistence/project-changes'
-import { isNewerDatabase } from '../persistence/project-database'
+import { onChangeElsewhere } from '../persistence/storage/project-changes'
+import { isNewerDatabase } from '../persistence/storage/project-database'
 import {
   packForStorage,
   storage,
   type ChangeResult,
   type ProjectContent,
   type ProjectEntry,
-} from '../persistence/project-storage'
+} from '../persistence/storage/project-storage'
 import { autosaveEnabled } from '../shared/preferences'
 import { quotedTitle } from '../shared/shown-title'
 import { imagesOf, UNSAVED } from './saving/autosave'

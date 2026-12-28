@@ -1,8 +1,12 @@
 import {
   withoutCloudLink,
   type DrawingDocument,
-} from '../editor/document/drawing-document'
-import { ARCHIVE_TYPE, ProjectFileError, packProject } from './project-archive'
+} from '../../editor/document/drawing-document'
+import {
+  ARCHIVE_TYPE,
+  ProjectFileError,
+  packProject,
+} from '../project-files/project-archive'
 import {
   change,
   openProjectDatabase,
@@ -10,7 +14,7 @@ import {
   type StoredFile,
 } from './project-database'
 import { announceChange } from './project-changes'
-import { readProject } from './project-reader'
+import { readProject } from '../project-files/project-reader'
 import { StorageError, toStorageError } from './storage-errors'
 
 export type { ProjectEntry } from './project-database'

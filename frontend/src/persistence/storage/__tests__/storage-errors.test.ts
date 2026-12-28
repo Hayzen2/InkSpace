@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ProjectFileError } from '../project-archive'
+import { ProjectFileError } from '../../project-files/project-archive'
 import {
   NewerDatabaseError,
   StorageError,

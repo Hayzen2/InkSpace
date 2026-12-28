@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue'
-import { storage } from '../../persistence/project-storage'
+import { storage } from '../../persistence/storage/project-storage'
 import { services, type BackendStatus } from '../../services'
 import { answerInTime } from '../../session/saving/storage-answer'
 import { runExclusive } from '../../session/studio-session'

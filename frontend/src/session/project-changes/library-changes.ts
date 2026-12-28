@@ -3,7 +3,7 @@ import type {
   ProjectContent,
   ProjectEntry,
   Seen,
-} from '../../persistence/project-storage'
+} from '../../persistence/storage/project-storage'
 import { watchAnswer } from '../documents/document-binding'
 import {
   noteOwner,

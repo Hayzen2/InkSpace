@@ -1,16 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { moveEarlierProject, recoverEarlierProject } from '../earlier-projects'
-import { readProject } from '../project-reader'
+import { readProject } from '../../project-files/project-reader'
 import { renamedContent, storage, type Seen } from '../project-storage'
-import { resetDatabase, stores } from '../test-support/memory-database'
+import { resetDatabase, stores } from '../../test-support/memory-database'
 import {
   archiveOf,
   blobOf,
   pngUrl,
   withWrongChecksum,
-} from '../test-support/project-samples'
+} from '../../test-support/project-samples'
 
-vi.mock('../project-database', () => import('../test-support/memory-database'))
+vi.mock(
+  '../project-database',
+  () => import('../../test-support/memory-database'),
+)
 const announced = vi.hoisted(() => [] as string[])
 vi.mock('../project-changes', () => ({
   announceChange: (id: string) => announced.push(id),

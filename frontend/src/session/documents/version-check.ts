@@ -1,4 +1,4 @@
-import type { ProjectEntry } from '../../persistence/project-storage'
+import type { ProjectEntry } from '../../persistence/storage/project-storage'
 import { noteOwner, stillOwned } from './document-owner'
 import { applyStoredVersion } from './stored-version'
 import type { WorkspaceDocument } from './workspace-document'

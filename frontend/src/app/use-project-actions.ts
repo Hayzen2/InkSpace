@@ -2,9 +2,9 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { withoutCloudLink } from '../editor/document/drawing-document'
 import { cleanTitle, copyTitle } from '../features/library/domain/project-title'
 import type { useLibrary } from '../features/library/composables/use-library'
-import { moveEarlierProject } from '../persistence/earlier-projects'
-import { packProject } from '../persistence/project-archive'
-import { projectFilename } from '../persistence/project-filename'
+import { moveEarlierProject } from '../persistence/storage/earlier-projects'
+import { packProject } from '../persistence/project-files/project-archive'
+import { projectFilename } from '../persistence/project-files/project-filename'
 import {
   renamedContent,
   storage,
@@ -12,7 +12,7 @@ import {
   type ProjectContent,
   type ProjectEntry,
   type Seen,
-} from '../persistence/project-storage'
+} from '../persistence/storage/project-storage'
 import { services, type Item } from '../services'
 import {
   createProjectChanges,

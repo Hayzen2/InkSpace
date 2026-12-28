@@ -1,5 +1,5 @@
 import { shallowReactive } from 'vue'
-import type { ProjectEntry } from '../../persistence/project-storage'
+import type { ProjectEntry } from '../../persistence/storage/project-storage'
 import type { ProjectNews } from './project-news'
 import { ANSWER_LIMIT_MS, delay, NOTHING_DONE } from '../saving/storage-answer'
 

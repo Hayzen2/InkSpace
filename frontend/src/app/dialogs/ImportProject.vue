@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onUnmounted, ref, shallowRef } from 'vue'
 import { ArrowLeft } from 'lucide-vue-next'
-import type { Concern } from '../../persistence/project-reader'
+import type { Concern } from '../../persistence/project-files/project-reader'
 import { closingHelps } from '../../session/memory/memory-refusal'
 import type { OpenRequest } from '../../session/documents/open-requests'
 import { copyQuestion } from '../stored-projects'

@@ -1,7 +1,7 @@
 // Checks the PNG of one layer without decoding a picture. Browsers show incomplete
 // and damaged images without an error, so a successful load proves nothing.
 import { Unzlib } from 'fflate'
-import { crc32 } from '../editor/raster/crc32'
+import { crc32 } from '../../editor/raster/crc32'
 import { INPUT_PIECE_BYTES, MAX_IDLE_BYTES } from './archive-directory'
 
 const PREFIX = 'data:image/png;base64,'

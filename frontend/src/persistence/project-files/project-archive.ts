@@ -2,7 +2,7 @@ import { strToU8, zip } from 'fflate'
 import {
   validateDocument,
   type DrawingDocument,
-} from '../editor/document/drawing-document'
+} from '../../editor/document/drawing-document'
 
 export const ARCHIVE_TYPE = 'application/zip'
 export const PROJECT_ENTRY = 'project.json'

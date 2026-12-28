@@ -1,4 +1,4 @@
-import type { ProjectEntry } from '../../persistence/project-storage'
+import type { ProjectEntry } from '../../persistence/storage/project-storage'
 import type { DocumentBinding } from './document-binding'
 
 // What storage says about the project of an open document. `entry` is null when the

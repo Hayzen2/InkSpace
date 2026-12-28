@@ -1,7 +1,7 @@
 import {
   validateDocument,
   type DrawingDocument,
-} from '../editor/document/drawing-document'
+} from '../../editor/document/drawing-document'
 import { stopUnless, unpackEntry } from './archive-directory'
 import { isCompleteLayerImage } from './layer-image-check'
 import { ARCHIVE_LIMITS, ProjectFileError } from './project-archive'

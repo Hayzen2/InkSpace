@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { flushPromises } from '../../../editor/test-support/scheduling'
-import type { Seen } from '../../../persistence/project-storage'
+import type { Seen } from '../../../persistence/storage/project-storage'
 import { brush, pen } from '../../../editor/test-support/engine-test-kit'
 import { noteOwner } from '../../documents/document-owner'
 import { createLibraryChanges } from '../library-changes'

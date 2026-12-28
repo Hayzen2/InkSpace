@@ -1,4 +1,4 @@
-import { ProjectFileError } from './project-archive'
+import { ProjectFileError } from '../project-files/project-archive'
 
 // Dexie wraps the browser's error, so the cause can be some levels down.
 export function hasCause(error: unknown, name: string): boolean {

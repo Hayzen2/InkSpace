@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { unpackEntry } from '../archive-directory'
-import { blobOf, expandingArchive } from '../test-support/project-samples'
+import { blobOf, expandingArchive } from '../../test-support/project-samples'
 
 const MiB = 1024 * 1024
 

@@ -16,7 +16,7 @@ import type {
   ChangeResult,
   ProjectEntry,
   Seen,
-} from '../../persistence/project-storage'
+} from '../../persistence/storage/project-storage'
 import { createBoundWriter } from '../documents/document-binding'
 import { createOwnWrites } from '../project-changes/own-writes'
 import { createSavePreparation } from '../saving/save-preparation'

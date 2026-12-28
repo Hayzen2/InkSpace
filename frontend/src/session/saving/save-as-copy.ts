@@ -6,7 +6,7 @@ import type {
   ChangeResult,
   ProjectEntry,
   Seen,
-} from '../../persistence/project-storage'
+} from '../../persistence/storage/project-storage'
 import { imagesOf } from './autosave'
 import type { DocumentBinding } from '../documents/document-binding'
 import {

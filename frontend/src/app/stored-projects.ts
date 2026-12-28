@@ -2,14 +2,17 @@ import type { DrawingDocument } from '../editor/document/drawing-document'
 import {
   moveEarlierProject,
   readEarlierProject,
-} from '../persistence/earlier-projects'
-import { ProjectFileError } from '../persistence/project-archive'
-import { readProject, type Concern } from '../persistence/project-reader'
+} from '../persistence/storage/earlier-projects'
+import { ProjectFileError } from '../persistence/project-files/project-archive'
+import {
+  readProject,
+  type Concern,
+} from '../persistence/project-files/project-reader'
 import {
   storage,
   withStoredIdentity,
   type ProjectEntry,
-} from '../persistence/project-storage'
+} from '../persistence/storage/project-storage'
 import type { Item } from '../services'
 import { saveQueue } from '../session/saving/save-queue'
 

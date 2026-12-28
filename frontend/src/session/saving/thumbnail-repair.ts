@@ -1,5 +1,8 @@
 import type { Size } from '../../editor/geometry'
-import type { ProjectEntry, Seen } from '../../persistence/project-storage'
+import type {
+  ProjectEntry,
+  Seen,
+} from '../../persistence/storage/project-storage'
 import {
   noteOwner,
   sameContent,

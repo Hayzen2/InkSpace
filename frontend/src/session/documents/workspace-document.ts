@@ -7,7 +7,7 @@ import type {
   ChangeResult,
   ProjectEntry,
   Seen,
-} from '../../persistence/project-storage'
+} from '../../persistence/storage/project-storage'
 import {
   AUTOSAVE_PAUSED,
   createAutosaver,

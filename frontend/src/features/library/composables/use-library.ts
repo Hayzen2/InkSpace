@@ -4,20 +4,20 @@ import {
   moveEarlierProject,
   readEarlierProject,
   recoverEarlierProject,
-} from '../../../persistence/earlier-projects'
+} from '../../../persistence/storage/earlier-projects'
 import {
   markStartup,
   restartStartupMarks,
-} from '../../../persistence/library-startup-marks'
-import { onChangeElsewhere } from '../../../persistence/project-changes'
+} from '../../../persistence/storage/library-startup-marks'
+import { onChangeElsewhere } from '../../../persistence/storage/project-changes'
 import {
   isNewerDatabase,
   onDatabaseBlocked,
-} from '../../../persistence/project-database'
+} from '../../../persistence/storage/project-database'
 import {
   storage,
   type ProjectEntry,
-} from '../../../persistence/project-storage'
+} from '../../../persistence/storage/project-storage'
 import { services, type Item } from '../../../services'
 import { projectNews } from '../../../session/project-changes/project-news'
 import { lastStored } from '../../../session/studio-session'

@@ -18,7 +18,7 @@ import {
   sampleProject,
   withTwoProjects,
   withWrongChecksum,
-} from '../test-support/project-samples'
+} from '../../test-support/project-samples'
 
 const always = () => true
 const MiB = 1024 * 1024
@@ -43,7 +43,7 @@ describe('correct projects', () => {
     'opens %s without a concern',
     async (name) => {
       const file = readFileSync(
-        new URL(`../../editor/fixtures/${name}.inkproj`, import.meta.url),
+        new URL(`../../../editor/fixtures/${name}.inkproj`, import.meta.url),
       )
       const { document, concerns } = await readProject(blobOf(file), always)
       expect(concerns).toEqual([])

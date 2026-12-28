@@ -2,7 +2,7 @@ import type {
   ChangeResult,
   ProjectEntry,
   Seen,
-} from '../../persistence/project-storage'
+} from '../../persistence/storage/project-storage'
 import type { Owner } from './document-owner'
 import { ANSWER_LIMIT_MS } from '../saving/storage-answer'
 
