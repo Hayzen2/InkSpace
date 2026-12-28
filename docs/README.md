@@ -2,6 +2,9 @@
 
 | Where | What |
 |---|---|
+| [development.md](development.md) | Local setups, tests, health checks and troubleshooting. |
+| [codebase-map.md](codebase-map.md) | What each folder holds and where to start. |
+| [limits-and-security.md](limits-and-security.md) | Current limits and security notes. |
 | [architecture/](architecture/README.md) | System architecture and the project data model (SVG previews and Archify sources). |
 | [flows/](flows/README.md) | Seven user and system flows: journey, drawing, layers, autosave, cloud save, authentication, import/export. |
 | [tasks.md](tasks.md) | Feature backlog (F001–F029) and the shared definition of done. |

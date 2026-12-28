@@ -45,9 +45,18 @@ See `README.md` for how to run the app.
 - Always keep comments about security, memory ownership and release, concurrency, transactions, and Rust/WASM safety.
 - Update or remove a comment in the same change that makes it outdated.
 
+## README
+
+Keep `README.md` short: only what a newcomer needs to understand the app and start it.
+
+- It holds what the app is, its main features, how to run it, essential warnings, basic contributor setup and links to `docs/`.
+- Put everything else in `docs/`: `development.md` for setups, tests, health checks and troubleshooting, `codebase-map.md` for the source layout, and `limits-and-security.md` for limits and security notes.
+- Don't add implementation details, long tables, progress or feature IDs to it.
+- When a feature ships, change at most a line of the README, and only if a newcomer needs to know. Keep it under about 80 lines.
+
 ## Code organization
 
-The README has a map of the directories. Put new code in the right place from the start:
+`docs/codebase-map.md` has a map of the directories. Put new code in the right place from the start:
 
 - Group code by feature or domain, not by file type. Frontend features live in `frontend/src/features/`. The drawing engine in `editor/` never imports from Vue, `features/`, `session/` or `services/`.
 - Keep UI, domain rules, persistence and infrastructure apart. Test domain rules without a browser.
