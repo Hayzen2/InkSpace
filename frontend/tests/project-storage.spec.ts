@@ -1038,6 +1038,60 @@ test.describe('storage problems', () => {
     await expect(card(p, UNTITLED)).toBeVisible()
   })
 
+  test('a drawing without a confirmed save is not called an empty library', async ({
+    page: p,
+    context,
+  }) => {
+    await openLibrary(p)
+    await expect(p.getByText('Your first canvas awaits')).toBeVisible()
+    const tool = await outside(context)
+    const release = await holdProjectChanges(tool, 'moved')
+    await button(p, 'Home').click()
+    await button(p, 'Start drawing').click()
+    await draw(p)
+    await menu(p, 'Library')
+    await expect(p.getByText('Your drawing is not saved')).toBeVisible()
+    await expect(p.getByText('Your first canvas awaits')).toHaveCount(0)
+    await release()
+    await expect(card(p, UNTITLED)).toBeVisible()
+    await expect(p.getByText('Your drawing is not saved')).toHaveCount(0)
+
+    // Once it is deleted, the library is known to be empty.
+    await manage(p, UNTITLED)
+    await confirmDelete(p)
+    await expect(p.getByText('Your first canvas awaits')).toBeVisible()
+  })
+
+  test('a drawing that is not saved by itself is not forgotten in an empty library', async ({
+    page: p,
+  }) => {
+    await p.addInitScript(() => localStorage.setItem('autosave', 'false'))
+    await p.goto('/')
+    await button(p, 'Start drawing').click()
+    await draw(p)
+    await menu(p, 'Library')
+    await expect(p.getByText('Your drawing is not saved')).toBeVisible()
+    await button(p, 'Studio').click()
+    await title(p, 'Close ' + UNTITLED).click()
+    await button(p, 'Discard changes').click()
+    await expect(p.getByText('Your first canvas awaits')).toBeVisible()
+  })
+
+  test('a drawing whose only project was deleted elsewhere is not forgotten', async ({
+    page: p,
+    context,
+  }) => {
+    await startDrawing(p)
+    const tool = await outside(context)
+    await openLibrary(tool)
+    await manage(tool, UNTITLED)
+    await confirmDelete(tool)
+    await expect(status(p)).toHaveText(DELETED)
+    await menu(p, 'Library')
+    await expect(p.getByText('Your drawing is not saved')).toBeVisible()
+    await expect(p.getByText('Your first canvas awaits')).toHaveCount(0)
+  })
+
   test('newer changes are saved once when the answer arrives', async ({
     page: p,
     context,

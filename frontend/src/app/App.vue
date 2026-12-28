@@ -85,6 +85,13 @@ const projectActions = useProjectActions(library, closing.remove)
 const openIds = computed(() =>
   workspace.documents.value.map((document) => document.binding.projectId),
 )
+// The library has no card for a drawing whose first save is not confirmed, or whose
+// project was deleted elsewhere.
+const hasUnstoredDrawing = computed(() =>
+  workspace.documents.value.some(
+    ({ binding }) => !binding.seen || (binding.refused && !binding.current),
+  ),
+)
 // Once the dialog is gone, which gives the focus back to an element that may have moved.
 watch(activeDialog, async (dialog, closed) => {
   if (closed !== PROJECT_INFORMATION || dialog) return
@@ -278,6 +285,7 @@ function nextTheme() {
       :home="page === 'Home'"
       :items="items"
       :open-ids="openIds"
+      :has-unstored-drawing="hasUnstoredDrawing"
       :account="account"
       :wait="wait"
       :error="error"
