@@ -391,7 +391,7 @@ A new agent reviewed the corrections, closing and library included. Verdict **pa
 | Firefox, complete again with 1 worker | 388 passed, **3 failed**, 1 skipped |
 | `compat` against the build of `main` | 6 passed in three browsers |
 | `earlier-builds` against `dae1373` | 3 passed. A first attempt failed because it used port 4190, which Firefox and WebKit block |
-| Rust, backend, full stack | not repeated locally, left to CI |
+| Rust, backend, full stack | not repeated locally, see *CI on the branch* |
 
 There is no complete Firefox run without a failure on this code. All failures are waits that ran out. No test failed in both runs of the same browser:
 
@@ -409,12 +409,25 @@ The last failure in the table was new, so it was examined. The card had been cli
 
 The speed of the machine changed a lot during these runs: the same test took between 2 and 17 s in one series.
 
+## CI on the branch (2026-12-28)
+
+Commit `7773232`. Its code is that of `5a9acc7`; only documents were added.
+
+| Run | Started by | Jobs | Result |
+|---|---|---|---|
+| [52250341226](https://github.com/Hayzen2/InkSpace/actions/runs/52250341226) | push | frontend, e2e, rust, backend | passed; the stack job does not run on branch pushes |
+| [52250339522](https://github.com/Hayzen2/InkSpace/actions/runs/52250339522) | by hand | the same and stack | passed |
+
+In both runs: 829 unit tests, 406 browser tests in Chromium with the screenshots, 5 Rust tests, 78 unit and 27 integration tests of the backend. No test was repeated. CI runs neither Firefox nor WebKit.
+
+**Rust brush.** The stack job built the WASM brush from source, started all services in Docker and passed all 7 tests in Chromium. They check that the page draws with *Rust / WASM*, that strokes in two documents of different size stay in their own, and how damaged brush memory is handled. The e2e job has no WASM build, so its drawing tests cover the Canvas 2D brush.
+
 ## Follow-up of *Resize canvas* (F007)
 
 AC-66 passed in all three browsers: with a failing, a silent and a refused save, no question appears and the resized copy opens. After a refusal for memory, the form keeps its values. The note in the backlog stays until its removal is approved.
 
 ## Open
 
-G7 to G9: CI with the full-stack job, merge, and the completion entry in `docs/tasks.md`. The merge and the entry need their own authorization.
+G8 and G9: merge, CI on `main`, and the completion entry in `docs/tasks.md`. A pull request, the merge and the entry each need their own authorization.
 
 Not run, and not claimed as passed: the timing comparison and the workloads W3 to W5 (F029). Deferred: a limit for undo memory (F014), calibration of the budget and suspending documents (F029).
