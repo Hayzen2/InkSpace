@@ -1,6 +1,6 @@
 # Frontend organization: verification record
 
-Results for the branch `refactor/frontend-organization`, compared with `main` at `adb104c`. The branch moves, renames and splits frontend code and extends the rules in `CLAUDE.md`. It is not meant to change behavior, stored data, contracts or appearance. The checks ran on 2026-12-28 and 2026-12-29: locally on Windows at `f787bfb`, the last commit that changes application code, and in CI at `0f7e1e0`.
+Results for the branch `refactor/frontend-organization`, compared with `main` at `adb104c`. The branch moves, renames and splits frontend code and extends the rules in `CLAUDE.md`. It is not meant to change behavior, stored data, contracts or appearance. The checks ran on 2026-12-28 and 2026-12-29: locally on Windows at `f787bfb`, the last commit that changes application code, and in CI at the commits listed below. The branch was merged on 2026-12-29 with pull request [#8](https://github.com/Hayzen2/InkSpace/pull/8).
 
 ## Local results
 
@@ -23,18 +23,23 @@ Results for the branch `refactor/frontend-organization`, compared with `main` at
 
 ## CI results
 
-Both runs tested commit `0f7e1e0` and passed.
+Every run passed.
 
-| Run | Jobs |
-|---|---|
-| [52470158973](https://github.com/Hayzen2/InkSpace/actions/runs/52470158973), on push | frontend, e2e, rust, backend |
-| [52470158779](https://github.com/Hayzen2/InkSpace/actions/runs/52470158779), started by hand | the same, and the full Docker stack |
+| Run | Started by | Commit | Jobs |
+|---|---|---|---|
+| [52470158973](https://github.com/Hayzen2/InkSpace/actions/runs/52470158973) | push to the branch | `0f7e1e0` | frontend, e2e, rust, backend |
+| [52470158779](https://github.com/Hayzen2/InkSpace/actions/runs/52470158779) | hand | `0f7e1e0` | the same, and the full Docker stack |
+| [52471379692](https://github.com/Hayzen2/InkSpace/actions/runs/52471379692) | push to the branch | `934c56d` | frontend, e2e, rust, backend |
+| [52479535636](https://github.com/Hayzen2/InkSpace/actions/runs/52479535636) | pull request #8 | `934c56d` | frontend, e2e, rust, backend |
+| [52480702831](https://github.com/Hayzen2/InkSpace/actions/runs/52480702831) | merge into `main` | `b748dc5` | the same, and the full Docker stack |
+
+`934c56d` is the last commit of the branch. It changes only this record. The merge commit `b748dc5` has exactly the same files.
 
 - **frontend:** lint, format, build and 830 unit tests. The bundles have the same file names as the local build.
 - **e2e:** 411 Chromium tests in the Linux Playwright image, with the screenshot tests. No screenshot was changed.
 - **rust:** 5 tests and the WASM build.
 - **backend:** 78 unit and 27 integration tests.
-- **stack:** the 7 tests in `tests/stack` against the Docker stack, which builds the WASM brush.
+- **stack:** the 7 tests in `tests/stack` against the Docker stack, which builds the WASM brush. They draw with it and check the strokes and the stored projects.
 
 CI runs no Firefox or WebKit tests. Those results are local.
 
