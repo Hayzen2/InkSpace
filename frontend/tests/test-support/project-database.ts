@@ -235,6 +235,48 @@ export async function holdProjectChanges(
     )
 }
 
+// Tells when the page has asked the browser for stored projects. From then on the
+// browser keeps the order, also between tabs. Call it before the action starts.
+export async function watchProjectRequests(p: Page) {
+  await p.evaluate(() => {
+    const requests: string[] = []
+    Object.assign(window, { requests })
+    // The database library keeps its own reference to `transaction` from the moment it
+    // connects, so replacing that function here would go unnoticed.
+    const { objectStore } = IDBTransaction.prototype
+    IDBTransaction.prototype.objectStore = function (name) {
+      requests.push(this.mode)
+      return objectStore.call(this, name)
+    }
+  })
+  const until = async (wanted: IDBTransactionMode[]) => {
+    await p.waitForFunction(
+      (wanted) =>
+        (window as unknown as { requests: string[] }).requests.some((mode) =>
+          (wanted as string[]).includes(mode),
+        ),
+      wanted,
+    )
+    // The answer to a later call shows that the browser has received the request.
+    await p.evaluate(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open('inkspace-local')
+          open.onerror = () => reject(open.error)
+          open.onsuccess = () => {
+            open.result.close()
+            resolve()
+          }
+        }),
+    )
+  }
+  return {
+    change: () => until(['readwrite']),
+    // While another tab changes projects, reading waits for it as well.
+    readOrChange: () => until(['readonly', 'readwrite']),
+  }
+}
+
 // Adds a project as this version stores it, with any file.
 export function storeProject(
   p: Page,

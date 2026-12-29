@@ -22,6 +22,7 @@ import {
   holdProjectChanges,
   saveAsEarlierVersion,
   storedProjects,
+  watchProjectRequests,
 } from './test-support/project-database'
 import {
   button,
@@ -1221,11 +1222,12 @@ test.describe('two tabs at the same moment', () => {
       await changes[first].prepare(p)
       await changes[second].prepare(q)
       const release = await holdProjectChanges(tool, 'moved')
+      const firstAsked = await watchProjectRequests(p)
+      const secondAsked = await watchProjectRequests(q)
       await changes[first].start(p)
-      // Lets the first change reach the browser before the second one.
-      await p.waitForTimeout(300)
+      await firstAsked.change()
       await changes[second].start(q)
-      await q.waitForTimeout(300)
+      await secondAsked.readOrChange()
       await release()
 
       const both: Change[] = [first, second]
