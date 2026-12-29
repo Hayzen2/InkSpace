@@ -1,0 +1,158 @@
+dialog {
+  background: var(--panel);
+  color: var(--ink);
+  margin: auto;
+  border-radius: 12px;
+  width: min(460px, 94vw);
+  max-height: 90dvh;
+  box-shadow: var(--shadow);
+  animation: enter var(--medium) var(--ease);
+}
+dialog::backdrop {
+  background: #0b151966;
+}
+dialog section,
+form {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+dialog section {
+  padding: 24px;
+}
+dialog header {
+  justify-content: space-between;
+}
+dialog label input:not([type='checkbox']) {
+  margin-top: 6px;
+}
+.studio-menu {
+  width: min(496px, 94vw);
+}
+.studio-menu header button {
+  --rest: var(--bg);
+  border: 1px solid var(--line);
+}
+.document-name > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+}
+.document-name small {
+  font-size: 12px;
+  font-weight: 550;
+}
+.studio-commands {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 8px;
+}
+.studio-commands h3 {
+  grid-column: 1 / -1;
+  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--muted);
+}
+.studio-commands button:not(.primary) {
+  --rest: transparent;
+  border: 0;
+  padding-inline: 6px;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 620;
+  justify-content: flex-start;
+  text-align: left;
+}
+.studio-documents {
+  display: grid;
+  gap: 2px;
+}
+.studio-documents h3 {
+  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--muted);
+}
+.studio-documents button {
+  border: 0;
+  padding-inline: 6px;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 620;
+  justify-content: flex-start;
+  text-align: left;
+}
+.studio-documents button:not([aria-pressed='true']) {
+  --rest: transparent;
+}
+.studio-documents span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio-documents small {
+  flex: none;
+  color: var(--muted);
+}
+.studio-documents .attention {
+  color: var(--error);
+}
+.studio-commands svg {
+  color: var(--selection-text);
+}
+/* All buttons of the header stay in one row. */
+@media (max-width: 430px) {
+  .to-studio span {
+    display: none;
+  }
+}
+@media (max-width: 470px) {
+  .action-message {
+    min-height: calc(4 * 1.5em);
+  }
+  .studio-commands button:not(.primary) {
+    font-size: 13px;
+    padding-inline: 2px;
+    gap: 6px;
+  }
+  .studio-commands {
+    gap: 2px 4px;
+  }
+}
+.test,
+.curve {
+  background: var(--raised);
+  padding: 16px;
+  touch-action: none;
+  font-family: monospace;
+  height: 124px;
+  width: 100%;
+}
+.info {
+  max-height: 200px;
+  margin: auto;
+}
+.info-thumbnail {
+  width: min(100%, 320px);
+  margin: auto;
+}
+.placeholder.info-thumbnail {
+  height: auto;
+}
+button.danger {
+  color: var(--error);
+}
+.question {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+/* Room for the longest message, so the dialog never changes its size for one. */
+.action-message {
+  min-height: calc(3 * 1.5em);
+  font-size: 13px;
+}

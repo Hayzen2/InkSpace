@@ -1,0 +1,270 @@
+* {
+  box-sizing: border-box;
+  accent-color: var(--accent);
+}
+/* Keep the gallery aligned with or without a classic scrollbar. The drawing
+   workspace uses the whole viewport and scrolls only inside its panels. */
+#app:has(> .site) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+#app:has(> .site):has(dialog[open]) {
+  overflow: hidden;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 550 14px/1.5 var(--sans);
+  min-height: 100dvh;
+  transition:
+    background-color var(--medium),
+    color var(--medium);
+}
+header,
+nav,
+footer,
+button,
+.tabs > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+nav {
+  flex-wrap: wrap;
+}
+button,
+input,
+summary {
+  font: inherit;
+  color: inherit;
+  border-radius: var(--radius);
+  min-width: 0;
+}
+button,
+summary {
+  cursor: pointer;
+  font-weight: 680;
+}
+button {
+  min-height: var(--control);
+  min-width: var(--control);
+  padding: 0 12px;
+  justify-content: center;
+  transition:
+    background-color var(--fast) var(--ease),
+    border-color var(--fast),
+    color var(--fast),
+    opacity var(--fast);
+}
+button:is([title], [aria-label]):has(> svg:only-child) {
+  padding: 0;
+}
+.hero footer {
+  gap: 12px;
+}
+.search .dropdown {
+  flex-shrink: 0;
+}
+/* State changes use paint only. Keep hit areas and icon positions fixed. */
+:where(
+    dialog nav,
+    dialog form,
+    .hero footer,
+    .library-title,
+    .maker-bottom,
+    .wait
+  )
+  button:not(.primary) {
+  --rest: var(--bg);
+  border: 1px solid var(--line);
+}
+button,
+summary {
+  background-color: var(--rest, transparent);
+}
+button:is([aria-pressed='true'], [aria-current='page'], [aria-expanded='true']),
+.current {
+  --rest: var(--selected);
+  --hot: var(--selection-hover);
+  --down: var(--selection-pressed);
+  color: var(--selection-text);
+}
+button[aria-pressed='true']:not(.preset) > svg {
+  stroke-width: 2.25;
+}
+button.primary {
+  --rest: var(--accent);
+  --hot: var(--hover);
+  --down: color-mix(in srgb, var(--hover) 84%, var(--ink));
+  color: var(--on);
+}
+@media (hover: hover) {
+  button:enabled:hover,
+  summary:hover {
+    background-color: var(--hot, var(--hover-surface));
+  }
+}
+button:enabled:active,
+summary:active {
+  background-color: var(--down, var(--pressed-surface));
+}
+:is(button, input):disabled,
+button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+svg {
+  width: var(--icon);
+  height: var(--icon);
+  flex: none;
+  stroke-width: 1.8;
+}
+:focus-visible {
+  outline: var(--ring);
+  outline-offset: 2px;
+}
+:is(.tabs, .rail, .preset-rows, .layer, .inspector-body nav)
+  button:focus-visible {
+  outline-offset: -2px;
+}
+input:not([type='range'], [type='checkbox']),
+.dropdown {
+  background: var(--panel);
+  border: 1px solid var(--control-line);
+  height: var(--control);
+  padding: 4px 8px;
+  width: 100%;
+  transition:
+    border-color var(--fast),
+    background-color var(--fast);
+}
+:is(.dropdown, input:not([type='range'], [type='checkbox'])):enabled:hover {
+  border-color: var(--muted);
+}
+input[type='range'] {
+  width: 100%;
+  height: 24px;
+  cursor: pointer;
+}
+
+button.dropdown {
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  --hot: color-mix(in srgb, var(--panel) 65%, var(--raised));
+}
+.dropdown span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.dropdown svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transition: transform var(--fast);
+}
+.dropdown[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+  color: var(--selection-text);
+}
+.dropdown-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--control-line) transparent;
+  font: 600 13px/1.35 var(--sans);
+  text-align: left;
+}
+.dropdown-menu [role='option'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: var(--control);
+  padding: 6px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+  user-select: none;
+}
+.dropdown-menu .highlighted {
+  background: var(--hover-surface);
+}
+.dropdown-menu [aria-selected='true'] {
+  background: var(--selected);
+  color: var(--selection-text);
+  font-weight: 720;
+}
+.dropdown-menu [aria-selected='true'].highlighted {
+  background: var(--selection-hover);
+}
+.dropdown-menu [role='option']:active {
+  background: var(--pressed-surface);
+}
+.dropdown-menu svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
+}
+@media (forced-colors: active) {
+  .dropdown-menu .highlighted {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+}
+input::placeholder {
+  color: var(--muted);
+}
+label,
+summary {
+  display: block;
+  font-size: 13px;
+  font-weight: 680;
+}
+summary {
+  display: list-item;
+  padding: 8px;
+}
+p,
+small {
+  color: var(--muted);
+}
+.end {
+  margin-left: auto;
+}
+h1,
+h2,
+.brand {
+  font-family: var(--serif);
+  letter-spacing: -0.035em;
+  font-weight: 540;
+  line-height: 1.08;
+}
+h1 {
+  font-size: clamp(36px, 4vw, 64px);
+}
+h2 {
+  font-size: clamp(24px, 2vw, 32px);
+}
+h3 {
+  font-weight: 780;
+  font-size: 15px;
+}

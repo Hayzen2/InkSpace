@@ -1,0 +1,214 @@
+.hero {
+  display: grid;
+  grid-template-columns: 42% 58%;
+  align-items: center;
+}
+.hero h1 {
+  font-size: clamp(46px, 5.8vw, 86px);
+  line-height: 1.01;
+}
+.hero h1 span {
+  color: var(--accent);
+}
+.hero p {
+  margin: 20px 0 28px;
+  font-size: clamp(15px, 1.25vw, 20px);
+}
+.big {
+  height: 52px;
+  gap: 12px;
+  padding-inline: 22px;
+  font-size: 16px;
+}
+.big svg:last-child {
+  margin-left: 18px;
+}
+.hero footer {
+  margin-top: 12px;
+}
+.print {
+  display: block;
+  position: relative;
+  padding: 0;
+  width: 100%;
+  height: clamp(340px, 32vw, 460px);
+  overflow: hidden;
+  border-radius: 3px;
+}
+.print img,
+.work img,
+.placeholder {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--slow) var(--ease);
+}
+.print:active img {
+  transform: scale(1.012);
+}
+.print:hover small {
+  color: var(--selection-text);
+}
+.print small {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  background: var(--bg);
+  padding: 10px 4px 0 16px;
+  display: flex;
+  gap: 8px;
+}
+.section-title {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+  margin: 40px 0 20px;
+}
+.section-title button {
+  color: var(--accent);
+}
+.works {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+article {
+  position: relative;
+  min-width: 0;
+}
+button.work {
+  --hot: transparent;
+  --down: transparent;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  width: 100%;
+  text-align: left;
+  gap: 12px;
+  justify-items: stretch;
+}
+.work strong {
+  transition: color var(--fast);
+}
+.work:is(:hover, :focus-visible) strong {
+  color: var(--selection-text);
+}
+.work:active img {
+  transform: scale(0.99);
+}
+.work img,
+.placeholder {
+  height: auto;
+  aspect-ratio: 1.6;
+  border-radius: 4px;
+  background: var(--raised);
+  display: grid;
+  place-items: center;
+}
+/* The user's own artwork, shown whole inside the frame that samples fill. */
+.thumbnail {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1.6;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--raised);
+}
+.thumbnail img {
+  display: block;
+  width: auto;
+  height: 100%;
+  min-height: 1px;
+  max-width: 100%;
+  aspect-ratio: auto;
+  object-fit: contain;
+  border-radius: 0;
+}
+.thumbnail img.wide {
+  width: 100%;
+  height: auto;
+}
+.thumbnail img:not(.alpha-grid) {
+  background: none;
+}
+.alpha-grid,
+.thumbnail .alpha-grid {
+  background-image: conic-gradient(
+    #d5d5d5 25%,
+    white 0 50%,
+    #d5d5d5 0 75%,
+    white 0
+  );
+  background-size: 16px 16px;
+}
+.work > span:last-child {
+  padding-right: 40px;
+}
+.work strong,
+.work small,
+.tabs span,
+.layer span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.work small {
+  font-size: 12px;
+  font-weight: 550;
+  margin-top: 3px;
+}
+.work small svg {
+  display: inline;
+  width: 14px;
+}
+.more {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+}
+.rows {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.rows .work {
+  grid-template-columns: 100px minmax(0, 1fr);
+}
+.rows .more {
+  bottom: 12px;
+}
+.library-title h1 {
+  flex: 1;
+}
+.filters {
+  margin: 32px 0 16px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.search {
+  margin-bottom: 24px;
+}
+.search .dropdown {
+  width: 104px;
+  margin-left: auto;
+}
+.search input[type='search'] {
+  max-width: 360px;
+}
+.wait button {
+  margin-top: 12px;
+  display: flex;
+}
+.empty {
+  text-align: center;
+  padding: 10vh 0;
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+}
+.empty svg {
+  width: 60px;
+  height: 60px;
+  color: var(--gold);
+}

@@ -11,7 +11,7 @@ The launch surface uses a quiet two-column print and action area, then recent wo
 | Files | Responsibility |
 | --- | --- |
 | index.html, public/ink.svg, public/*.jpg | Early theme selection, product mark and editable artwork |
-| src/styles/, new-canvas-dialog.css | Paper Studio and Midnight Ink tokens, layout, component states and motion |
+| src/styles/, styles/ of each feature | Paper Studio and Midnight Ink tokens, layout, component states and motion |
 | src/app/, src/features/library, account, cloud, src/shared/Modal.vue | Navigation, project management, settings, account screens and native dialogs |
 | src/features/canvas-creation/ | New canvas dialog and presets |
 | src/features/studio/ | Studio, tool settings, pointer handling, brushes, color, history and layer controls |

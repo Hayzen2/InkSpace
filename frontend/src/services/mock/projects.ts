@@ -2,7 +2,7 @@ import {
   blankDocument,
   withoutCloudLink,
 } from '../../editor/document/drawing-document'
-import { readProject } from '../../persistence/project-reader'
+import { readProject } from '../../persistence/project-files/project-reader'
 import { samples } from '../sample-artworks'
 import type { Item, ProjectService } from '../contracts'
 import { remote } from './remote'

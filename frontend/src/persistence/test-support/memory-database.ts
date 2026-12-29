@@ -1,11 +1,11 @@
 // Stands in for the project database, to test what an operation compares and writes.
 // It has no transactions; those are tested in browsers.
-import { NewerDatabaseError, toStorageError } from '../storage-errors'
+import { NewerDatabaseError, toStorageError } from '../storage/storage-errors'
 import type {
   EarlierProject,
   ProjectEntry,
   StoredFile,
-} from '../project-database'
+} from '../storage/project-database'
 
 function memoryTable<Row extends { id: string }>() {
   const rows = new Map<string, Row>()

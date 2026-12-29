@@ -30,14 +30,14 @@ Objectives:
 
 | Area | Where |
 |---|---|
-| The list comes from the `entries` store and reads no project file | [`project-storage.ts`](../../frontend/src/persistence/project-storage.ts), [`use-library.ts`](../../frontend/src/features/library/use-library.ts) |
-| Loading, slow, blocked, failed, newer-version and empty states; an unknown library is never called empty | `use-library.ts`, [`Gallery.vue`](../../frontend/src/features/library/Gallery.vue) |
-| Cards, grid and list, source filters, search field, sort dropdown, information dialog | `Gallery.vue`, [`ProjectInformation.vue`](../../frontend/src/features/library/ProjectInformation.vue) |
+| The list comes from the `entries` store and reads no project file | [`project-storage.ts`](../../frontend/src/persistence/storage/project-storage.ts), [`use-library.ts`](../../frontend/src/features/library/composables/use-library.ts) |
+| Loading, slow, blocked, failed, newer-version and empty states; an unknown library is never called empty | `use-library.ts`, [`Gallery.vue`](../../frontend/src/features/library/components/Gallery.vue) |
+| Cards, grid and list, source filters, search field, sort dropdown, information dialog | `Gallery.vue`, [`ProjectInformation.vue`](../../frontend/src/features/library/components/ProjectInformation.vue) |
 | Rename, delete and save compare the seen revision in the transaction that makes the change | `project-storage.ts` |
-| A stale delete is refused and asks again with the current title and date | [`use-project-actions.ts`](../../frontend/src/app/use-project-actions.ts) |
-| Thumbnails are made from the visible layers with each saved snapshot and stored in the same transaction | [`renderer.ts`](../../frontend/src/editor/rendering/renderer.ts), [`autosave.ts`](../../frontend/src/session/autosave.ts) |
-| The latest opening wins; a failed one keeps the open document; leaving asks about unsaved work | [`open-requests.ts`](../../frontend/src/session/open-requests.ts), [`leave-document.ts`](../../frontend/src/session/leave-document.ts) |
-| Import, and export of the stored bytes | [`use-documents.ts`](../../frontend/src/app/use-documents.ts), [`stored-projects.ts`](../../frontend/src/app/stored-projects.ts) |
+| A stale delete is refused and asks again with the current title and date | [`use-project-actions.ts`](../../frontend/src/app/composables/use-project-actions.ts) |
+| Thumbnails are made from the visible layers with each saved snapshot and stored in the same transaction | [`renderer.ts`](../../frontend/src/editor/rendering/renderer.ts), [`autosave.ts`](../../frontend/src/session/saving/autosave.ts) |
+| The latest opening wins; a failed one keeps the open document; leaving asks about unsaved work | [`open-requests.ts`](../../frontend/src/session/documents/open-requests.ts), [`leave-document.ts`](../../frontend/src/session/documents/leave-document.ts) |
+| Import, and export of the stored bytes | [`use-documents.ts`](../../frontend/src/app/composables/use-documents.ts), [`stored-projects.ts`](../../frontend/src/app/stored-projects.ts) |
 
 **Simulated:** the *Mock cloud* filter, demo sign-in and uploads exist for the session only. **Samples** are fixed pictures that open as new projects. Both stay as they are.
 

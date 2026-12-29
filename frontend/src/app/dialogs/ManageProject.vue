@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import DeleteProject from '../../features/library/DeleteProject.vue'
-import ProjectInformation from '../../features/library/ProjectInformation.vue'
-import type { ChangeState } from '../../session/project-change'
+import DeleteProject from '../../features/library/components/DeleteProject.vue'
+import ProjectInformation from '../../features/library/components/ProjectInformation.vue'
+import type { ChangeState } from '../../session/project-changes/project-change'
 import { busy, notice } from '../../session/studio-session'
-import type { ProjectActions } from '../use-project-actions'
+import type { ProjectActions } from '../composables/use-project-actions'
 
 const props = defineProps<{ actions: ProjectActions }>()
 const { selected, openDocument, opening, question, state, isLocked } =

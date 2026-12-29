@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { LeaveChoice } from '../../session/leave-document'
-import type { CopyOutcome } from '../../session/save-as-copy'
-import { answerInTime } from '../../session/storage-answer'
+import type { LeaveChoice } from '../../session/documents/leave-document'
+import type { CopyOutcome } from '../../session/saving/save-as-copy'
+import { answerInTime } from '../../session/saving/storage-answer'
 import { busy, notice, notify } from '../../session/studio-session'
-import type { WorkspaceDocument } from '../../session/workspace-document'
+import type { WorkspaceDocument } from '../../session/documents/workspace-document'
 import { shownTitle } from '../../shared/shown-title'
 
 const props = defineProps<{

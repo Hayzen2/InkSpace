@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import { hasCause } from '../../../persistence/storage-errors'
+import { hasCause } from '../../../persistence/storage/storage-errors'
 import type { Category, Preset, PresetSettings } from './preset-catalog'
 import {
   REFUSED,

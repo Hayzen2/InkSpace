@@ -1,4 +1,4 @@
-import { sameSettings } from '../canvas-draft'
+import { sameSettings } from '../domain/canvas-draft'
 import type { Category, Preset, PresetSettings } from './preset-catalog'
 import {
   MAX_NAME,

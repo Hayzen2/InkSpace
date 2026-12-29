@@ -5,31 +5,31 @@ import type {
 } from '../editor/engine/drawing-engine'
 import type { EngineDocument } from '../editor/engine/engine-document'
 import type { DrawingDocument } from '../editor/document/drawing-document'
-import { onChangeElsewhere } from '../persistence/project-changes'
-import { isNewerDatabase } from '../persistence/project-database'
+import { onChangeElsewhere } from '../persistence/storage/project-changes'
+import { isNewerDatabase } from '../persistence/storage/project-database'
 import {
   packForStorage,
   storage,
   type ChangeResult,
   type ProjectContent,
   type ProjectEntry,
-} from '../persistence/project-storage'
+} from '../persistence/storage/project-storage'
 import { autosaveEnabled } from '../shared/preferences'
 import { quotedTitle } from '../shared/shown-title'
-import { imagesOf, UNSAVED } from './autosave'
-import { createBoundWriter } from './document-binding'
-import type { Owner } from './document-owner'
-import { isSafeToClose } from './leave-document'
-import { closingHelps, explainRefusal } from './memory-refusal'
-import { createMemoryUsage } from './memory-usage'
-import { createOpenRequests } from './open-requests'
-import { ownWrites } from './own-writes'
-import { projectNews } from './project-news'
-import { savePreparation } from './save-preparation'
-import { saveQueue } from './save-queue'
-import { measureImage } from './thumbnail-repair'
-import { createVersionCheck } from './version-check'
-import { createWorkspace } from './workspace'
+import { imagesOf, UNSAVED } from './saving/autosave'
+import { createBoundWriter } from './documents/document-binding'
+import type { Owner } from './documents/document-owner'
+import { isSafeToClose } from './documents/leave-document'
+import { closingHelps, explainRefusal } from './memory/memory-refusal'
+import { createMemoryUsage } from './memory/memory-usage'
+import { createOpenRequests } from './documents/open-requests'
+import { ownWrites } from './project-changes/own-writes'
+import { projectNews } from './project-changes/project-news'
+import { savePreparation } from './saving/save-preparation'
+import { saveQueue } from './saving/save-queue'
+import { measureImage } from './saving/thumbnail-repair'
+import { createVersionCheck } from './documents/version-check'
+import { createWorkspace } from './documents/workspace'
 import {
   bytesOf,
   createWorkspaceDocument,
@@ -37,7 +37,7 @@ import {
   statusOf,
   type WorkspaceDocument,
   type WorkspaceServices,
-} from './workspace-document'
+} from './documents/workspace-document'
 
 const NOTICE_MS = 4500
 
