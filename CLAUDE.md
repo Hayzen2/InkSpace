@@ -84,7 +84,7 @@ A feature with one or two files stays flat. Once it mixes several kinds of files
 - Go at most one level deeper than these folders, as in `components/panels/`.
 - `session/`, `persistence/` and `editor/` are sorted by topic instead, such as `session/saving/`. Keep the one file that ties an area together at its root.
 - A file that belongs to no folder, such as one that connects a feature to another area, can stay at the root of the feature.
-- A test sits in the `__tests__/` of the folder its file is in, and has the name of that file.
+- A test sits in the `__tests__/` of the folder its file is in. Its name starts with the name of that file, as in `drawing-engine.undo.test.ts`. A test of several files is named after what they do together.
 
 ### Dependencies
 
@@ -97,7 +97,7 @@ A feature with one or two files stays flat. Once it mixes several kinds of files
 
 ### Styles
 
-- Put a stylesheet with the feature it belongs to. `styles/` holds the theme, base elements, page frame, dialogs and messages that all pages share.
+- Put a stylesheet with the feature it belongs to. `styles/` holds the theme, base elements, page frame, dialogs, messages and small-screen rules that all pages share.
 - `styles/app.css` lists the global stylesheets. Their order decides which rule wins, so add a new one on purpose and don't sort the list.
 
 ### When you add a file
