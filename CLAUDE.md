@@ -84,7 +84,7 @@ A feature with one or two files stays flat. Once it mixes several kinds of files
 - Go at most one level deeper than these folders, as in `components/panels/`.
 - `session/`, `persistence/` and `editor/` are sorted by topic instead, such as `session/saving/`. Keep the one file that ties an area together at its root.
 - A file that belongs to no folder, such as one that connects a feature to another area, can stay at the root of the feature.
-- Every folder has its own `__tests__/`, and a test is named after the file it checks.
+- A test sits in the `__tests__/` of the folder its file is in, and has the name of that file.
 
 ### Dependencies
 
