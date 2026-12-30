@@ -16,6 +16,7 @@ import {
   Pipette,
   Plus,
   Redo2,
+  RotateCw,
   Scan,
   Undo2,
   Wind,
@@ -42,6 +43,7 @@ import Inspector from './Inspector.vue'
 import { useCanvasInput } from '../composables/use-canvas-input'
 import { useCanvasView } from '../composables/use-canvas-view'
 import { useKeyboardShortcuts } from '../composables/use-keyboard-shortcuts'
+import { viewText } from '../domain/view-text'
 import { startEngine, stopEngine } from '../start-engine'
 import { useToolSettings } from '../stores/tool-settings-store'
 
@@ -97,6 +99,9 @@ const sheetStyle = computed(() => ({
   '--scale': zoom.value / 100,
   cursor: cursor.value ?? 'crosshair',
 }))
+const changedView = computed(() =>
+  view.state.value ? viewText(view.state.value) : '',
+)
 const history = computed(() => {
   void revision.value
   void sessionChanges.value
@@ -292,7 +297,8 @@ defineExpose({
           :resizable="!narrow"
           @select="togglePanel"
           @close="inspectorOpen = false"
-          @fit="view.fit"
+          :view="view"
+          :drawing="input.isDrawing()"
       /></Transition>
     </div>
     <footer class="status">
@@ -301,10 +307,30 @@ defineExpose({
         {{ settings.tool }} · {{ brushEngine }}</span
       ><button title="Zoom out" @click="input.zoomBy(0.8)">
         <ZoomOut /></button
-      ><output>{{ Math.round(zoom) }}%</output
+      ><button
+        class="zoom"
+        title="Actual size"
+        :disabled="input.isDrawing()"
+        @click="view.actualSize"
+      >
+        <output>{{ Math.round(zoom) }}%</output></button
       ><button title="Zoom in" @click="input.zoomBy(1.25)">
         <ZoomIn /></button
-      ><button title="Fit canvas" @click="view.fit"><Scan /></button
+      ><button
+        title="Fit canvas"
+        :disabled="input.isDrawing()"
+        @click="view.fit"
+      >
+        <Scan /></button
+      ><button
+        v-if="changedView"
+        class="turned"
+        title="Reset view"
+        :aria-label="changedView + ' Reset view'"
+        :disabled="input.isDrawing()"
+        @click="view.reset"
+      >
+        <RotateCw aria-hidden="true" /><span>{{ changedView }}</span></button
       ><span class="end" role="status"
         ><button v-if="binding?.refused" @click="$emit('conflict')">
           {{ saveStatus }}</button

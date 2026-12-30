@@ -5,15 +5,20 @@ import {
   invert,
   mapPoint,
   mirrorAt,
+  shownAngle,
   turnAt,
   viewMatrix,
+  zoomTo,
   type ViewState,
 } from '../../../editor/viewport/view-transform'
 import { activeDocument } from '../../../session/studio-session'
+import { shownDegrees } from '../domain/view-text'
 
 type ClientPosition = { clientX: number; clientY: number }
 
 const CENTRE: Point = { x: 0, y: 0 }
+// Degrees for one press of a button or key.
+export const ROTATION_STEP = 15
 
 // Shows the active document in the viewport. Its matrix places the canvas on the screen,
 // and the inverse finds the document under the pointer, so both always agree. Each
@@ -67,6 +72,14 @@ export function useCanvasView(
     change((view, canvas) => fitView(view, canvas, size.value))
     activeDocument.value!.view.fitted = true
   }
+  const state = computed(() => activeDocument.value?.view)
+  const angle = computed(() => (state.value ? shownDegrees(state.value) : 0))
+  const turn = (degrees: number) =>
+    change((view) => turnAt(view, degrees, CENTRE))
+  function reset() {
+    change((view) => ({ ...view, rotation: 0, mirrorX: false, mirrorY: false }))
+    fit()
+  }
   function fitOnce() {
     if (activeDocument.value?.view.fitted !== false || !matrix.value) return
     fit()
@@ -90,7 +103,12 @@ export function useCanvasView(
     toScreen,
     toDocument,
     change,
+    state,
+    // In degrees, as shown and typed.
+    angle,
     fit,
+    actualSize: () => change((view) => zoomTo(view, 100, CENTRE)),
+    reset,
     // Moves the canvas, in pixels of the screen.
     moveBy,
     // Moves what is visible by a share of the viewport.
@@ -100,7 +118,9 @@ export function useCanvasView(
         y: -share.y * size.value.height,
       }),
     // Positive degrees turn clockwise, as seen on the screen.
-    turn: (degrees: number) => change((view) => turnAt(view, degrees, CENTRE)),
+    turn,
+    setAngle: (degrees: number) =>
+      state.value && turn(degrees - shownAngle(state.value)),
     mirror: (axis: 'x' | 'y') => change((view) => mirrorAt(view, axis, CENTRE)),
   }
 }

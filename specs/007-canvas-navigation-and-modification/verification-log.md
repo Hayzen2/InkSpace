@@ -249,10 +249,22 @@ T04 was committed before its full run on Chromium. This run includes it.
 | New browser tests before the change | 8 of 13 failed. Three of the eight only because browsers write a matrix with six digits, so the comparison was too strict. It now uses four decimals. The unit tests check the exact numbers, for example that a slow pinch ends where a fast one does |
 | `npm test`, type check, build, ESLint, Prettier | pass, 882 tests |
 | `navigation`, `recovery`, `studio` in three browsers | 141 passed. The test that starts at 3 % failed because its window was too low and gave 2.1 %. With a height of 307 px it passes in all three |
-| Full suite on Chromium | 443 passed, 8 failed: the workspace pictures explained in T04 |
+| Full suite on Chromium | 443 passed, 8 failed: the layouts explained in T04. At 1440 and 390 px the picture of the preferences now differs too, because of the new sentence |
 
 ## T09 — Rules for bounds, painted areas, cut pixels and memory (2026-12-31)
 
 Done before T07 and T08 because it depends only on C1 and changes nothing on the screen. `npm test`: 886 passed in 62 files. Type check, ESLint and Prettier pass. Each new test file failed before its code existed. The memory values of spec §8 are tested in MiB, at the last size that fits and the first that does not.
 
 **Decision:** `restore` of the cut pixels has no position argument. The strips know their place in the canvas from before the cut, and undo always restores that canvas.
+
+## T07 — View controls, actual size and reset (2026-12-31)
+
+| Check | Result |
+|---|---|
+| New browser tests before the change | failed for the missing controls |
+| `npm test`, type check, build, ESLint, Prettier | pass, 888 tests |
+| `navigation`, `controls` in three browsers | 168 passed |
+| Full suite on Chromium | 449 passed, 10 failed, all of them pictures: the 8 layouts from before, and now the status bar in *several documents* and *stored project states* at 390 px |
+| Looked at in both themes and at 1440, 390 and 360 px | Controls are 44 px high on small screens. Nothing scrolls sideways |
+
+**The status bar on small screens lost its side padding of 4 px.** At 360 px the button for a turned view needed 7 px more than were free, and it would have pushed the save status aside, which FR-UX-02 forbids. The buttons bring their own space. Only this row of the pictures changed.

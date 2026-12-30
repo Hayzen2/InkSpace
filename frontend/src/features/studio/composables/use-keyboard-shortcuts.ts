@@ -6,7 +6,7 @@ import {
   notify,
 } from '../../../session/studio-session'
 import type { useCanvasInput } from './use-canvas-input'
-import type { CanvasView } from './use-canvas-view'
+import { ROTATION_STEP, type CanvasView } from './use-canvas-view'
 import { arrowShare } from '../domain/arrow-pan'
 import { keyTarget } from '../domain/key-target'
 import { useToolSettings, type Tool } from '../stores/tool-settings-store'
@@ -19,8 +19,6 @@ const toolKeys: Record<string, Tool> = {
   p: 'pen',
   z: 'zoom',
 }
-
-const ROTATION_STEP = 15
 
 export function useKeyboardShortcuts(
   input: ReturnType<typeof useCanvasInput>,
@@ -74,6 +72,9 @@ export function useKeyboardShortcuts(
         break
       case '0':
         view.fit()
+        break
+      case '1':
+        view.actualSize()
         break
       case '+':
       case '=':

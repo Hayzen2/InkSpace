@@ -8,16 +8,23 @@ import {
 } from '../../../session/studio-session'
 import { inspectorOnLeft, inspectorWidth } from '../../../shared/preferences'
 import BrushPanel from './panels/BrushPanel.vue'
+import type { CanvasView } from '../composables/use-canvas-view'
 import ColorPanel from './panels/ColorPanel.vue'
 import LayerPanel from './panels/LayerPanel.vue'
+import ViewControls from './ViewControls.vue'
 
 type PanelName = 'Brushes' | 'Colors' | 'Layers' | 'History'
 
 const MIN_WIDTH = 260
 const MAX_WIDTH = 420
 
-defineProps<{ panel: PanelName; resizable: boolean }>()
-const emit = defineEmits<{ select: [panel: PanelName]; close: []; fit: [] }>()
+defineProps<{
+  panel: PanelName
+  resizable: boolean
+  view: CanvasView
+  drawing: boolean
+}>()
+const emit = defineEmits<{ select: [panel: PanelName]; close: [] }>()
 
 const panels = { Brushes: Brush, Colors: Palette, Layers, History }
 
@@ -89,9 +96,10 @@ function drag(event: PointerEvent) {
       >
       <details open class="navigator">
         <summary>Navigator</summary>
-        <button title="Fit artwork" @click="emit('fit')">
+        <button title="Fit artwork" @click="view.fit">
           <img alt="Canvas preview" :src="preview" />
         </button>
+        <ViewControls :view="view" :disabled="drawing" />
       </details>
     </div>
   </aside>

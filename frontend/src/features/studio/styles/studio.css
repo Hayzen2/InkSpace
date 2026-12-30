@@ -211,6 +211,13 @@ output {
   font-size: 12px;
   color: var(--muted);
 }
+.status .zoom {
+  padding: 0;
+}
+.status .turned {
+  gap: 6px;
+  color: var(--selection-text);
+}
 /* Only there while the user has something to decide. */
 .status [role='status'] button {
   color: var(--selection-text);
@@ -339,7 +346,7 @@ aside > nav {
   border-top: 1px solid var(--line);
   padding-top: 8px;
 }
-.navigator button {
+.navigator > button {
   width: 100%;
   --rest: var(--stage);
   padding: 8px;
@@ -347,6 +354,29 @@ aside > nav {
 .navigator img {
   height: 104px;
   object-fit: contain;
+}
+.view-controls > div {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+}
+/* Gives way in the narrowest inspector, so its row stays together. */
+.view-controls .angle {
+  position: relative;
+  flex: 0 1 68px;
+}
+.studio .view-controls .angle input {
+  width: 100%;
+  margin: 0;
+  padding: 0 18px 0 8px;
+  text-align: right;
+}
+.view-controls .angle span {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
 }
 .channel {
   display: grid;
@@ -525,6 +555,18 @@ aside > nav {
   }
   .studio .status output {
     min-width: 36px;
+  }
+  /* Leaves room for the button that appears while the view is turned. */
+  .studio .status {
+    padding: 0;
+  }
+  .studio .status .zoom {
+    min-width: 44px;
+    justify-content: center;
+  }
+  /* The name of the button still tells how the view is turned. */
+  .status .turned span {
+    display: none;
   }
 }
 @media (max-height: 500px) {

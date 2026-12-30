@@ -17,10 +17,16 @@ import {
 import { newCanvas, switchTo, tab } from './test-support/open-documents'
 import {
   button,
+  bytesOf,
   canvas,
+  contentOf,
+  downloadFrom,
+  draw,
   isSaved,
   menu,
+  pixels,
   startDrawing,
+  status,
   title,
 } from './test-support/studio-actions'
 
@@ -76,7 +82,7 @@ test.describe('the pointer and the canvas', () => {
       },
       'mirror horizontally': () => p.keyboard.press('m'),
       'mirror vertically': () => p.keyboard.press('Shift+M'),
-      fit: () => title(p, 'Fit canvas').click(),
+      fit: () => button(p.locator('.status'), 'Fit canvas').click(),
     }
     for (const [name, change] of Object.entries(changes))
       await test.step(name, async () => {
@@ -461,7 +467,7 @@ test.describe('zooming at the pointer', () => {
     }
     // Lines and pages are longer than pixels.
     const zoomed = async (deltaMode: number) => {
-      await title(p, 'Fit canvas').click()
+      await button(p.locator('.status'), 'Fit canvas').click()
       const [a] = await matrixOf(p)
       await wheel(p, spot, { deltaY: -1, deltaMode })
       return (await matrixOf(p))[0] / a
@@ -652,7 +658,7 @@ test.describe('keys and focus', () => {
         await expect
           .poll(async () => (await matrixOf(p))[0] / before)
           .toBeCloseTo(1.25, 4)
-        await title(p, 'Fit canvas').click()
+        await button(p.locator('.status'), 'Fit canvas').click()
       }
   })
 
@@ -1040,7 +1046,7 @@ test.describe('with touch drawing ignored', () => {
       await touch(p, PINCH)
       await expectPinched(p, before, under)
       await touch(p, [lift(1), lift(2)])
-      await title(p, 'Fit canvas').click()
+      await button(p.locator('.status'), 'Fit canvas').click()
     }
     await expectUntouched(p)
   })
@@ -1097,4 +1103,355 @@ test('a stylus ends two-finger navigation, and the fingers do nothing until they
   expect(await matrixOf(p)).toEqual(before)
   await title(p, 'Undo').click()
   await cannotUndo(p)
+})
+
+const viewControls = (p: Page) =>
+  p.getByRole('navigation', { name: 'View', exact: true })
+const angleField = (p: Page) => p.getByRole('spinbutton', { name: 'Angle' })
+// How a step of 1000 px to the right in the document looks on the screen, in degrees.
+async function shownAngleOf(p: Page) {
+  const [from, to] = await placesOf(p, [
+    { x: 0, y: 0 },
+    { x: 1000, y: 0 },
+  ])
+  return (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI
+}
+const turnBetween = (before: number, after: number) =>
+  ((((after - before) % 360) + 540) % 360) - 180
+
+test.describe('view controls', () => {
+  test('fit, actual size and reset', async ({ page: p }) => {
+    await startDrawing(p)
+    const controls = viewControls(p)
+    const shown = await documentAt(p, await middleOf(p))
+    await button(controls, 'Actual size').click()
+    expect(await zoomText(p)).toBe('100%')
+    const [from, to] = await placesOf(p, [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+    ])
+    expect(gap(from, to)).toBeCloseTo(100, 1)
+    expect(gap(await documentAt(p, await middleOf(p)), shown)).toBeLessThan(1)
+
+    await panBy(p, 50, 60)
+    await p.keyboard.press('r')
+    await p.keyboard.press('m')
+    await button(controls, 'Fit canvas').click()
+    // The whole canvas is visible, 24 px from the nearest edge, and still turned.
+    const box = (await viewport(p).boundingBox())!
+    const corners = await placesOf(p, [
+      { x: 0, y: 0 },
+      { x: 1280, y: 0 },
+      { x: 1280, y: 800 },
+      { x: 0, y: 800 },
+    ])
+    const space = [
+      Math.min(...corners.map(({ x }) => x)) - box.x,
+      Math.min(...corners.map(({ y }) => y)) - box.y,
+      box.x + box.width - Math.max(...corners.map(({ x }) => x)),
+      box.y + box.height - Math.max(...corners.map(({ y }) => y)),
+    ]
+    expect(Math.min(...space)).toBeCloseTo(24, 0)
+    expect(space[0]).toBeCloseTo(space[2], 0)
+    expect(space[1]).toBeCloseTo(space[3], 0)
+    expect((await matrixOf(p))[1]).not.toBe(0)
+
+    await button(controls, 'Reset view').click()
+    const [a, b, c, d] = await matrixOf(p)
+    expect([a, b, c]).toEqual([d, 0, 0])
+    // The same with keys, and at the percentage in the status bar.
+    const fitted = await matrixOf(p)
+    await p.keyboard.press('1')
+    expect(await zoomText(p)).toBe('100%')
+    await p.keyboard.press('0')
+    expect(await matrixOf(p)).toEqual(fitted)
+    await title(p, 'Actual size').and(p.locator('.status *')).click()
+    expect(await zoomText(p)).toBe('100%')
+  })
+
+  test('fit goes below 5 percent, and from there only zooming in works', async ({
+    page: p,
+  }) => {
+    await p.setViewportSize({ width: 700, height: 307 })
+    await openArtwork(p, { width: 4096, height: 4096 })
+    const scale = async () => (await matrixOf(p))[0] * 100
+    const fitted = await scale()
+    expect(fitted).toBeCloseTo(3, 0)
+    const middle = await middleOf(p)
+    for (const [zoomOut, zoomIn] of [
+      [() => p.keyboard.press('-'), () => p.keyboard.press('+')],
+      [
+        () => wheel(p, middle, { deltaY: 50 }),
+        () => wheel(p, middle, { deltaY: -50 }),
+      ],
+    ]) {
+      await zoomOut()
+      expect(await scale()).toBeCloseTo(fitted, 4)
+      await zoomIn()
+      const larger = await scale()
+      expect(larger).toBeGreaterThan(fitted * 1.03)
+      expect(larger).toBeLessThan(5)
+      await p.keyboard.press('0')
+      expect(await scale()).toBeCloseTo(fitted, 4)
+    }
+  })
+
+  test('buttons and R turn in the shown direction, also when mirrored', async ({
+    page: p,
+  }) => {
+    await startDrawing(p)
+    const controls = viewControls(p)
+    const start = await matrixOf(p)
+    for (const mirror of [
+      [],
+      ['Mirror horizontally'],
+      ['Mirror vertically'],
+      ['Mirror horizontally'],
+    ]) {
+      for (const name of mirror) await button(controls, name).click()
+      for (const [act, degrees] of [
+        [() => button(controls, 'Rotate right').click(), 15],
+        [() => button(controls, 'Rotate left').click(), -15],
+        [() => p.keyboard.press('r'), 15],
+        [() => p.keyboard.press('Shift+R'), -15],
+      ] as const) {
+        const before = await shownAngleOf(p)
+        const middle = await documentAt(p, await middleOf(p))
+        await act()
+        expect(turnBetween(before, await shownAngleOf(p))).toBeCloseTo(
+          degrees,
+          1,
+        )
+        expect(
+          gap(await documentAt(p, await middleOf(p)), middle),
+        ).toBeLessThan(0.1)
+      }
+    }
+    await button(controls, 'Mirror vertically').click()
+    for (let i = 0; i < 24; i++) await p.keyboard.press('r')
+    const end = await matrixOf(p)
+    end.forEach((value, i) => expect(value).toBeCloseTo(start[i], 6))
+  })
+
+  test('M and Shift+M mirror the screen at 30 degrees', async ({ page: p }) => {
+    await startDrawing(p)
+    await panBy(p, 40, 25)
+    await p.keyboard.press('r')
+    await p.keyboard.press('r')
+    const box = (await viewport(p).boundingBox())!
+    const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    const points = [
+      { x: 0, y: 0 },
+      { x: 900, y: 100 },
+      { x: 300, y: 700 },
+    ]
+    const controls = viewControls(p)
+    for (const [key, name, flip] of [
+      ['m', 'Mirror horizontally', { x: -1, y: 1 }],
+      ['Shift+M', 'Mirror vertically', { x: 1, y: -1 }],
+    ] as const) {
+      const start = await matrixOf(p)
+      const before = await placesOf(p, points)
+      await p.keyboard.press(key)
+      await expect(button(controls, name)).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      const after = await placesOf(p, points)
+      after.forEach((place, i) =>
+        expect(
+          gap(place, {
+            x: middle.x + (before[i].x - middle.x) * flip.x,
+            y: middle.y + (before[i].y - middle.y) * flip.y,
+          }),
+        ).toBeLessThan(0.05),
+      )
+      await button(controls, name).click()
+      expect(await matrixOf(p)).toEqual(start)
+    }
+  })
+
+  test('a typed angle outside the range is brought into it', async ({
+    page: p,
+  }) => {
+    await startDrawing(p)
+    const field = angleField(p)
+    await expect(field).toHaveValue('0')
+    for (const [typed, shown] of [
+      ['30', '30'],
+      ['270', '-90'],
+      ['-180', '180'],
+      ['725.25', '5.3'],
+    ]) {
+      await field.fill(typed)
+      await field.press('Enter')
+      await expect(field).toHaveValue(shown)
+      const angle = Number(typed)
+      expect(Math.abs(turnBetween(angle, await shownAngleOf(p)))).toBeLessThan(
+        0.01,
+      )
+    }
+    // Something that is no number changes nothing.
+    const before = await matrixOf(p)
+    await field.fill('')
+    await field.press('Enter')
+    await expect(field).toHaveValue('5.3')
+    expect(await matrixOf(p)).toEqual(before)
+    // In a mirrored view too, the field says what the screen shows.
+    await button(viewControls(p), 'Mirror horizontally').click()
+    await field.fill('40')
+    await field.press('Enter')
+    const [from, to] = await placesOf(p, [
+      { x: 0, y: 0 },
+      { x: 0, y: 1000 },
+    ])
+    const seen = (Math.atan2(from.x - to.x, to.y - from.y) * 180) / Math.PI
+    expect(seen).toBeCloseTo(40, 1)
+  })
+
+  test('the status bar names a turned view and resets it without moving other controls', async ({
+    page: p,
+  }) => {
+    for (const width of [1280, 360]) {
+      await p.setViewportSize({ width, height: 760 })
+      await startDrawing(p)
+      const places = () =>
+        p.locator('.status').evaluate((bar) =>
+          [...bar.querySelectorAll(':scope > :not([title="Reset view"])')].map(
+            (element) => {
+              const { x, y, width } = element.getBoundingClientRect()
+              return [x, y, width]
+            },
+          ),
+        )
+      const before = await places()
+      const reset = p.locator('.status').getByTitle('Reset view')
+      await expect(reset).toHaveCount(0)
+      await p.keyboard.press('r')
+      await expect(reset).toHaveAccessibleName('15° Reset view')
+      await p.keyboard.press('m')
+      await expect(reset).toHaveAccessibleName('-15° · mirrored Reset view')
+      expect(await places()).toEqual(before)
+      expect(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true)
+      await reset.click()
+      await expect(reset).toHaveCount(0)
+      expect((await matrixOf(p))[1]).toBe(0)
+      expect(await places()).toEqual(before)
+    }
+  })
+
+  test('view controls are off during a stroke', async ({ page: p }) => {
+    await startDrawing(p)
+    const middle = await middleOf(p)
+    await p.mouse.move(middle.x, middle.y)
+    await p.mouse.down()
+    await p.mouse.move(middle.x + 30, middle.y)
+    const controls = viewControls(p).locator('button, input')
+    const count = await controls.count()
+    expect(count).toBe(8)
+    for (let i = 0; i < count; i++) await expect(controls.nth(i)).toBeDisabled()
+    await expect(button(p.locator('.status'), 'Fit canvas')).toBeDisabled()
+    const before = await matrixOf(p)
+    for (const key of ['r', 'm', '0', '1']) await p.keyboard.press(key)
+    expect(await matrixOf(p)).toEqual(before)
+    await p.mouse.up()
+    for (let i = 0; i < count; i++) await expect(controls.nth(i)).toBeEnabled()
+  })
+
+  test('200 view changes leave artwork, steps, storage and export unchanged', async ({
+    page: p,
+  }) => {
+    await p.addInitScript(() => {
+      localStorage.setItem('inkspace:perf', '1')
+      const counts = { encodes: 0, reads: 0, writes: 0 }
+      Object.assign(window, { work: counts })
+      const count = (
+        target: object,
+        name: string,
+        counted: keyof typeof counts,
+      ) => {
+        const original = (target as Record<string, unknown>)[name] as (
+          ...args: unknown[]
+        ) => unknown
+        Object.assign(target, {
+          [name](this: unknown, ...args: unknown[]) {
+            counts[counted]++
+            return original.apply(this, args)
+          },
+        })
+      }
+      count(HTMLCanvasElement.prototype, 'toDataURL', 'encodes')
+      count(HTMLCanvasElement.prototype, 'toBlob', 'encodes')
+      count(CanvasRenderingContext2D.prototype, 'getImageData', 'reads')
+      count(CanvasRenderingContext2D.prototype, 'drawImage', 'writes')
+      count(IDBObjectStore.prototype, 'put', 'writes')
+    })
+    await startDrawing(p)
+    await draw(p)
+    await isSaved(p)
+    const work = () =>
+      p.evaluate(() => ({
+        ...(window as unknown as { work: object }).work,
+        composites: performance.getEntriesByName('inkspace:composite').length,
+      }))
+    const project = async () =>
+      contentOf(
+        await bytesOf(
+          await downloadFrom(p, () => p.keyboard.press('Control+s')),
+        ),
+      )
+    const image = async () => {
+      await title(p, 'Export artwork').click()
+      const file = await downloadFrom(p, () =>
+        button(p, 'Download PNG').click(),
+      )
+      await p.keyboard.press('Escape')
+      return bytesOf(file)
+    }
+    const stored = [await project(), await image()]
+    const shown = await pixels(p)
+    await nextFrames(p)
+
+    const before = await work()
+    const middle = await middleOf(p)
+    await p.evaluate(({ x, y }) => {
+      const press = (key: string, shiftKey = false) =>
+        window.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey }))
+      const acts = [
+        () => press('r'),
+        () => press('m'),
+        () => press('+'),
+        () => press('ArrowLeft'),
+        () => press('M', true),
+        () => press('-'),
+        () => press('ArrowDown', true),
+        () => press('1'),
+        () => press('R', true),
+        () =>
+          document.querySelector('.viewport')!.dispatchEvent(
+            new WheelEvent('wheel', {
+              bubbles: true,
+              cancelable: true,
+              deltaY: -40,
+              clientX: x + 50,
+              clientY: y - 20,
+            }),
+          ),
+        () => press('0'),
+      ]
+      for (let i = 0; i < 200; i++) acts[i % acts.length]()
+    }, middle)
+    await nextFrames(p)
+    expect(await work()).toEqual(before)
+    await expect(status(p)).toHaveText('Saved locally')
+    expect([await project(), await image()]).toEqual(stored)
+    expect(await pixels(p)).toBe(shown)
+    // The one step is still the stroke.
+    await title(p, 'Undo').click()
+    await expect(title(p, 'Undo')).toBeDisabled()
+  })
 })
