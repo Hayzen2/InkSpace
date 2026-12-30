@@ -180,21 +180,28 @@ output {
   margin-top: 12px;
 }
 .viewport {
+  position: relative;
   flex: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  place-items: center;
   min-width: 0;
   background: var(--stage);
   overflow: hidden;
   touch-action: none;
   user-select: none;
 }
-.viewport canvas {
+/* As large as the document. Its matrix scales everything inside, so what must keep its
+   size on the screen is divided by the scale. */
+.sheet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  /* Browsers round the width of an outline up to a whole pixel, which would be six on
+     the screen at the largest zoom. */
+  box-shadow: 0 0 0 calc(1px / var(--scale)) rgb(0 0 0 / 14%);
+}
+.sheet canvas {
+  display: block;
   max-width: none;
-  flex: none;
-  outline: 1px solid rgb(0 0 0 / 14%);
 }
 .status {
   border-top: 1px solid var(--line);

@@ -1,7 +1,6 @@
 import { DocumentState, type DocumentChange } from '../document/document-state'
 import {
   clipRect,
-  clientToDocument,
   footprintBounds,
   unionRect,
   type Point,
@@ -86,7 +85,12 @@ type Stroke = {
   region: Rect | null
 }
 
+// A position in the window, as pointer events have it.
+type ClientPosition = { clientX: number; clientY: number }
+
 export interface EngineOptions {
+  // Null while the document is not shown, so nothing is painted at a wrong position.
+  toDocument: (client: ClientPosition) => Point | null
   rasters?: RasterFactory
   scheduler?: FrameScheduler
   decode?: ImageDecoder
@@ -149,11 +153,11 @@ function createDefaultFactory() {
 // asynchronous operation takes a new generation number and stops, changing nothing,
 // once a newer one started.
 export class DrawingEngine {
-  private readonly viewer: HTMLCanvasElement
   private readonly display: CanvasRenderingContext2D
   private readonly rasters: RasterFactory
   private readonly renderer: Renderer
   private readonly decode: ImageDecoder
+  private readonly toDocument: EngineOptions['toDocument']
   private readonly checksInvariants: boolean
   private readonly held = new Set<EngineDocument>()
   private active: EngineDocument | null = null
@@ -181,14 +185,14 @@ export class DrawingEngine {
   // memory again, so the notifications would never end.
   onMemoryChange: (() => void) | null = null
 
-  constructor(viewer: HTMLCanvasElement, options: EngineOptions = {}) {
-    this.viewer = viewer
+  constructor(viewer: HTMLCanvasElement, options: EngineOptions) {
     const ctx = options.context ?? viewer.getContext('2d')
     if (!ctx) throw new Error('Canvas 2D not available')
     this.display = ctx
     this.rasters = options.rasters ?? createDefaultFactory()
     this.rasters.onChange = () => this.reportMemory()
     this.decode = options.decode ?? decodeImage
+    this.toDocument = options.toDocument
     this.checksInvariants = options.checkInvariants ?? !!import.meta.env?.DEV
     const flag = options.instrument ?? readInstrumentFlag()
     this.renderer = new Renderer(viewer, ctx, {
@@ -744,17 +748,6 @@ export class DrawingEngine {
     if (this.rasterBrush === brush) return
     this.rasterBrush = brush
     this.emitSession('brush-mode')
-  }
-
-  private toDocument(event: {
-    clientX: number
-    clientY: number
-  }): Point | null {
-    return clientToDocument(
-      { x: event.clientX, y: event.clientY },
-      this.viewer.getBoundingClientRect(),
-      { width: this.width, height: this.height },
-    )
   }
 
   private sample(

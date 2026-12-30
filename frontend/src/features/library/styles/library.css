@@ -140,7 +140,8 @@ button.work {
     #d5d5d5 0 75%,
     white 0
   );
-  background-size: 16px 16px;
+  /* Inside a scaled sheet, the squares keep their size on the screen. */
+  background-size: calc(16px / var(--scale, 1)) calc(16px / var(--scale, 1));
 }
 .work > span:last-child {
   padding-right: 40px;

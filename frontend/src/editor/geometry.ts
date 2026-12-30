@@ -14,13 +14,6 @@ export interface Size {
   width: number
   height: number
 }
-// The part of DOMRect that is needed, so tests can run without a DOM.
-export interface BoxLike {
-  left: number
-  top: number
-  width: number
-  height: number
-}
 
 // The size of a small picture of a canvas: the same shape, at most `width` wide and
 // twice as high.
@@ -70,23 +63,4 @@ export function unionRect(a: Rect | null, b: Rect): Rect {
   const right = Math.max(a.x + a.width, b.x + b.width)
   const bottom = Math.max(a.y + a.height, b.y + b.height)
   return { x, y, width: right - x, height: bottom - y }
-}
-
-// `box` is the canvas on screen, so it already includes zoom and pan. Returns
-// null while the canvas is hidden, so nothing is painted at a wrong position.
-export function clientToDocument(
-  client: Point,
-  box: BoxLike,
-  size: Size,
-): Point | null {
-  const usable =
-    box.width > 0 &&
-    box.height > 0 &&
-    Number.isFinite(box.width) &&
-    Number.isFinite(box.height)
-  if (!usable) return null
-  return {
-    x: ((client.x - box.left) * size.width) / box.width,
-    y: ((client.y - box.top) * size.height) / box.height,
-  }
 }

@@ -107,18 +107,45 @@ describe('stroke regions', () => {
     t.engine.end()
   })
 
-  it('samples with an invalid canvas box are ignored', async () => {
+  it('takes positions from the given mapping only', async () => {
+    const t = setup()
+    await openNow(t, project('a', ['#ff0000']))
+    Object.assign(t.display, {
+      getBoundingClientRect() {
+        throw new Error('The engine must not read the layout')
+      },
+    })
+    t.view.toDocument = ({ clientX, clientY }) => ({
+      x: clientX - 100,
+      y: clientY / 10,
+    })
+    const { rects } = spyInvalidate()
+    expect(t.engine.begin(pen(102, 20), brush)).toBe(true)
+    t.engine.move(pen(105, 30))
+    t.engine.end()
+    expect(rects).toEqual([
+      footprint({ x: 2, y: 2 }, { x: 2, y: 2 }),
+      footprint({ x: 2, y: 2 }, { x: 5, y: 3 }),
+    ])
+    vi.restoreAllMocks()
+    t.scheduler.run()
+    t.engine.show(t.engine.activeDocument!)
+    expect(t.engine.pick(pen(107, 50))).toBe('#ff0000')
+  })
+
+  it('samples without a position in the document are ignored', async () => {
     const t = setup()
     await openNow(t, project('a', ['']))
-    t.display.box = { left: 0, top: 0, width: 0, height: 0 }
+    const { toDocument } = t.view
+    t.view.toDocument = () => null
     expect(t.engine.begin(pen(2, 2), brush)).toBe(false)
-    t.display.box = { left: 0, top: 0, width: W, height: H }
+    t.view.toDocument = toDocument
     t.engine.begin(pen(2, 2), brush)
     const { rects } = spyInvalidate()
-    t.display.box = { left: 0, top: 0, width: 0, height: H }
+    t.view.toDocument = () => null
     t.engine.move(pen(5, 3))
     expect(rects).toEqual([])
-    t.display.box = { left: 0, top: 0, width: W, height: H }
+    t.view.toDocument = toDocument
     t.engine.end()
     expect(t.engine.canUndo()).toBe(true)
   })

@@ -197,3 +197,30 @@ One changed byte is reported as 1 difference. One skipped release keeps the coun
 - `ImageBitmap` is slower in Firefox, holds 225 MB more there while a step is kept, and would put a wait into the middle of the transaction.
 
 Canvas copies need no new code for counting or releasing.
+
+## T03 — Mathematics of the view (2026-12-31)
+
+`editor/viewport/view-transform.ts` with unit tests against an independent calculation. They run in Node with a stand-in for `DOMMatrix`. The browser tests of T04 use the real one.
+
+## T04 — One matrix for canvas and pointer (checkpoint C2, 2026-12-31)
+
+| Check | Result |
+|---|---|
+| Type check, build, ESLint, Prettier | pass |
+| `npm test` | 879 passed in 59 files |
+| `navigation`, `engine`, `studio`, `recovery`, `workspace` in Chromium, Firefox and WebKit | 228 passed |
+| Dot, eyedropper, border and inspector tests with the Rust brush in three browsers | 15 passed. The status bar said "Rust / WASM" in each |
+| `visual` on Chromium | 8 of the workspace pictures differ, see below |
+
+**The tests can fail.** With the mapping shifted by one pixel on purpose, 8 of the 12 tests in `navigation.spec.ts` fail. Against the build from before this feature all 12 fail, but mostly because it has no sheet element, so that alone proves little.
+
+**First run of the new tests:** three failed in every browser, and all three because of the tests: the helper looked for *Import project* on a page that calls it *Open file*, one test used a wrong button name, and the screenshot test also counted the red pixel in the thumbnails. The application was not changed for them.
+
+**Pictures.** The eight workspace layouts from 360 to 1920 px differ only in the size of the canvas, by up to 6 px. *Fit* rounded the zoom to a whole percent before, for example 54 % instead of 53.6 %, which left 21 px instead of 24. FR-VIEW-02 and FR-VIEW-04 ask for the exact value. Nothing around the canvas moved. The stored pictures are updated in T16, together with those of the navigator and the status bar. Until then `visual` fails for these layouts.
+
+**Decisions**
+
+- The line around the canvas is a shadow of 1 px divided by the scale. Browsers round the width of an outline up to a whole pixel, which would be 6 px at 600 %.
+- `workspace.test.ts` expects the three new start values of a view (reported in T01).
+
+**C2 is passed:** drawing, eyedropper and picture use one matrix, and a dot lies under the pointer within 0.3 px in every tested view, with both brushes, in three browsers.

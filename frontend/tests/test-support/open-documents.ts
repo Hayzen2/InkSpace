@@ -235,7 +235,7 @@ export async function holdPacking(p: Page) {
 }
 
 export const viewOf = (p: Page) =>
-  canvas(p).evaluate((c: HTMLElement) => [c.style.width, c.style.transform])
+  p.locator('.sheet').evaluate((sheet: HTMLElement) => sheet.style.transform)
 
 // Holds the pictures of layers whose address has this ending, before they load.
 export async function holdLayerImages(p: Page, ending = '') {

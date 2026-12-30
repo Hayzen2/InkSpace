@@ -40,6 +40,7 @@ import type { WorkspaceDocument } from '../../../session/documents/workspace-doc
 import DocumentTabs from './DocumentTabs.vue'
 import Inspector from './Inspector.vue'
 import { useCanvasInput } from '../composables/use-canvas-input'
+import { useCanvasView } from '../composables/use-canvas-view'
 import { useKeyboardShortcuts } from '../composables/use-keyboard-shortcuts'
 import { startEngine, stopEngine } from '../start-engine'
 import { useToolSettings } from '../stores/tool-settings-store'
@@ -69,11 +70,12 @@ const canvas = ref<HTMLCanvasElement>()
 const tabs = ref<InstanceType<typeof DocumentTabs>>()
 const canvasMode = ref(false)
 const brushEngine = ref('Canvas 2D')
-const input = useCanvasInput(viewport, () => {
+const view = useCanvasView(viewport, () => {
   // On narrow screens it would hide the new document.
   if (narrow.value) inspectorOpen.value = false
 })
-const handleShortcut = useKeyboardShortcuts(input, canvasMode, () =>
+const input = useCanvasInput(viewport, view)
+const handleShortcut = useKeyboardShortcuts(input, view, canvasMode, () =>
   emit('export'),
 )
 
@@ -82,14 +84,14 @@ const cursors: Partial<Record<string, string>> = {
   zoom: 'zoom-in',
 }
 const zoom = computed(() => activeDocument.value?.view.zoom ?? 100)
-const canvasStyle = computed(() => {
-  const { x, y } = activeDocument.value?.view ?? { x: 0, y: 0 }
-  return {
-    width: ((documentMeta.value?.width || 1) * zoom.value) / 100 + 'px',
-    transform: `translate(${x}px,${y}px)`,
-    cursor: cursors[settings.tool] ?? 'crosshair',
-  }
-})
+// The sheet has the size of the document, and only the matrix brings it to the screen.
+const sheetStyle = computed(() => ({
+  width: `${documentMeta.value?.width ?? 0}px`,
+  height: `${documentMeta.value?.height ?? 0}px`,
+  transform: view.matrix.value ? `matrix(${view.matrix.value})` : undefined,
+  '--scale': zoom.value / 100,
+  cursor: cursors[settings.tool] ?? 'crosshair',
+}))
 const history = computed(() => {
   void revision.value
   void sessionChanges.value
@@ -122,7 +124,7 @@ function onKeydown(event: KeyboardEvent) {
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   narrowScreen.addEventListener('change', updateLayout)
-  startEngine(canvas.value!, (mode) => {
+  startEngine(canvas.value!, view.toDocument, (mode) => {
     brushEngine.value = mode === 'wasm' ? 'Rust / WASM' : 'Canvas 2D'
   })
 })
@@ -259,7 +261,9 @@ defineExpose({
         @pointercancel="input.up"
         @wheel.prevent="input.zoomBy($event.deltaY > 0 ? 0.9 : 1.1)"
       >
-        <canvas ref="canvas" aria-label="Artwork" :style="canvasStyle" />
+        <div class="sheet" role="img" aria-label="Artwork" :style="sheetStyle">
+          <canvas ref="canvas" />
+        </div>
       </div>
       <button
         class="exit"
@@ -276,7 +280,7 @@ defineExpose({
           :resizable="!narrow"
           @select="togglePanel"
           @close="inspectorOpen = false"
-          @fit="input.fit"
+          @fit="view.fit"
       /></Transition>
     </div>
     <footer class="status">
@@ -285,10 +289,10 @@ defineExpose({
         {{ settings.tool }} · {{ brushEngine }}</span
       ><button title="Zoom out" @click="input.zoomBy(0.8)">
         <ZoomOut /></button
-      ><output>{{ zoom }}%</output
+      ><output>{{ Math.round(zoom) }}%</output
       ><button title="Zoom in" @click="input.zoomBy(1.25)">
         <ZoomIn /></button
-      ><button title="Fit canvas" @click="input.fit"><Scan /></button
+      ><button title="Fit canvas" @click="view.fit"><Scan /></button
       ><span class="end" role="status"
         ><button v-if="binding?.refused" @click="$emit('conflict')">
           {{ saveStatus }}</button

@@ -26,14 +26,6 @@ export interface PixelCanvas {
     contains(name: string): boolean
     toggle(name: string, on?: boolean): boolean
   }
-  // The on-screen box used for pointer conversion; tests may change it.
-  box: { left: number; top: number; width: number; height: number }
-  getBoundingClientRect(): {
-    left: number
-    top: number
-    width: number
-    height: number
-  }
 }
 
 const IDENTITY: State['transform'] = [1, 0, 0, 1, 0, 0]
@@ -383,8 +375,6 @@ export function pixelCanvas(width: number, height: number): PixelCanvas {
     },
   })
   canvas.ctx = new PixelContext(canvas)
-  canvas.box = { left: 0, top: 0, width, height }
-  canvas.getBoundingClientRect = () => ({ ...canvas.box })
   canvas.encodes = 0
   canvas.toDataURL = (type = 'image/png') => {
     canvas.encodes++

@@ -2,6 +2,7 @@
 import { expect } from 'vitest'
 import { DrawingEngine, type SessionChange } from '../engine/drawing-engine'
 import type { DrawingDocument } from '../document/drawing-document'
+import type { Point } from '../geometry'
 import { asCanvas, asContext, pixelCanvas } from './pixel-canvas'
 import { deferredDecode, fakePng } from './fake-decoder'
 import { fakeRasterFactory, type FakeCanvasOptions } from './fake-rasters'
@@ -32,15 +33,20 @@ export function project(
   }
 }
 
+type Client = { clientX: number; clientY: number }
+
 export function setup(options: FakeCanvasOptions & { budget?: number } = {}) {
   const rasterOptions = { ...options }
   const rasters = fakeRasterFactory(rasterOptions)
   const display = pixelCanvas(1, 1)
-  // Shown at one screen pixel per document pixel.
-  display.box = { left: 0, top: 0, width: W, height: H }
+  // Shown at one screen pixel per document pixel. Tests may change the mapping.
+  const view: { toDocument(client: Client): Point | null } = {
+    toDocument: ({ clientX, clientY }) => ({ x: clientX, y: clientY }),
+  }
   const decoder = deferredDecode()
   const scheduler = manualScheduler()
   const engine = new DrawingEngine(asCanvas(display), {
+    toDocument: (client) => view.toDocument(client),
     rasters,
     scheduler,
     decode: decoder.decode,
@@ -60,6 +66,7 @@ export function setup(options: FakeCanvasOptions & { budget?: number } = {}) {
   }
   return {
     engine,
+    view,
     rasters,
     display,
     decoder,

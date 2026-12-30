@@ -1,64 +1,26 @@
 import { onMounted, onUnmounted, watch, type Ref } from 'vue'
-import {
-  activeDocument,
-  busy,
-  engine,
-  notify,
-} from '../../../session/studio-session'
+import { busy, engine, notify } from '../../../session/studio-session'
 import { penOnly } from '../../../shared/preferences'
+import { zoomAt } from '../../../editor/viewport/view-transform'
 import { useToolSettings, type Tool } from '../stores/tool-settings-store'
+import type { CanvasView } from './use-canvas-view'
 
-const MIN_ZOOM = 5
-const MAX_ZOOM = 600
-const FIT_MARGIN = 48
 const TOUCH_SLOP = 3
 
-// Drawing, panning and zooming with the pointer. Each document keeps its own zoom and
-// position, and is fitted into the viewport when it is shown for the first time.
+// Drawing, panning and zooming with the pointer.
 export function useCanvasInput(
   viewport: Ref<HTMLElement | undefined>,
-  // A document was fitted because it is shown for the first time.
-  firstShown: () => void,
+  view: CanvasView,
 ) {
   const settings = useToolSettings()
-  // Nothing is shown while the studio is hidden, and the size is not known then.
-  let viewportWidth = 0
-  let viewportHeight = 0
-
   const pointers = new Map<number, PointerEvent>()
   let drawingPointer: number | undefined
   // A finger that may still become a stroke or a pinch.
   let pendingTouch: PointerEvent | undefined
 
-  function zoomTo(percent: number) {
-    const view = activeDocument.value?.view
-    if (view)
-      view.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(percent)))
-  }
   function zoomBy(factor: number) {
-    zoomTo((activeDocument.value?.view.zoom ?? 100) * factor)
+    view.change((state) => zoomAt(state, factor, { x: 0, y: 0 }))
   }
-  function fit() {
-    const document = activeDocument.value
-    if (!document || !viewportWidth) return
-    const { view, meta } = document
-    view.x = view.y = 0
-    view.fitted = true
-    zoomTo(
-      100 *
-        Math.min(
-          1,
-          (viewportWidth - FIT_MARGIN) / meta.width,
-          (viewportHeight - FIT_MARGIN) / meta.height,
-        ),
-    )
-  }
-  function fitOnce() {
-    if (activeDocument.value?.view.fitted !== false || !viewportWidth) return
-    fit()
-    firstShown()
-  }
-  watch(activeDocument, fitOnce, { flush: 'sync' })
 
   function endStroke() {
     if (drawingPointer === undefined) return
@@ -86,6 +48,7 @@ export function useCanvasInput(
     if (penOnly.value && event.pointerType === 'touch' && !navigating) return
     // The browser cannot capture the pointer of a synthetic event.
     if (event.isTrusted) viewport.value!.setPointerCapture(event.pointerId)
+    if (!pointers.size) view.locate()
     pointers.set(event.pointerId, event)
     if (pointers.size > 1) {
       pendingTouch = undefined
@@ -148,13 +111,14 @@ export function useCanvasInput(
     )
     if (other)
       zoomBy(distance(event, other) / Math.max(1, distance(previous, other)))
-    const view = activeDocument.value?.view
-    if (view && (other || settings.tool === 'hand')) {
-      // Each of two fingers moves the canvas by half its own distance.
-      const divisor = other ? 2 : 1
-      view.x += (event.clientX - previous.clientX) / divisor
-      view.y += (event.clientY - previous.clientY) / divisor
-    }
+    if (!other && settings.tool !== 'hand') return
+    // Each of two fingers moves the canvas by half its own distance.
+    const divisor = other ? 2 : 1
+    view.change((state) => ({
+      ...state,
+      x: state.x + (event.clientX - previous.clientX) / divisor,
+      y: state.y + (event.clientY - previous.clientY) / divisor,
+    }))
   }
 
   function up(event: PointerEvent) {
@@ -171,27 +135,16 @@ export function useCanvasInput(
     settings.chooseTool(tool)
   }
 
-  const observer = new ResizeObserver(([entry]) => {
-    finish()
-    viewportWidth = entry.contentRect.width
-    viewportHeight = entry.contentRect.height
-    fitOnce()
-  })
-  onMounted(() => {
-    observer.observe(viewport.value!)
-    window.addEventListener('blur', finish)
-  })
-  onUnmounted(() => {
-    observer.disconnect()
-    window.removeEventListener('blur', finish)
-  })
+  // The positions of pressed pointers belong to the viewport as it was.
+  watch(view.size, finish, { flush: 'sync' })
+  onMounted(() => window.addEventListener('blur', finish))
+  onUnmounted(() => window.removeEventListener('blur', finish))
 
   return {
     down,
     move,
     up,
     finish,
-    fit,
     zoomBy,
     chooseTool,
     isDrawing: () => drawingPointer !== undefined,

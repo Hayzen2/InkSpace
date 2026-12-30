@@ -6,6 +6,7 @@ import {
   notify,
 } from '../../../session/studio-session'
 import type { useCanvasInput } from './use-canvas-input'
+import type { CanvasView } from './use-canvas-view'
 import { useToolSettings, type Tool } from '../stores/tool-settings-store'
 
 const toolKeys: Record<string, Tool> = {
@@ -17,12 +18,15 @@ const toolKeys: Record<string, Tool> = {
   z: 'zoom',
 }
 
+const ROTATION_STEP = 15
+
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   !!target.closest('input,textarea,[role=combobox],[contenteditable]')
 
 export function useKeyboardShortcuts(
   input: ReturnType<typeof useCanvasInput>,
+  view: CanvasView,
   canvasMode: Ref<boolean>,
   exportFile: () => void,
 ) {
@@ -56,7 +60,7 @@ export function useKeyboardShortcuts(
         canvasMode.value = false
         break
       case '0':
-        input.fit()
+        view.fit()
         break
       case '+':
       case '=':
@@ -70,6 +74,13 @@ export function useKeyboardShortcuts(
         break
       case ']':
         settings.size = Math.min(300, settings.size + 1)
+        break
+      case 'r':
+        if (!event.altKey)
+          view.turn(event.shiftKey ? -ROTATION_STEP : ROTATION_STEP)
+        break
+      case 'm':
+        if (!event.altKey) view.mirror(event.shiftKey ? 'y' : 'x')
         break
     }
   }
