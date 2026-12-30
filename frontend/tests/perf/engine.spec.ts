@@ -3,164 +3,24 @@
 // a separate pass, because counting slows the page down and would spoil the times.
 import { test, expect, type Page } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
-import { execFileSync } from 'node:child_process'
-import fs from 'node:fs'
 import os from 'node:os'
-import path from 'node:path'
+import {
+  GiB,
+  MiB,
+  browserProcessBytes,
+  counters,
+  docBytes,
+  guardHost,
+  importWorkload,
+  openStudio,
+  record,
+  type Mode,
+  type Workload,
+} from './workloads'
 
-const OUT = process.env.PERF_OUT || 'test-results/perf'
-const RUN = process.env.PERF_RUN || '1'
-const HARNESS_VERSION = 1
-const MiB = 1024 * 1024
-const GiB = 1024 * MiB
 // The capacity workload never asks for more than this many estimated raster
 // bytes, whatever the browser could take.
 const CEILING = 1 * GiB
-
-type Mode = 'timing' | 'counting'
-type Workload = {
-  width: number
-  height: number
-  layers: number
-  // Fill every layer below the top one, so compositing has real work.
-  fillBelow: boolean
-}
-
-function record(name: string, browser: string, data: object) {
-  fs.mkdirSync(OUT, { recursive: true })
-  const file = path.join(OUT, `${browser}-${name}-run${RUN}.json`)
-  const env = {
-    harness: HARNESS_VERSION,
-    run: RUN,
-    browser,
-    when: new Date().toISOString(),
-    platform: `${os.platform()} ${os.release()}`,
-    cpu: os.cpus()[0]?.model,
-    cores: os.cpus().length,
-    totalMemGiB: +(os.totalmem() / GiB).toFixed(2),
-    freeMemGiBAtWrite: +(os.freemem() / GiB).toFixed(2),
-  }
-  fs.writeFileSync(file, JSON.stringify({ env, ...data }, null, 2))
-}
-
-// Skips a workload when it could push the host into heavy paging: the
-// workload's real memory is assumed to be up to twice its estimated raster
-// bytes, and that must fit in half of the memory available right now. The
-// skip is recorded, so a missing number is never mistaken for a pass.
-function guardHost(name: string, browser: string, estimatedBytes: number) {
-  const free = os.freemem()
-  if (2 * estimatedBytes <= 0.5 * free) return
-  const reason = `host memory: about ${((2 * estimatedBytes) / GiB).toFixed(2)} GiB needed, ${(free / GiB).toFixed(2)} GiB available`
-  record(name, browser, { skipped: true, reason })
-  test.skip(true, reason)
-}
-const docBytes = (w: { width: number; height: number; layers: number }) =>
-  w.width * w.height * 4 * (w.layers + 1)
-
-async function counters(page: Page, mode: Mode, flag?: string) {
-  await page.addInitScript(
-    ({ mode, flag }) => {
-      if (flag) localStorage.setItem('inkspace:perf', flag)
-      else localStorage.removeItem('inkspace:perf')
-      const c = { compositedPixels: 0, displayDraws: 0, encodes: 0 }
-      Object.assign(window, { perfCounts: c })
-      if (mode !== 'counting') return
-      const draw = CanvasRenderingContext2D.prototype.drawImage
-      CanvasRenderingContext2D.prototype.drawImage = function (
-        this: CanvasRenderingContext2D,
-        ...a: unknown[]
-      ) {
-        if (this.canvas.isConnected) {
-          const n = a.length
-          const img = a[0] as { width: number; height: number }
-          const area =
-            n >= 9
-              ? (a[7] as number) * (a[8] as number)
-              : n >= 5
-                ? (a[3] as number) * (a[4] as number)
-                : img.width * img.height
-          c.compositedPixels += Math.abs(area)
-          c.displayDraws++
-        }
-        return (draw as (...x: unknown[]) => void).apply(this, a)
-      } as typeof draw
-      const encode = HTMLCanvasElement.prototype.toDataURL
-      HTMLCanvasElement.prototype.toDataURL = function (
-        this: HTMLCanvasElement,
-        ...a: unknown[]
-      ) {
-        c.encodes++
-        return (encode as (...x: unknown[]) => string).apply(this, a)
-      } as typeof encode
-    },
-    { mode, flag },
-  )
-}
-
-async function openStudio(page: Page) {
-  await page.goto('/')
-  await expect(page.getByText('Red Fuji')).toBeVisible({ timeout: 30000 })
-  await page.getByRole('button', { name: 'New canvas', exact: true }).click()
-  await page.getByRole('button', { name: 'Create canvas', exact: true }).click()
-  await expect(page.locator('canvas')).toHaveAttribute('width', '1280')
-}
-
-// Builds the workload as a project file inside the page (so layer PNGs are
-// real browser encodes) and imports it through the normal import dialog.
-async function importWorkload(page: Page, w: Workload) {
-  const pngs = await page.evaluate((w) => {
-    const out: string[] = []
-    for (let i = 0; i < w.layers; i++) {
-      if (i === w.layers - 1 || !w.fillBelow) {
-        out.push('')
-        continue
-      }
-      const c = document.createElement('canvas')
-      c.width = w.width
-      c.height = w.height
-      const ctx = c.getContext('2d')!
-      ctx.fillStyle = `hsla(${(i * 67) % 360}, 70%, 50%, 0.6)`
-      ctx.fillRect(0, 0, w.width, w.height)
-      out.push(c.toDataURL('image/png'))
-      c.width = c.height = 0
-    }
-    return out
-  }, w)
-  const doc = {
-    version: 1,
-    id: crypto.randomUUID(),
-    title: `Perf ${w.width}x${w.height}x${w.layers}`,
-    width: w.width,
-    height: w.height,
-    dpi: 96,
-    background: '#ffffff',
-    layers: pngs.map((png, i) => ({
-      id: crypto.randomUUID(),
-      name: `Layer ${i + 1}`,
-      visible: true,
-      opacity: 1,
-      png,
-    })),
-  }
-  const buffer = Buffer.from(
-    zipSync({ 'project.json': strToU8(JSON.stringify(doc)) }),
-  )
-  await page.getByTitle('Studio menu', { exact: true }).click()
-  await page
-    .getByRole('button', { name: 'Import project', exact: true })
-    .click()
-  await page.locator('input[type=file]').setInputFiles({
-    name: 'perf.inkproj',
-    mimeType: 'application/zip',
-    buffer,
-  })
-  await expect(page.locator('canvas')).toHaveAttribute(
-    'width',
-    String(w.width),
-    { timeout: 60000 },
-  )
-  await expect(page.getByText('Saved locally')).toBeVisible({ timeout: 60000 })
-}
 
 // Plays a fixed 600-sample stroke, one pointer event per animation frame,
 // and measures frame pacing, long tasks, composite measures and the time
@@ -439,28 +299,6 @@ test('W4 repeated opens, failed opens and reload', async ({
 
 type Step = { label: string; width: number; height: number; count: number }
 
-// Sums the memory of the browser processes Playwright launched. On Windows
-// they are the processes whose executable lives in the ms-playwright folder.
-// Elsewhere this returns null and the host's used memory is used instead.
-function browserProcessBytes(): { workingSet: number; private: number } | null {
-  if (process.platform !== 'win32') return null
-  try {
-    const out = execFileSync(
-      'powershell',
-      [
-        '-NoProfile',
-        '-Command',
-        "$p = Get-Process | Where-Object { $_.Path -like '*ms-playwright*' }; " +
-          "'{0} {1}' -f ($p | Measure-Object WorkingSet64 -Sum).Sum, ($p | Measure-Object PrivateMemorySize64 -Sum).Sum",
-      ],
-      { encoding: 'utf8' },
-    ).trim()
-    const [ws, pv] = out.split(/\s+/).map(Number)
-    return { workingSet: ws || 0, private: pv || 0 }
-  } catch {
-    return null
-  }
-}
 const hostUsed = () => os.totalmem() - os.freemem()
 
 // Keeps at least a quarter of the host's memory, and never less than 2 GiB,
