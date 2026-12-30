@@ -1,0 +1,256 @@
+{
+  "env": {
+    "harness": 1,
+    "run": "4",
+    "browser": "firefox",
+    "when": "2026-12-30T19:30:48.839Z",
+    "platform": "win32 10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1260P",
+    "cores": 16,
+    "totalMemGiB": 15.62,
+    "freeMemGiBAtWrite": 1.57
+  },
+  "renderer": "ANGLE (Intel, Intel(R) HD Graphics Direct3D11 vs_5_0 ps_5_0), or similar",
+  "results": {
+    "canvas 401x303 opaque": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 486012,
+      "opacities": 1
+    },
+    "canvas 401x303 translucent": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 486012,
+      "opacities": 256
+    },
+    "canvas 401x303 transparent": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 486012,
+      "opacities": 1
+    },
+    "canvas 64x1 opaque": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 256,
+      "opacities": 1
+    },
+    "canvas 64x1 translucent": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 256,
+      "opacities": 64
+    },
+    "canvas 64x1 transparent": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 256,
+      "opacities": 1
+    },
+    "imageData 401x303 opaque": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 486012,
+      "opacities": 1
+    },
+    "imageData 401x303 translucent": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 486012,
+      "opacities": 256
+    },
+    "imageData 401x303 transparent": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 486012,
+      "opacities": 1
+    },
+    "imageData 64x1 opaque": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 256,
+      "opacities": 1
+    },
+    "imageData 64x1 translucent": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 256,
+      "opacities": 64
+    },
+    "imageData 64x1 transparent": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 256,
+      "opacities": 1
+    },
+    "bitmap 401x303 opaque": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 486012,
+      "opacities": 1
+    },
+    "bitmap 401x303 translucent": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 486012,
+      "opacities": 256
+    },
+    "bitmap 401x303 transparent": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 486012,
+      "opacities": 1
+    },
+    "bitmap 64x1 opaque": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 256,
+      "opacities": 1
+    },
+    "bitmap 64x1 translucent": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 256,
+      "opacities": 64
+    },
+    "bitmap 64x1 transparent": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 256,
+      "opacities": 1
+    },
+    "png 401x303 opaque": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 486012,
+      "opacities": 1
+    },
+    "png 401x303 translucent": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 486012,
+      "opacities": 256
+    },
+    "png 401x303 transparent": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 486012,
+      "opacities": 1
+    },
+    "png 64x1 opaque": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 256,
+      "opacities": 1
+    },
+    "png 64x1 translucent": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 256,
+      "opacities": 64
+    },
+    "png 64x1 transparent": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 256,
+      "opacities": 1
+    }
+  }
+}

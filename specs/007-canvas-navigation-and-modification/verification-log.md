@@ -56,10 +56,10 @@ The quiet start works: during V1 and V2, 0 composited pixels, 0 encodes, 0 pixel
 | W2-V2 | chromium | 5 | 16.7 (0 %, *N* 10 %) | 16.7 (0 %, *N* 10 %) | 0 |
 | W2-V2 | firefox | 5 | 11.1 (0 %, *N* 10 %) | 11.1 (0 %, *N* 10 %) | 0 |
 | W2-V2 | webkit | 5 | 16 (2.8 %, *N* 10 %) | 18 (13.4 %, *N* 26.8 %) | 0 |
-| WA-V1 | chromium | 4 | 16.7 (0 %, *N* 10 %) | 16.7 (0.3 %, *N* 10 %) | 0 |
+| WA-V1 | chromium | 5 | 16.7 (0 %, *N* 10 %) | 16.7 (0.3 %, *N* 10 %) | 0 |
 | WA-V1 | firefox | 5 | 11.1 (0 %, *N* 10 %) | 11.1 (0 %, *N* 10 %) | 0 |
 | WA-V1 | webkit | 5 | 16 (8.3 %, *N* 16.6 %) | 18 (25 %, *N* 50.1 %) | 0 |
-| WA-V2 | chromium | 4 | 16.7 (0 %, *N* 10 %) | 16.7 (0.3 %, *N* 10 %) | 0 |
+| WA-V2 | chromium | 5 | 16.7 (0 %, *N* 10 %) | 16.7 (0.3 %, *N* 10 %) | 0 |
 | WA-V2 | firefox | 5 | 11.1 (0 %, *N* 10 %) | 11.1 (0 %, *N* 10 %) | 0 |
 | WA-V2 | webkit | 5 | 17 (19.7 %, *N* 39.4 %) | 26 (28 %, *N* 56 %) | 0 |
 
@@ -85,20 +85,20 @@ The quiet start works: during V1 and V2, 0 composited pixels, 0 encodes, 0 pixel
 | W2-stroke-undo | chromium | 5 | 33.2 (9.8 %, *N* 19.7 %) | 28.2 | – |
 | W2-stroke-undo | firefox | 5 | 28 (33.6 %, *N* 67.2 %) | 27 | – |
 | W2-stroke-undo | webkit | 5 | 63 (30.5 %, *N* 61 %) | 34 | – |
-| WA-B1-1984x2806 | chromium | 4 | 260 (30.1 %, *N* 60.2 %) | 82.3 | 209 |
-| WA-B1-1984x2806 | firefox | 0, skipped | – | – | – |
+| WA-B1-1984x2806 | chromium | 5 | 276 (25.9 %, *N* 51.9 %) | 76 | 208 |
+| WA-B1-1984x2806 | firefox | 5 | 134 (4.3 %, *N* 10 %) | 73 | 234 |
 | WA-B1-1984x2806 | webkit | 5 | 839 (16.4 %, *N* 32.8 %) | 389 | 986 |
-| WA-B1-2896x4096 | chromium | 2 | 454 (14.2 %, *N* 28.4 %) | 136 | 415 |
+| WA-B1-2896x4096 | chromium | 5 | 409 (19.1 %, *N* 38.1 %) | 126 | 342 |
 | WA-B1-2896x4096 | firefox | 0, skipped | – | – | – |
 | WA-B1-2896x4096 | webkit | 1 | 1154 (0 %, *N* 10 %) | 780 | 2079 |
 | WA-stroke-undo | chromium | 5 | 68.1 (14.2 %, *N* 28.5 %) | 62.3 | – |
 | WA-stroke-undo | firefox | 5 | 76 (25 %, *N* 50 %) | 75 | – |
 | WA-stroke-undo | webkit | 5 | 132 (10.8 %, *N* 21.7 %) | 74 | – |
-| WG-B1-4096x4096 | chromium | 1 | 270 (0 %, *N* 10 %) | 118 | 374 |
+| WG-B1-4096x4096 | chromium | 5 | 284 (9 %, *N* 17.9 %) | 128 | 368 |
 | WG-B1-4096x4096 | firefox | 0, skipped | – | – | – |
 | WG-B1-4096x4096 | webkit | 2 | 616 (5.7 %, *N* 11.5 %) | 506 | 2107 |
-| WM-B1-2480x3508 | chromium | 3 | 238 (30.2 %, *N* 60.4 %) | 98.1 | 212 |
-| WM-B1-2480x3508 | firefox | 0, skipped | – | – | – |
+| WM-B1-2480x3508 | chromium | 5 | 196 (27.9 %, *N* 55.8 %) | 82.3 | 193 |
+| WM-B1-2480x3508 | firefox | 5 | 168 (3.4 %, *N* 10 %) | 105 | 234 |
 | WM-B1-2480x3508 | webkit | 4 | 618 (32.2 %, *N* 64.5 %) | 437 | 1074 |
 
 All target sizes of design §11.1 can be entered and none is refused.
@@ -106,9 +106,94 @@ All target sizes of design §11.1 can be entered and none is refused.
 **Skipped by the memory guard**, which asks for four times the estimated size of the documents as free memory. Between 0.7 and 2.7 GB was free, and it changed from minute to minute:
 
 - WL and WX in every run and browser. WX would need about 3.7 GiB free, WL 2.5 GiB.
-- Both WA resizes and WG and WM in Firefox, and some runs of WA, WM and WG in Chromium and WebKit. The column "Runs" shows what is there.
-- The WA resizes are needed for NFR-06. They are measured again together with the new build in T08 and T16.
+- WA to 2896 × 4096 and WG in Firefox, four of five runs of the same WA resize in WebKit, three of WG and one of WM in WebKit.
+- The first round missed more. Those runs were repeated later the same night, when more memory was free. The tables show the complete set.
+- The WA resizes are needed for NFR-06. They are measured again together with the new build in T16.
 
 ### Rust
 
-`cargo test` does not run natively here. It runs in Docker, see T02.
+`cargo test` does not run natively here, because this machine has no MSVC linker. In Docker (`rust:1-bookworm`, sources mounted read-only and copied): 5 passed.
+
+## T02 — How cut pixels are kept (checkpoint C1, 2026-12-31)
+
+`tests/perf/cut-pixels.spec.ts`, five runs for each browser, headless, and for Chromium also with a window. One worker, nothing else running that was started for this work. Raw results are in `perf/cut-pixels/`. The application was not changed.
+
+**Renderers the browsers report:** Chromium headless "SwiftShader", which is software; Chromium with a window "Intel Iris Xe, Direct3D11"; Firefox "Intel HD Graphics, or similar"; WebKit "Apple GPU", which cannot be true on this machine and says nothing.
+
+### Exactness
+
+The largest number of differing bytes after 1, 12 and 50 rounds of cutting and restoring, over all runs. All 256 opacities occurred.
+
+| Source | Browser | Canvas copy | `ImageData` | `ImageBitmap` | PNG |
+|---|---|---|---|---|---|
+| Seeded colors | Chromium, headless and window | 0 | 0 | 0 | 0 |
+| | Firefox | 0 | 0 | 0 | 0 |
+| | WebKit | 0 | 0 | 0 | **59,599** |
+| Strokes of the Canvas 2D brush | Chromium (both), Firefox | 0 | 0 | 0 | 0 |
+| | WebKit | 0 | 0 | 0 | **8,205** |
+| Strokes of the Rust brush (one run) | Chromium headless, Firefox | 0 | 0 | 0 | 0 |
+| | WebKit | 0 | 0 | 0 | **8,205** |
+
+PNG misses a "must" and is out.
+
+### Time
+
+Median of five runs in ms, with the coefficient of variation. *n* is given where the memory guard skipped runs.
+
+| Workload | Browser | Canvas: crop / undo | `ImageData`: crop / undo | `ImageBitmap`: crop / undo | PNG: crop / undo |
+|---|---|---|---|---|---|
+| W1 | Chromium | 34 (2 %) / 34 (17 %) | 34 (22 %) / 34 (1 %) | 34 (1 %) / 34 (1 %) | 50 (12 %) / 33 (1 %) |
+| | Chromium, window | 92 (18 %) / 66 (13 %) | 79 (26 %) / 66 (15 %) | 62 (18 %) / 77 (21 %) | 145 (27 %) / 63 (26 %) |
+| | Firefox | 22 (19 %) / 32 (20 %) | 54 (17 %) / 23 (19 %) | 33 (39 %) / 33 (25 %) | 66 (19 %) / 34 (14 %) |
+| | WebKit | 73 (13 %) / 83 (11 %) | 67 (4 %) / 71 (8 %) | 74 (7 %) / 78 (10 %) | 167 (9 %) / 235 (2 %) |
+| W2 | Chromium | 70 (16 %) / 71 (8 %) | 83 (10 %) / 73 (4 %) | 72 (12 %) / 76 (11 %) | 167 (12 %) / 75 (18 %) |
+| | Chromium, window | 194 (19 %) / 200 (15 %) | 177 (17 %) / 189 (16 %) | 169 (31 %) / 211 (22 %) | 333 (22 %) / 178 (22 %) |
+| | Firefox | 89 (13 %) / 90 (18 %) | 166 (17 %) / 89 (25 %) | 157 (15 %) / 121 (16 %) | 199 (15 %) / 111 (17 %) |
+| | WebKit | 194 (14 %) / 208 (7 %) | 187 (11 %) / 184 (10 %) | 186 (9 %) / 184 (8 %) | 516 (8 %) / 403 (6 %) |
+| WA | Chromium | 195 (11 %) / 210 (10 %) | 226 (12 %) / 198 (10 %) | 193 (14 %) / 202 (11 %) | 425 (9 %) / 182 (10 %) |
+| | Firefox, *n* = 2 | 222 (0 %) / 237 (12 %) | 411 (5 %) / 223 (15 %) | 397 (5 %) / 339 (5 %) | 399 (8 %) / 261 (15 %) |
+| | WebKit, *n* = 3 | 408 (5 %) / 454 (12 %) | 395 (9 %) / 383 (11 %) | 407 (11 %) / 443 (9 %) | 1164 (18 %) / 678 (17 %) |
+| WL | Chromium, *n* = 3 | 285 (10 %) / 316 (13 %) | 317 (16 %) / 302 (11 %) | 271 (15 %) / 294 (14 %) | 551 (9 %) / 262 (11 %) |
+| | WebKit, *n* = 1 | 619 / 689 | 590 / 619 | 667 / 629 | 1695 / 989 |
+
+The longest block of the page is nearly the whole operation for every candidate, and for canvas copies never longer than for PNG by more than *N*.
+
+Skipped by the memory guard in every run: WL in Firefox and in Chromium with a window. WA with a window has one to three runs and is not in the table.
+
+### Memory
+
+Kept bytes equal the calculated ones for the three remaining candidates, and after each round the counted bytes are what they were before. The measured private memory of the browser processes, in MB, for a crop of W2 (median of five runs, each in a browser of its own):
+
+| Browser | Before | Canvas: kept / released | `ImageData`: kept / released | `ImageBitmap`: kept / released |
+|---|---|---|---|---|
+| Chromium | 149 | 170 / 149 | 170 / 170 | 169 / 149 |
+| Chromium, window | 313 to 502 | 376 / 376 | 573 / 573 | 473 / 473 |
+| Firefox | 482 | 480 / 479 | 502 / 502 | 706 / 481 |
+| WebKit | 1066 | 1063 / 1060 | 1077 / 1074 | 1062 / 1059 |
+
+Over 50 rounds, growth stays bounded by the rule of NFR-07 in all 60 measurements. One run of `ImageData` in Firefox needed 200 rounds to show it. For PNG, only the first run was made for memory, because it was out already.
+
+1,920 strips of 64 × 1 px, five runs each: all exact, none failed. They take 106 ms in Chromium, 121 ms in Firefox and 760 ms in WebKit, and between 11 and 26 KiB of process memory each. In Chromium with a window they take 4.4 s, 2.3 ms for each canvas. That is the read of one pixel by which the app finds canvases without memory. One change needs at most four strips for each painted layer, so 16 canvases for 4 layers.
+
+### What the first attempt found
+
+With a window, on the real graphics card, Chromium did not give back released canvases that had never been read. The private memory grew by about 118 MB for each round, up to 6.7 GB before it fell. The comparison made its canvases without the check of one pixel that `raster-factory.ts` does for every canvas. With this check, memory stays bounded. So:
+
+- the comparison now makes its canvases as the app does;
+- strips and prepared displays must come from the raster factory, and its check must stay;
+- the comparison stops by itself after a growth of 1 GiB.
+
+In one browser shared with the other tests, `ImageData` still grew by over 1 GiB in 36 rounds and was stopped by this limit. In a browser of its own it did not. Canvas copies stayed bounded in both.
+
+### Proof that the comparison can fail
+
+One changed byte is reported as 1 difference. One skipped release keeps the counted bytes up, and the 50 rounds fail.
+
+### Choice
+
+**C1 is "go" with canvas copies (B).** PNG is out. Neither remaining candidate is at least 20 % and more than *N* better in two browsers, in the whole operation or in memory while steps are kept:
+
+- `ImageData` is slower in Firefox (166 against 89 ms on W2) and gives memory back only when it is collected.
+- `ImageBitmap` is slower in Firefox, holds 225 MB more there while a step is kept, and would put a wait into the middle of the transaction.
+
+Canvas copies need no new code for counting or releasing.

@@ -1,0 +1,39 @@
+{
+  "env": {
+    "harness": 1,
+    "run": "1",
+    "browser": "chromium",
+    "when": "2026-12-30T18:53:15.403Z",
+    "platform": "win32 10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1260P",
+    "cores": 16,
+    "totalMemGiB": 15.62,
+    "freeMemGiBAtWrite": 2.87
+  },
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "workload": {
+    "name": "WA",
+    "width": 2480,
+    "height": 3508,
+    "layers": 5
+  },
+  "candidate": "canvas",
+  "allowedPeak": 405061376,
+  "takeMs": 14.399999991059303,
+  "restoreMs": 39.20000000298023,
+  "crop": {
+    "ms": 177.70000000298023,
+    "longest": 116.80000000000007,
+    "longestTask": 113
+  },
+  "undo": {
+    "ms": 187.5,
+    "longest": 150,
+    "longestTask": 159
+  },
+  "peak": 405061376,
+  "keptBytes": 62654720,
+  "returned": true,
+  "clean": true,
+  "calculatedBytes": 62654720
+}

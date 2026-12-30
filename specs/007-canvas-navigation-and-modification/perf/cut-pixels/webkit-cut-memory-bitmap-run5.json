@@ -1,0 +1,382 @@
+{
+  "env": {
+    "harness": 1,
+    "run": "5",
+    "browser": "webkit",
+    "when": "2026-12-30T19:46:09.270Z",
+    "platform": "win32 10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1260P",
+    "cores": 16,
+    "totalMemGiB": 15.62,
+    "freeMemGiBAtWrite": 0.78
+  },
+  "candidate": "bitmap",
+  "counted": 21233664,
+  "highest": 45416448,
+  "before": {
+    "workingSet": 325115904,
+    "private": 1117155328
+  },
+  "kept": {
+    "workingSet": 501927936,
+    "private": 1113165824
+  },
+  "released": {
+    "workingSet": 480059392,
+    "private": 1111158784
+  },
+  "rounds": [
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 321859584,
+        "private": 1110892544
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 321826816,
+        "private": 1110691840
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 321449984,
+        "private": 1109413888
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320974848,
+        "private": 1108578304
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 321101824,
+        "private": 1108447232
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 321003520,
+        "private": 1108594688
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320790528,
+        "private": 1108041728
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320712704,
+        "private": 1107750912
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320921600,
+        "private": 1108320256
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320856064,
+        "private": 1107566592
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320843776,
+        "private": 1107705856
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320729088,
+        "private": 1107644416
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320856064,
+        "private": 1108422656
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320974848,
+        "private": 1107894272
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 321044480,
+        "private": 1107656704
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320151552,
+        "private": 1106722816
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320311296,
+        "private": 1107075072
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320249856,
+        "private": 1106931712
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320212992,
+        "private": 1106571264
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320294912,
+        "private": 1106952192
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320389120,
+        "private": 1107410944
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320405504,
+        "private": 1107337216
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320417792,
+        "private": 1107243008
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320184320,
+        "private": 1106612224
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320135168,
+        "private": 1106735104
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320122880,
+        "private": 1106608128
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320102400,
+        "private": 1106460672
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320147456,
+        "private": 1106989056
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320172032,
+        "private": 1106735104
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320155648,
+        "private": 1106677760
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320204800,
+        "private": 1106862080
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320335872,
+        "private": 1107062784
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320573440,
+        "private": 1107714048
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320380928,
+        "private": 1106391040
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320405504,
+        "private": 1106694144
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320430080,
+        "private": 1106919424
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320540672,
+        "private": 1106710528
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320339968,
+        "private": 1106206720
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320454656,
+        "private": 1106771968
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320434176,
+        "private": 1106595840
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320475136,
+        "private": 1106841600
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320450560,
+        "private": 1106382848
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320421888,
+        "private": 1106563072
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320495616,
+        "private": 1106857984
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320446464,
+        "private": 1106632704
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320471040,
+        "private": 1106784256
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320430080,
+        "private": 1106595840
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320339968,
+        "private": 1106477056
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320278528,
+        "private": 1106128896
+      }
+    },
+    {
+      "counted": 58982400,
+      "process": {
+        "workingSet": 320344064,
+        "private": 1106501632
+      }
+    }
+  ],
+  "bounded": true,
+  "stopped": false
+}

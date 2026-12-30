@@ -1,0 +1,30 @@
+{
+  "env": {
+    "harness": 1,
+    "run": "2",
+    "browser": "firefox",
+    "when": "2026-12-30T19:11:56.403Z",
+    "platform": "win32 10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1260P",
+    "cores": 16,
+    "totalMemGiB": 15.62,
+    "freeMemGiBAtWrite": 1.33
+  },
+  "count": 1920,
+  "pixelBytes": 491520,
+  "madeMs": 115,
+  "wrong": 0,
+  "counted": 491776,
+  "before": {
+    "workingSet": 747978752,
+    "private": 633126912
+  },
+  "held": {
+    "workingSet": 765837312,
+    "private": 640925696
+  },
+  "released": {
+    "workingSet": 758034432,
+    "private": 640692224
+  }
+}

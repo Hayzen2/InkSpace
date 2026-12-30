@@ -625,6 +625,18 @@ Sizes: 1280 × 800 × 3, 2560 × 1440 × 4, A4 × 5, and 4096 × 4096 × 4 if th
 3. Then the log compares both in words: gain, code that is added for counting and releasing, and for C the asynchronous step that weakens §5.3. The simpler one wins unless the gain clearly outweighs that. You see this comparison at C1.
 4. **If none passes, T09, T12, T14 and T15 stop** and the results come to you. Navigation, DPI and background go on.
 
+**Result, 2026-12-31: canvas copies (B).** Five runs for each browser; all values and what was skipped are in the verification log.
+
+| | Canvas copy | `ImageData` | `ImageBitmap` | PNG |
+|---|---|---|---|---|
+| Differing bytes, worst case | 0 | 0 | 0 | 59,599 in WebKit: out |
+| Crop of W2 in ms: Chromium / Firefox / WebKit | 70 / 89 / 194 | 83 / 166 / 187 | 72 / 157 / 186 | 167 / 199 / 516 |
+| Undo of it | 71 / 90 / 208 | 73 / 89 / 184 | 76 / 121 / 184 | 75 / 111 / 403 |
+| Process memory while the step is kept, over the level before | 21 / −2 / −3 MB | 21 / 20 / 11 MB | 20 / 224 / −4 MB | – |
+| Bounded over 50 rounds | Yes | Yes | Yes | Yes |
+
+No other candidate is materially better in two browsers. One condition came out of it: Chromium on a real graphics card gives released canvases back only if they were read once. The check of one pixel in `raster-factory.ts` does that, so every strip and every prepared display has to come from there.
+
 ## 7. Persistence and other features
 
 | Area | Effect |
