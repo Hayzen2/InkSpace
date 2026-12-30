@@ -241,3 +241,12 @@ T04 was committed before its full run on Chromium. This run includes it.
 **The failure in Firefox was a measuring error.** The point under the pointer was off by 0.107 px, with 0.1 allowed. The helper put an element at a fractional position, and browsers round such positions to 1/60 or 1/64 px of the document. At 600 % this was measured as up to 0.050 px (Firefox) and 0.094 px (Chromium, WebKit) per direction. The helper now uses elements at whole positions, which are exact. The limit became stricter, 0.05 px as AC-06 says, and the test now includes the 200 small steps.
 
 **Decision:** `keyTarget` has a file of its own in `domain/` instead of being exported by the composable, so its test needs no browser or session.
+
+## T06 — Two fingers (2026-12-31)
+
+| Check | Result |
+|---|---|
+| New browser tests before the change | 8 of 13 failed. Three of the eight only because browsers write a matrix with six digits, so the comparison was too strict. It now uses four decimals. The unit tests check the exact numbers, for example that a slow pinch ends where a fast one does |
+| `npm test`, type check, build, ESLint, Prettier | pass, 882 tests |
+| `navigation`, `recovery`, `studio` in three browsers | 141 passed. The test that starts at 3 % failed because its window was too low and gave 2.1 %. With a height of 307 px it passes in all three |
+| Full suite on Chromium | 443 passed, 8 failed: the workspace pictures explained in T04 |

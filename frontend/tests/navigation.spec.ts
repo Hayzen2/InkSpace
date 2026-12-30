@@ -786,3 +786,315 @@ test.describe('keys and focus', () => {
     }
   })
 })
+
+type Touch = [
+  type: 'down' | 'move' | 'up' | 'cancel' | 'lost',
+  id: number,
+  x: number,
+  y: number,
+]
+// Sends touches, relative to the middle of the viewport.
+async function touch(
+  p: Page,
+  events: Touch[],
+  pointerType: 'touch' | 'pen' = 'touch',
+) {
+  const middle = await middleOf(p)
+  await canvas(p).evaluate(
+    (c, { events, middle, pointerType }) => {
+      for (const [type, pointerId, x, y] of events) {
+        const lost = type === 'lost'
+        // The viewport captures pointers, so only it can lose them.
+        const target = lost ? c.closest('.viewport')! : c
+        target.dispatchEvent(
+          new PointerEvent(lost ? 'lostpointercapture' : `pointer${type}`, {
+            bubbles: true,
+            pointerId,
+            pointerType,
+            button: 0,
+            pressure: 0.5,
+            clientX: middle.x + x,
+            clientY: middle.y + y,
+          }),
+        )
+      }
+    },
+    { events, middle, pointerType },
+  )
+}
+const PINCH: Touch[] = [
+  ['down', 1, -50, 0],
+  ['down', 2, 50, 0],
+  ['move', 2, 90, 20],
+  ['move', 1, -70, -20],
+]
+// The middle of the fingers goes from 0, 0 to 10, 0, and their distance from 100.
+const PINCH_FACTOR = Math.hypot(160, 40) / 100
+const lift = (id: number): Touch => ['up', id, 0, 0]
+
+async function expectPinched(p: Page, before: number[], under: Point) {
+  const after = await matrixOf(p)
+  const scale = ([a, b]: number[]) => Math.hypot(a, b)
+  expect(scale(after) / scale(before)).toBeCloseTo(PINCH_FACTOR, 4)
+  const middle = await middleOf(p)
+  expect(
+    gap(await placeOf(p, under), { x: middle.x + 10, y: middle.y }),
+  ).toBeLessThan(0.1)
+}
+async function ignoreTouchDrawing(p: Page) {
+  await menu(p, 'Preferences')
+  await expect(
+    p.getByText('Two fingers still zoom and move the canvas.'),
+  ).toBeVisible()
+  await p.getByLabel(/Ignore touch drawing/).check()
+  await p.keyboard.press('Escape')
+}
+// Nothing was painted, and there is nothing to undo.
+async function expectUntouched(p: Page) {
+  expect(await paintedSince(p)).toBeNull()
+  await cannotUndo(p)
+}
+
+test.describe('two fingers', () => {
+  test.beforeEach(async ({ page: p }) => {
+    await startDrawing(p)
+    await rememberPixels(p)
+  })
+
+  test('zoom and move the canvas between them', async ({ page: p }) => {
+    await p.keyboard.press('r')
+    const under = await documentAt(p, await middleOf(p))
+    const before = await matrixOf(p)
+    await touch(p, PINCH)
+    await expectPinched(p, before, under)
+    await touch(p, [lift(1), lift(2)])
+    await expectUntouched(p)
+  })
+
+  test('the remaining finger does nothing after a pinch', async ({
+    page: p,
+  }) => {
+    for (const tool of ['brush', 'hand']) {
+      await title(p, tool).click()
+      await touch(p, [...PINCH, lift(1)])
+      const after = await matrixOf(p)
+      await touch(p, [
+        ['move', 2, 200, 100],
+        // Another finger beside it starts nothing either.
+        ['down', 3, 0, 0],
+        ['move', 3, -80, 30],
+        lift(3),
+        lift(2),
+      ])
+      expect(await matrixOf(p)).toEqual(after)
+    }
+    await expectUntouched(p)
+    await title(p, 'brush').click()
+    await touch(p, [['down', 4, 0, 0], ['move', 4, 40, 0], lift(4)])
+    await expect(title(p, 'Undo')).toBeEnabled()
+  })
+
+  test('a third finger is ignored', async ({ page: p }) => {
+    const under = await documentAt(p, await middleOf(p))
+    const before = await matrixOf(p)
+    await touch(p, [
+      PINCH[0],
+      PINCH[1],
+      ['down', 3, 0, 150],
+      ['move', 3, 60, -150],
+      PINCH[2],
+      lift(3),
+      PINCH[3],
+    ])
+    await expectPinched(p, before, under)
+    await touch(p, [lift(1), lift(2)])
+    await expectUntouched(p)
+  })
+
+  test('a cancelled finger and lost capture end the gesture', async ({
+    page: p,
+  }) => {
+    for (const end of ['cancel', 'lost'] as const) {
+      await touch(p, [...PINCH, [end, 1, 0, 0]])
+      const after = await matrixOf(p)
+      await touch(p, [['move', 2, 150, 50], lift(2)])
+      expect(await matrixOf(p)).toEqual(after)
+    }
+    await expectUntouched(p)
+  })
+
+  test('resizing the window ends the gesture', async ({ page: p }) => {
+    await touch(p, PINCH)
+    const [before] = await matrixOf(p)
+    const width = () => viewport(p).evaluate((v) => v.clientWidth)
+    const wide = await width()
+    await p.setViewportSize({ width: 1090, height: 690 })
+    await expect.poll(width).not.toBe(wide)
+    await nextFrames(p)
+    const after = await matrixOf(p)
+    expect(after[0]).toBe(before)
+    await touch(p, [
+      ['move', 2, 150, 50],
+      ['move', 1, -120, 0],
+      lift(1),
+      lift(2),
+    ])
+    expect(await matrixOf(p)).toEqual(after)
+    await expectUntouched(p)
+  })
+
+  test('the wheel during a pinch continues from the new view', async ({
+    page: p,
+  }) => {
+    await touch(p, PINCH)
+    const middle = await middleOf(p)
+    await wheel(p, { x: middle.x + 100, y: middle.y + 60 }, { deltaY: -100 })
+    const zoomed = await matrixOf(p)
+    const under = await documentAt(p, { x: middle.x + 10, y: middle.y })
+    // Fingers that stay where they are change nothing.
+    await touch(p, [['move', 2, 90, 20]])
+    expect(await matrixOf(p)).toEqual(zoomed)
+    await touch(p, [
+      ['move', 2, 170, 40],
+      ['move', 1, -150, -40],
+    ])
+    expect((await matrixOf(p))[0] / zoomed[0]).toBeCloseTo(2, 4)
+    expect(
+      gap(await placeOf(p, under), { x: middle.x + 10, y: middle.y }),
+    ).toBeLessThan(0.1)
+    await touch(p, [lift(1), lift(2)])
+  })
+
+  test('a stroke that a second finger ends is kept', async ({ page: p }) => {
+    await touch(p, [
+      ['down', 1, -50, 0],
+      ['move', 1, -20, 0],
+      ['down', 2, 60, 0],
+    ])
+    const before = await matrixOf(p)
+    await touch(p, [['move', 2, 140, 0], lift(1), lift(2)])
+    expect((await matrixOf(p))[0] / before[0]).toBeCloseTo(2, 4)
+    await title(p, 'Undo').click()
+    await cannotUndo(p)
+  })
+})
+
+test('a pinch from a fitted 3 percent keeps to 5 once it was there', async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 360, height: 640 })
+  await openArtwork(p, { width: 40, height: 4096 })
+  // Only a small window fits a canvas below the usual limit. It has no status bar.
+  await p.setViewportSize({ width: 360, height: 307 })
+  await nextFrames(p)
+  await p.keyboard.press('0')
+  const scale = async () => (await matrixOf(p))[0] * 100
+  const fitted = await scale()
+  expect(fitted).toBeCloseTo(3, 0)
+  const spread = (to: number): Touch[] => [
+    ['move', 1, -to / 2, 0],
+    ['move', 2, to / 2, 0],
+  ]
+  await touch(p, [
+    ['down', 1, -30, 0],
+    ['down', 2, 30, 0],
+    ...spread(66),
+    ...spread(30),
+  ])
+  expect(await scale()).toBeCloseTo(fitted, 4)
+  await touch(p, [...spread(240)])
+  expect(await scale()).toBeGreaterThan(5)
+  await touch(p, [...spread(24), lift(1), lift(2)])
+  expect(await scale()).toBeCloseTo(5, 4)
+})
+
+test.describe('with touch drawing ignored', () => {
+  test.beforeEach(async ({ page: p }) => {
+    await startDrawing(p)
+    await ignoreTouchDrawing(p)
+    await rememberPixels(p)
+  })
+  const ONE: Touch[] = [
+    ['down', 1, 0, 0],
+    ['move', 1, 60, -25],
+    ['up', 1, 60, -25],
+  ]
+
+  test('one finger never draws or picks', async ({ page: p }) => {
+    const before = await matrixOf(p)
+    for (const tool of ['brush', 'eraser', 'picker']) {
+      await title(p, tool).click()
+      await touch(p, ONE)
+      await touch(p, [ONE[0], lift(1)])
+      await expect(title(p, tool)).toHaveAttribute('aria-pressed', 'true')
+    }
+    expect(await matrixOf(p)).toEqual(before)
+    await expectUntouched(p)
+  })
+
+  test('two fingers zoom and move', async ({ page: p }) => {
+    for (const tool of ['brush', 'picker', 'hand']) {
+      await title(p, tool).click()
+      const under = await documentAt(p, await middleOf(p))
+      const before = await matrixOf(p)
+      await touch(p, PINCH)
+      await expectPinched(p, before, under)
+      await touch(p, [lift(1), lift(2)])
+      await title(p, 'Fit canvas').click()
+    }
+    await expectUntouched(p)
+  })
+
+  test('one finger pans with the hand tool and zooms with the Zoom tool as with the setting off', async ({
+    page: p,
+  }) => {
+    await title(p, 'hand').click()
+    expectWay(await movedBy(p, () => touch(p, ONE)), { x: 60, y: -25 })
+    await title(p, 'zoom').click()
+    const [before] = await matrixOf(p)
+    await touch(p, [ONE[0], lift(1)])
+    expect((await matrixOf(p))[0] / before).toBeCloseTo(1.25, 4)
+    await expectUntouched(p)
+  })
+
+  test('the stylus draws and touches during its stroke do nothing', async ({
+    page: p,
+  }) => {
+    // Fingers rest on the screen before the stylus comes, and move afterwards.
+    await touch(p, [['down', 1, -150, 90]])
+    const before = await matrixOf(p)
+    await touch(
+      p,
+      [
+        ['down', 9, 0, 0],
+        ['move', 9, 30, 0],
+      ],
+      'pen',
+    )
+    await touch(p, [
+      ['move', 1, -100, 40],
+      ['down', 2, 120, 90],
+      ['move', 2, 160, 120],
+      lift(2),
+      lift(1),
+    ])
+    await touch(p, [['move', 9, 60, 0], lift(9)], 'pen')
+    expect(await matrixOf(p)).toEqual(before)
+    await title(p, 'Undo').click()
+    await cannotUndo(p)
+  })
+})
+
+test('a stylus ends two-finger navigation, and the fingers do nothing until they are lifted', async ({
+  page: p,
+}) => {
+  await startDrawing(p)
+  await touch(p, PINCH)
+  const before = await matrixOf(p)
+  await touch(p, [['down', 9, 0, 0], ['move', 9, 40, 10], lift(9)], 'pen')
+  await expect(title(p, 'Undo')).toBeEnabled()
+  await touch(p, [['move', 1, -200, 0], ['move', 2, 200, 0], lift(1), lift(2)])
+  expect(await matrixOf(p)).toEqual(before)
+  await title(p, 'Undo').click()
+  await cannotUndo(p)
+})

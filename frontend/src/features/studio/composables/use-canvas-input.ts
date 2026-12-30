@@ -1,8 +1,22 @@
 import { onMounted, onUnmounted, ref, shallowRef, watch, type Ref } from 'vue'
-import { busy, engine, notify } from '../../../session/studio-session'
+import {
+  activeDocument,
+  busy,
+  engine,
+  notify,
+} from '../../../session/studio-session'
 import { penOnly } from '../../../shared/preferences'
 import type { Point } from '../../../editor/geometry'
-import { wheelFactor, zoomAt } from '../../../editor/viewport/view-transform'
+import {
+  wheelFactor,
+  zoomAt,
+  type Matrix,
+} from '../../../editor/viewport/view-transform'
+import {
+  moveTwoFingers,
+  startTwoFingers,
+  type TwoFingerStart,
+} from '../domain/two-finger-gesture'
 import { useToolSettings, type Tool } from '../stores/tool-settings-store'
 import type { CanvasView } from './use-canvas-view'
 
@@ -33,6 +47,9 @@ export function useCanvasInput(
   const pointers = new Map<number, PointerEvent>()
   // The finger as it was pressed, for the start of its stroke.
   let waitingTouch: PointerEvent | undefined
+  let fingers:
+    | { ids: [number, number]; start: TwoFingerStart; shown: Matrix | null }
+    | undefined
 
   function zoomBy(factor: number, at = CENTRE) {
     view.change((state) => zoomAt(state, factor, at))
@@ -47,7 +64,7 @@ export function useCanvasInput(
   function release() {
     if (gesture.value === 'stroke') engine.value?.end()
     gesture.value = 'idle'
-    waitingTouch = undefined
+    waitingTouch = fingers = undefined
     const pressed = [...pointers.keys()]
     pointers.clear()
     // A pointer that is still down must be pressed again to draw.
@@ -70,8 +87,6 @@ export function useCanvasInput(
     const joins = pointers.size > 0
     // Only fingers work together.
     if (joins && !(isTouch(first) && isTouch(event))) return
-    const navigating = settings.tool === 'hand' || settings.tool === 'zoom'
-    if (penOnly.value && isTouch(event) && !navigating) return
     viewport.value!.focus({ preventScroll: true })
     // The browser cannot capture the pointer of a synthetic event.
     if (event.isTrusted) viewport.value!.setPointerCapture(event.pointerId)
@@ -79,7 +94,8 @@ export function useCanvasInput(
     if (!joins) {
       view.locate()
       startAlone(event)
-    } else if (gesture.value !== 'two' && gesture.value !== 'done') startPair()
+    } else if (gesture.value !== 'two' && gesture.value !== 'done')
+      startPair(first.pointerId, event.pointerId)
   }
 
   function startAlone(event: PointerEvent) {
@@ -89,7 +105,11 @@ export function useCanvasInput(
       gesture.value = 'pan'
     else if (tool === 'zoom')
       zoomBy(event.shiftKey ? 0.8 : 1.25, view.toScreen(event))
-    else if (!(event.target instanceof HTMLCanvasElement)) return
+    else if (
+      !(event.target instanceof HTMLCanvasElement) ||
+      (penOnly.value && isTouch(event))
+    )
+      return
     else if (tool === 'picker') {
       settings.color = engine.value!.pick(event) ?? settings.color
       settings.tool = 'brush'
@@ -102,11 +122,18 @@ export function useCanvasInput(
     } else beginStroke(event)
   }
 
-  function startPair() {
+  function startPair(a: number, b: number) {
     if (gesture.value === 'stroke') engine.value!.end()
     waitingTouch = undefined
     gesture.value = 'two'
+    fingers = { ids: [a, b], start: startAt([a, b]), shown: view.matrix.value }
   }
+  const pointsOf = ([a, b]: [number, number]): [Point, Point] => [
+    view.toScreen(pointers.get(a)!),
+    view.toScreen(pointers.get(b)!),
+  ]
+  const startAt = (ids: [number, number]) =>
+    startTwoFingers({ ...activeDocument.value!.view }, pointsOf(ids))
 
   function beginStroke(event: PointerEvent) {
     waitingTouch = undefined
@@ -128,6 +155,10 @@ export function useCanvasInput(
   function move(event: PointerEvent) {
     const previous = pointers.get(event.pointerId)
     if (!previous) return
+    // The wheel or a key changed the view between two moves, so the fingers go on from
+    // where they are.
+    if (fingers && fingers.shown !== view.matrix.value)
+      fingers.start = startAt(fingers.ids)
     pointers.set(event.pointerId, event)
     if (waitingTouch && distance(event, waitingTouch) >= TOUCH_SLOP)
       beginStroke(waitingTouch)
@@ -137,16 +168,11 @@ export function useCanvasInput(
         x: event.clientX - previous.clientX,
         y: event.clientY - previous.clientY,
       })
-    else if (gesture.value === 'two') {
-      const other = [...pointers.values()].find(
-        ({ pointerId }) => pointerId !== event.pointerId,
-      )!
-      zoomBy(distance(event, other) / Math.max(1, distance(previous, other)))
-      // Each of two fingers moves the canvas by half its own distance.
-      view.moveBy({
-        x: (event.clientX - previous.clientX) / 2,
-        y: (event.clientY - previous.clientY) / 2,
-      })
+    else if (fingers) {
+      const moved = moveTwoFingers(fingers.start, pointsOf(fingers.ids))
+      view.change(() => moved.view)
+      fingers.start = moved.start
+      fingers.shown = view.matrix.value
     }
   }
 
@@ -155,6 +181,8 @@ export function useCanvasInput(
     if (waitingTouch && event.type === 'pointerup') beginStroke(waitingTouch)
     waitingTouch = undefined
     if (gesture.value === 'stroke') engine.value!.end()
+    if (fingers && !fingers.ids.includes(event.pointerId)) return
+    fingers = undefined
     gesture.value = pointers.size ? 'done' : 'idle'
   }
 
