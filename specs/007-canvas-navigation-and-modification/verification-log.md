@@ -250,3 +250,9 @@ T04 was committed before its full run on Chromium. This run includes it.
 | `npm test`, type check, build, ESLint, Prettier | pass, 882 tests |
 | `navigation`, `recovery`, `studio` in three browsers | 141 passed. The test that starts at 3 % failed because its window was too low and gave 2.1 %. With a height of 307 px it passes in all three |
 | Full suite on Chromium | 443 passed, 8 failed: the workspace pictures explained in T04 |
+
+## T09 — Rules for bounds, painted areas, cut pixels and memory (2026-12-31)
+
+Done before T07 and T08 because it depends only on C1 and changes nothing on the screen. `npm test`: 886 passed in 62 files. Type check, ESLint and Prettier pass. Each new test file failed before its code existed. The memory values of spec §8 are tested in MiB, at the last size that fits and the first that does not.
+
+**Decision:** `restore` of the cut pixels has no position argument. The strips know their place in the canvas from before the cut, and undo always restores that canvas.

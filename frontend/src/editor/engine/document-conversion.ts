@@ -32,6 +32,8 @@ export function toNewLayer(
     id: layer.id,
     props: { name, visible, opacity, locked, blend },
     raster,
+    // A layer without a picture is empty. Any other is not searched for its real edges.
+    ...(layer.png ? {} : { painted: null }),
   }
 }
 

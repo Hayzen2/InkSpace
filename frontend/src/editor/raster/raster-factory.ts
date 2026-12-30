@@ -9,7 +9,7 @@ import {
 export const ALLOCATION_MESSAGE =
   'Not enough memory for this canvas. Close other tabs or use fewer or smaller layers.'
 
-export type RasterPurpose = 'layer' | 'temp'
+export type RasterPurpose = 'layer' | 'temp' | 'cut'
 
 // A pixel buffer. Its owner must release it when it is no longer needed; using
 // it afterwards throws.
