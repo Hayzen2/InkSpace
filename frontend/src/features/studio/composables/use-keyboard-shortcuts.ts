@@ -7,6 +7,8 @@ import {
 } from '../../../session/studio-session'
 import type { useCanvasInput } from './use-canvas-input'
 import type { CanvasView } from './use-canvas-view'
+import { arrowShare } from '../domain/arrow-pan'
+import { keyTarget } from '../domain/key-target'
 import { useToolSettings, type Tool } from '../stores/tool-settings-store'
 
 const toolKeys: Record<string, Tool> = {
@@ -19,10 +21,6 @@ const toolKeys: Record<string, Tool> = {
 }
 
 const ROTATION_STEP = 15
-
-const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  !!target.closest('input,textarea,[role=combobox],[contenteditable]')
 
 export function useKeyboardShortcuts(
   input: ReturnType<typeof useCanvasInput>,
@@ -41,17 +39,32 @@ export function useKeyboardShortcuts(
     void restored.catch(notify)
   }
 
-  return (event: KeyboardEvent) => {
+  function down(event: KeyboardEvent) {
+    const target = keyTarget(event.target)
     if (
       activeDialog.value ||
       busy.value ||
-      input.isDrawing() ||
-      isTyping(event.target)
+      target === 'text' ||
+      event.isComposing
     )
       return
     const key = event.key.toLowerCase()
+    const combined = event.metaKey || event.ctrlKey || event.altKey
+    if (key === ' ' && !combined) {
+      // Also held on a button: a press on the canvas then pans, and the browser no
+      // longer presses the button.
+      input.spaceHeld.value = true
+      if (target === 'canvas') event.preventDefault()
+      return
+    }
+    if (input.isDrawing()) return
     if (event.metaKey || event.ctrlKey) return runCommand(event, key)
     if (toolKeys[key]) return input.chooseTool(toolKeys[key])
+    const share = target === 'canvas' && arrowShare(event)
+    if (share) {
+      event.preventDefault()
+      return view.panBy(share)
+    }
     switch (key) {
       case 'f':
         canvasMode.value = !canvasMode.value
@@ -76,12 +89,16 @@ export function useKeyboardShortcuts(
         settings.size = Math.min(300, settings.size + 1)
         break
       case 'r':
-        if (!event.altKey)
+        if (!combined)
           view.turn(event.shiftKey ? -ROTATION_STEP : ROTATION_STEP)
         break
       case 'm':
-        if (!event.altKey) view.mirror(event.shiftKey ? 'y' : 'x')
+        if (!combined) view.mirror(event.shiftKey ? 'y' : 'x')
         break
     }
   }
+  function up(event: KeyboardEvent) {
+    if (event.key === ' ') input.spaceHeld.value = false
+  }
+  return { down, up }
 }

@@ -187,6 +187,8 @@ output {
   overflow: hidden;
   touch-action: none;
   user-select: none;
+  /* Inside, because the panels around it would cover the ring. */
+  outline-offset: -2px;
 }
 /* As large as the document. Its matrix scales everything inside, so what must keep its
    size on the screen is divided by the scale. */

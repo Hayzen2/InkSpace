@@ -60,6 +60,8 @@ export function useCanvasView(
     if (document)
       Object.assign(document.view, next(document.view, document.meta))
   }
+  const moveBy = (way: Point) =>
+    change((view) => ({ ...view, x: view.x + way.x, y: view.y + way.y }))
   function fit() {
     if (!matrix.value) return
     change((view, canvas) => fitView(view, canvas, size.value))
@@ -89,6 +91,14 @@ export function useCanvasView(
     toDocument,
     change,
     fit,
+    // Moves the canvas, in pixels of the screen.
+    moveBy,
+    // Moves what is visible by a share of the viewport.
+    panBy: (share: Point) =>
+      moveBy({
+        x: -share.x * size.value.width,
+        y: -share.y * size.value.height,
+      }),
     // Positive degrees turn clockwise, as seen on the screen.
     turn: (degrees: number) => change((view) => turnAt(view, degrees, CENTRE)),
     mirror: (axis: 'x' | 'y') => change((view) => mirrorAt(view, axis, CENTRE)),

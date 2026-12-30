@@ -30,39 +30,52 @@ export const nextFrames = (p: Page) =>
       ),
   )
 
-// Where the browser shows points of the document, in the window. It places an empty
-// element on each of them.
-export async function placesOf(p: Page, points: Point[]): Promise<Point[]> {
+// How the document lies in the window: its origin, and one document pixel to the right
+// and down. Browsers round positions inside a page, which a large zoom would magnify, so
+// the elements that show it are at whole pixels and far apart.
+async function layoutOf(p: Page) {
   await nextFrames(p)
-  return p.locator('.sheet').evaluate(
-    (sheet, points) =>
-      points.map(({ x, y }) => {
-        const marker = document.createElement('i')
-        marker.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:0;height:0;border:0;margin:0;padding:0`
-        sheet.append(marker)
-        const box = marker.getBoundingClientRect()
-        marker.remove()
-        return { x: box.left, y: box.top }
-      }),
-    points,
+  const [origin, right, down] = await p.locator('.sheet').evaluate((sheet) =>
+    [
+      [0, 0],
+      [1000, 0],
+      [0, 1000],
+    ].map(([x, y]) => {
+      const marker = document.createElement('i')
+      marker.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:0;height:0;border:0;margin:0;padding:0`
+      sheet.append(marker)
+      const box = marker.getBoundingClientRect()
+      marker.remove()
+      return { x: box.left, y: box.top }
+    }),
   )
+  const step = (to: Point) => ({
+    x: (to.x - origin.x) / 1000,
+    y: (to.y - origin.y) / 1000,
+  })
+  return { origin, right: step(right), down: step(down) }
+}
+
+// Where the browser shows points of the document, in the window.
+export async function placesOf(p: Page, points: Point[]): Promise<Point[]> {
+  const { origin, right, down } = await layoutOf(p)
+  return points.map(({ x, y }) => ({
+    x: origin.x + x * right.x + y * down.x,
+    y: origin.y + x * right.y + y * down.y,
+  }))
 }
 export const placeOf = async (p: Page, point: Point) =>
   (await placesOf(p, [point]))[0]
 
-// The point of the document that the browser shows at a place in the window. Three
-// markers tell how the document lies there.
+// The point of the document that the browser shows at a place in the window.
 export async function documentAt(p: Page, client: Point): Promise<Point> {
-  const [origin, right, down] = await placesOf(p, [
-    { x: 0, y: 0 },
-    { x: 1000, y: 0 },
-    { x: 0, y: 1000 },
-  ])
-  const [a, b] = [(right.x - origin.x) / 1000, (right.y - origin.y) / 1000]
-  const [c, d] = [(down.x - origin.x) / 1000, (down.y - origin.y) / 1000]
+  const { origin, right, down } = await layoutOf(p)
   const [x, y] = [client.x - origin.x, client.y - origin.y]
-  const area = a * d - b * c
-  return { x: (d * x - c * y) / area, y: (a * y - b * x) / area }
+  const area = right.x * down.y - down.x * right.y
+  return {
+    x: (down.y * x - down.x * y) / area,
+    y: (right.x * y - right.y * x) / area,
+  }
 }
 
 export async function middleOf(p: Page): Promise<Point> {

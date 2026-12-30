@@ -75,7 +75,7 @@ const view = useCanvasView(viewport, () => {
   if (narrow.value) inspectorOpen.value = false
 })
 const input = useCanvasInput(viewport, view)
-const handleShortcut = useKeyboardShortcuts(input, view, canvasMode, () =>
+const shortcuts = useKeyboardShortcuts(input, view, canvasMode, () =>
   emit('export'),
 )
 
@@ -83,6 +83,11 @@ const cursors: Partial<Record<string, string>> = {
   hand: 'grab',
   zoom: 'zoom-in',
 }
+const cursor = computed(() => {
+  if (input.gesture.value === 'pan') return 'grabbing'
+  if (input.spaceHeld.value) return 'grab'
+  return cursors[settings.tool]
+})
 const zoom = computed(() => activeDocument.value?.view.zoom ?? 100)
 // The sheet has the size of the document, and only the matrix brings it to the screen.
 const sheetStyle = computed(() => ({
@@ -90,7 +95,7 @@ const sheetStyle = computed(() => ({
   height: `${documentMeta.value?.height ?? 0}px`,
   transform: view.matrix.value ? `matrix(${view.matrix.value})` : undefined,
   '--scale': zoom.value / 100,
-  cursor: cursors[settings.tool] ?? 'crosshair',
+  cursor: cursor.value ?? 'crosshair',
 }))
 const history = computed(() => {
   void revision.value
@@ -119,10 +124,11 @@ function togglePanel(name: PanelName) {
 function onKeydown(event: KeyboardEvent) {
   if (!props.visible) return
   if (event.key === 'Escape' && narrow.value) inspectorOpen.value = false
-  handleShortcut(event)
+  shortcuts.down(event)
 }
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
+  window.addEventListener('keyup', shortcuts.up)
   narrowScreen.addEventListener('change', updateLayout)
   startEngine(canvas.value!, view.toDocument, (mode) => {
     brushEngine.value = mode === 'wasm' ? 'Rust / WASM' : 'Canvas 2D'
@@ -130,6 +136,7 @@ onMounted(() => {
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('keyup', shortcuts.up)
   narrowScreen.removeEventListener('change', updateLayout)
   stopEngine()
 })
@@ -254,12 +261,17 @@ defineExpose({
       <div
         class="viewport"
         ref="viewport"
+        tabindex="0"
+        role="group"
+        aria-label="Canvas. The arrow keys move the view"
+        :style="{ cursor }"
         @pointerdown="input.down"
         @pointermove="input.move"
         @pointerup="input.up"
         @lostpointercapture.self="input.up"
         @pointercancel="input.up"
-        @wheel.prevent="input.zoomBy($event.deltaY > 0 ? 0.9 : 1.1)"
+        @mousedown.middle.prevent
+        @wheel.prevent="input.wheel"
       >
         <div class="sheet" role="img" aria-label="Artwork" :style="sheetStyle">
           <canvas ref="canvas" />

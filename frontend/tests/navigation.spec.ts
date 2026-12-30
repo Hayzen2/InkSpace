@@ -11,9 +11,10 @@ import {
   placesOf,
   rememberPixels,
   viewport,
+  zoomText,
   type Point,
 } from './test-support/canvas-view'
-import { newCanvas, switchTo } from './test-support/open-documents'
+import { newCanvas, switchTo, tab } from './test-support/open-documents'
 import {
   button,
   canvas,
@@ -378,4 +379,410 @@ test('each document keeps its own view', async ({ page: p }) => {
   expect(await matrixOf(p)).toEqual(second)
   await switchTo(p, 'Untitled illustration')
   expect(await matrixOf(p)).toEqual(first)
+})
+
+// Sends one wheel event and says whether the browser may still react to it.
+const wheel = (
+  p: Page,
+  at: Point,
+  event: { deltaY: number; deltaMode?: number; ctrlKey?: boolean },
+) =>
+  p.evaluate(
+    ({ at, event }) =>
+      document.elementFromPoint(at.x, at.y)!.dispatchEvent(
+        new WheelEvent('wheel', {
+          bubbles: true,
+          cancelable: true,
+          clientX: at.x,
+          clientY: at.y,
+          ...event,
+        }),
+      ),
+    { at, event },
+  )
+const cannotUndo = (p: Page) => expect(title(p, 'Undo')).toBeDisabled()
+// How far the canvas moves on the screen.
+async function movedBy(p: Page, act: () => Promise<unknown>) {
+  const before = await placeOf(p, { x: 0, y: 0 })
+  await act()
+  const after = await placeOf(p, { x: 0, y: 0 })
+  return { x: after.x - before.x, y: after.y - before.y }
+}
+async function drag(
+  p: Page,
+  way: Point,
+  button: 'left' | 'middle' = 'left',
+  whileDown = async () => {},
+) {
+  const from = await middleOf(p)
+  await p.mouse.move(from.x, from.y)
+  await p.mouse.down({ button })
+  await p.mouse.move(from.x + way.x / 2, from.y + way.y / 2)
+  await whileDown()
+  await p.mouse.move(from.x + way.x, from.y + way.y)
+  await p.mouse.up({ button })
+}
+const WAY = { x: 70, y: -40 }
+function expectWay(moved: Point, way = WAY) {
+  expect(gap(moved, way)).toBeLessThan(0.05)
+}
+
+test.describe('zooming at the pointer', () => {
+  test('the wheel keeps the point under the pointer, also at the limits', async ({
+    page: p,
+  }) => {
+    await startDrawing(p)
+    await p.keyboard.press('r')
+    const middle = await middleOf(p)
+    const spot = { x: middle.x + 130, y: middle.y - 85 }
+    const wanted = await documentAt(p, spot)
+    await p.mouse.move(spot.x, spot.y)
+    const before = await matrixOf(p)
+    await p.mouse.wheel(0, -120)
+    await expect.poll(() => matrixOf(p)).not.toEqual(before)
+    const stays = async () => {
+      const place = await placeOf(p, wanted)
+      expect(gap(place, spot)).toBeLessThan(0.05)
+    }
+    await stays()
+    for (let i = 0; i < 200; i++)
+      await wheel(p, spot, { deltaY: i < 100 ? -3 : 3 })
+    await stays()
+    for (const [deltaY, limit] of [
+      [-300, '600%'],
+      [300, '5%'],
+    ] as const) {
+      for (let i = 0; i < 25; i++) await wheel(p, spot, { deltaY })
+      expect(await zoomText(p)).toBe(limit)
+      await stays()
+      const reached = await matrixOf(p)
+      await wheel(p, spot, { deltaY })
+      expect(await matrixOf(p)).toEqual(reached)
+    }
+    // Lines and pages are longer than pixels.
+    const zoomed = async (deltaMode: number) => {
+      await title(p, 'Fit canvas').click()
+      const [a] = await matrixOf(p)
+      await wheel(p, spot, { deltaY: -1, deltaMode })
+      return (await matrixOf(p))[0] / a
+    }
+    const [pixel, line, whole] = [
+      await zoomed(0),
+      await zoomed(1),
+      await zoomed(2),
+    ]
+    expect(pixel).toBeGreaterThan(1)
+    expect(line).toBeGreaterThan(pixel)
+    expect(whole).toBeGreaterThan(line)
+  })
+
+  test('Ctrl and wheel zoom the canvas, not the page', async ({ page: p }) => {
+    await startDrawing(p)
+    const middle = await middleOf(p)
+    const spot = { x: middle.x - 60, y: middle.y + 90 }
+    const wanted = await documentAt(p, spot)
+    const before = await matrixOf(p)
+    expect(await wheel(p, spot, { deltaY: -5, ctrlKey: true })).toBe(false)
+    const zoomed = await matrixOf(p)
+    expect(zoomed[0]).toBeGreaterThan(before[0] * 1.03)
+    expect(gap(await placeOf(p, wanted), spot)).toBeLessThan(0.1)
+    const page = () =>
+      p.evaluate(() => [devicePixelRatio, visualViewport!.scale, scrollY])
+    const shown = await page()
+    await p.mouse.move(spot.x, spot.y)
+    await p.keyboard.down('Control')
+    await p.mouse.wheel(0, -100)
+    await expect.poll(() => matrixOf(p)).not.toEqual(zoomed)
+    await p.keyboard.up('Control')
+    expect(await page()).toEqual(shown)
+  })
+
+  test('the Zoom tool zooms at the selected point', async ({ page: p }) => {
+    await startDrawing(p)
+    await title(p, 'zoom').click()
+    const middle = await middleOf(p)
+    const spot = { x: middle.x + 120, y: middle.y + 40 }
+    const wanted = await documentAt(p, spot)
+    const [before] = await matrixOf(p)
+    await p.mouse.click(spot.x, spot.y)
+    const [zoomed] = await matrixOf(p)
+    expect(zoomed / before).toBeCloseTo(1.25, 6)
+    expect(gap(await placeOf(p, wanted), spot)).toBeLessThan(0.1)
+    await p.keyboard.down('Shift')
+    await p.mouse.click(spot.x, spot.y)
+    await p.keyboard.up('Shift')
+    expect((await matrixOf(p))[0]).toBeLessThan(zoomed)
+    expect(gap(await placeOf(p, wanted), spot)).toBeLessThan(0.1)
+    await cannotUndo(p)
+  })
+})
+
+test.describe('panning', () => {
+  test("Space, the middle button and the hand tool pan by the pointer's way", async ({
+    page: p,
+  }) => {
+    await startDrawing(p)
+    for (const key of ['r', 'm']) await p.keyboard.press(key)
+    await viewport(p).focus()
+    await p.keyboard.down('Space')
+    expectWay(await movedBy(p, () => drag(p, WAY)))
+    await p.keyboard.up('Space')
+    expectWay(await movedBy(p, () => drag(p, WAY, 'middle')))
+    await title(p, 'hand').click()
+    expectWay(await movedBy(p, () => drag(p, WAY)))
+    await cannotUndo(p)
+    // Afterwards the brush draws again.
+    await title(p, 'brush').click()
+    await drag(p, WAY)
+    await expect(title(p, 'Undo')).toBeEnabled()
+  })
+
+  test('releasing Space during a pan does not end it', async ({ page: p }) => {
+    await startDrawing(p)
+    await viewport(p).focus()
+    await p.keyboard.down('Space')
+    const moved = await movedBy(p, () =>
+      drag(p, WAY, 'left', () => p.keyboard.up('Space')),
+    )
+    expectWay(moved)
+    await cannotUndo(p)
+  })
+
+  test('the middle button starts no scrolling', async ({ page: p }) => {
+    await startDrawing(p)
+    const allowed = (button: number) =>
+      viewport(p).evaluate(
+        (element, button) =>
+          element.dispatchEvent(
+            new MouseEvent('mousedown', {
+              bubbles: true,
+              cancelable: true,
+              button,
+            }),
+          ),
+        button,
+      )
+    expect(await allowed(1)).toBe(false)
+    expect(await allowed(0)).toBe(true)
+  })
+
+  test('a pan ends when the window loses focus or the viewport changes', async ({
+    page: p,
+  }) => {
+    await startDrawing(p)
+    await viewport(p).focus()
+    await p.keyboard.down('Space')
+    const from = await middleOf(p)
+    const interruptions: (() => Promise<unknown>)[] = [
+      () => p.evaluate(() => window.dispatchEvent(new Event('blur'))),
+      () => p.setViewportSize({ width: 1100, height: 700 }),
+    ]
+    for (const interrupt of interruptions) {
+      await p.mouse.move(from.x, from.y)
+      await p.mouse.down({ button: 'middle' })
+      await p.mouse.move(from.x + 30, from.y)
+      const [width, height] = await viewport(p).evaluate((v) => [
+        v.clientWidth,
+        v.clientHeight,
+      ])
+      await interrupt()
+      await nextFrames(p)
+      const resized = await viewport(p).evaluate(
+        (v, [width, height]) =>
+          v.clientWidth !== width || v.clientHeight !== height,
+        [width, height],
+      )
+      const moved = await movedBy(p, () => p.mouse.move(from.x + 90, from.y))
+      expect([moved.x, moved.y, resized]).toEqual([
+        0,
+        0,
+        interrupt === interruptions[1],
+      ])
+      await p.mouse.up({ button: 'middle' })
+    }
+    // Space was forgotten too, so this draws.
+    await drag(p, WAY)
+    await p.keyboard.up('Space')
+    await expect(title(p, 'Undo')).toBeEnabled()
+  })
+
+  test('Space, the middle button and view keys wait for the end of a stroke', async ({
+    page: p,
+  }) => {
+    await startDrawing(p)
+    await viewport(p).focus()
+    const before = await matrixOf(p)
+    await drag(p, WAY, 'left', async () => {
+      await p.keyboard.down('Space')
+      await p.mouse.down({ button: 'middle' })
+      await p.mouse.up({ button: 'middle' })
+      for (const key of ['r', 'm', '0', '+', 'ArrowLeft'])
+        await p.keyboard.press(key)
+    })
+    expect(await matrixOf(p)).toEqual(before)
+    await title(p, 'Undo').click()
+    await cannotUndo(p)
+    // Space is still held, so the next press pans.
+    await viewport(p).focus()
+    expectWay(await movedBy(p, () => drag(p, WAY)))
+    await p.keyboard.up('Space')
+    await cannotUndo(p)
+  })
+})
+
+test.describe('keys and focus', () => {
+  // Not every browser focuses a button that is clicked.
+  const focusButton = async (p: Page, name: string, by: 'click' | 'Tab') => {
+    if (by === 'click') await title(p, name).click()
+    await title(p, name).focus()
+    if (by === 'Tab') {
+      await p.keyboard.press('Tab')
+      await p.keyboard.press('Shift+Tab')
+    }
+    await expect(title(p, name)).toBeFocused()
+  }
+
+  test('Space and Enter press a focused button', async ({ page: p }) => {
+    await startDrawing(p)
+    for (const by of ['click', 'Tab'] as const)
+      for (const key of ['Space', 'Enter']) {
+        await focusButton(p, 'Zoom in', by)
+        const [before] = await matrixOf(p)
+        await p.keyboard.press(key)
+        await expect
+          .poll(async () => (await matrixOf(p))[0] / before)
+          .toBeCloseTo(1.25, 4)
+        await title(p, 'Fit canvas').click()
+      }
+  })
+
+  test('Space held on a button and a drag on the canvas pans and does not press it', async ({
+    page: p,
+  }) => {
+    await startDrawing(p)
+    await focusButton(p, 'Zoom in', 'click')
+    const [before] = await matrixOf(p)
+    await p.keyboard.down('Space')
+    const moved = await movedBy(p, () => drag(p, WAY))
+    await p.keyboard.up('Space')
+    await nextFrames(p)
+    expect((await matrixOf(p))[0]).toBe(before)
+    expectWay(moved)
+    await cannotUndo(p)
+  })
+
+  test('Space types in a text field', async ({ page: p }) => {
+    await startDrawing(p)
+    const name = p.getByLabel('Layer name')
+    await name.fill('Sky')
+    await name.press('End')
+    await p.keyboard.press('Space')
+    await p.keyboard.type('mr1')
+    await expect(name).toHaveValue('Sky mr1')
+    const before = await matrixOf(p)
+    await p.keyboard.press('ArrowLeft')
+    expect(await matrixOf(p)).toEqual(before)
+  })
+
+  test('arrow keys pan with the focus on the canvas, and stay with sliders, tabs, radio buttons and the inspector edge', async ({
+    page: p,
+  }) => {
+    await startDrawing(p)
+    await newCanvas(p, 'Second')
+    await isSaved(p)
+    await viewport(p).focus()
+    const { width, height } = await viewport(p).evaluate((v) => ({
+      width: v.clientWidth,
+      height: v.clientHeight,
+    }))
+    for (const [key, x, y] of [
+      ['ArrowRight', -0.1, 0],
+      ['ArrowLeft', 0.1, 0],
+      ['ArrowDown', 0, -0.1],
+      ['Shift+ArrowUp', 0, 0.5],
+      ['Shift+ArrowRight', -0.5, 0],
+    ] as const)
+      expectWay(await movedBy(p, () => p.keyboard.press(key)), {
+        x: x * width,
+        y: y * height,
+      })
+    const before = await matrixOf(p)
+    const size = p.locator('.context').getByRole('slider', { name: 'Size' })
+    const value = await size.inputValue()
+    await size.focus()
+    await p.keyboard.press('ArrowRight')
+    await expect(size).not.toHaveValue(value)
+    const edge = p.getByRole('separator')
+    const wide = await edge.getAttribute('aria-valuenow')
+    await edge.focus()
+    await p.keyboard.press('ArrowLeft')
+    await expect(edge).not.toHaveAttribute('aria-valuenow', wide!)
+    await viewport(p).evaluate((element) => {
+      const field = document.createElement('fieldset')
+      field.innerHTML =
+        '<input type="radio" name="n" checked><input type="radio" name="n">'
+      element.after(field)
+    })
+    await p.getByRole('radio').first().focus()
+    await p.keyboard.press('ArrowRight')
+    await expect(p.getByRole('radio').last()).toBeChecked()
+    const zoom = (await matrixOf(p))[0]
+    expect(zoom).toBe(before[0])
+    await tab(p, 'Second').focus()
+    await p.keyboard.press('ArrowLeft')
+    await expect(tab(p, 'Untitled illustration')).toBeFocused()
+    // The canvas moved only as far as the inspector became wider.
+    expect(await matrixOf(p)).toEqual([
+      ...before.slice(0, 4),
+      expect.any(Number),
+      before[5],
+    ])
+  })
+
+  test('letters work on sliders and buttons, and combinations stay with the browser', async ({
+    page: p,
+  }) => {
+    await startDrawing(p)
+    await p.locator('.context').getByRole('slider', { name: 'Size' }).focus()
+    const before = await matrixOf(p)
+    for (const key of ['Alt+r', 'Alt+m']) await p.keyboard.press(key)
+    expect(await matrixOf(p)).toEqual(before)
+    await p.keyboard.press('r')
+    const turned = await matrixOf(p)
+    expect(turned).not.toEqual(before)
+    await focusButton(p, 'brush', 'click')
+    await p.keyboard.press('Shift+R')
+    expect((await matrixOf(p))[1]).toBeCloseTo(before[1], 9)
+  })
+
+  test('the canvas can be reached with Tab and shows its focus', async ({
+    page: p,
+  }) => {
+    await startDrawing(p)
+    await title(p, 'All tools').focus()
+    await p.keyboard.press('Tab')
+    await expect(viewport(p)).toBeFocused()
+    await expect(viewport(p)).toHaveAccessibleName(/canvas/i)
+    const outline = () =>
+      viewport(p).evaluate((element) => {
+        const { outlineStyle, outlineWidth } = getComputedStyle(element)
+        return outlineStyle !== 'none' && parseFloat(outlineWidth) >= 2
+      })
+    expect(await outline()).toBe(true)
+    // A press gives it the focus too.
+    await title(p, 'brush').focus()
+    const middle = await middleOf(p)
+    await p.mouse.click(middle.x, middle.y)
+    await expect(viewport(p)).toBeFocused()
+  })
+
+  test('choosing a tool keeps the focus on its button', async ({ page: p }) => {
+    await startDrawing(p)
+    for (const tool of ['hand', 'eraser']) {
+      await title(p, tool).focus()
+      await p.keyboard.press('Enter')
+      await expect(title(p, tool)).toHaveAttribute('aria-pressed', 'true')
+      await expect(title(p, tool)).toBeFocused()
+    }
+  })
 })

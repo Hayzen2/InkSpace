@@ -224,3 +224,20 @@ Canvas copies need no new code for counting or releasing.
 - `workspace.test.ts` expects the three new start values of a view (reported in T01).
 
 **C2 is passed:** drawing, eyedropper and picture use one matrix, and a dot lies under the pointer within 0.3 px in every tested view, with both brushes, in three browsers.
+
+## T05 — Wheel, panning, keys and focus (2026-12-31)
+
+| Check | Result |
+|---|---|
+| New browser tests before the change | 12 of 15 failed for the missing behaviour. The three others describe what must stay |
+| Type check, build, ESLint, Prettier | pass |
+| `npm test` | 882 passed in 61 files |
+| `navigation`, `recovery`, `studio`, `keyboard-focus`, `engine` in three browsers | 206 passed, 1 failed in Firefox, see below |
+| `navigation` in three browsers after the correction | 81 passed |
+| Full suite on Chromium, for T04 and T05 | 430 passed, 8 failed: the workspace pictures explained in T04 |
+
+T04 was committed before its full run on Chromium. This run includes it.
+
+**The failure in Firefox was a measuring error.** The point under the pointer was off by 0.107 px, with 0.1 allowed. The helper put an element at a fractional position, and browsers round such positions to 1/60 or 1/64 px of the document. At 600 % this was measured as up to 0.050 px (Firefox) and 0.094 px (Chromium, WebKit) per direction. The helper now uses elements at whole positions, which are exact. The limit became stricter, 0.05 px as AC-06 says, and the test now includes the 200 small steps.
+
+**Decision:** `keyTarget` has a file of its own in `domain/` instead of being exported by the composable, so its test needs no browser or session.
