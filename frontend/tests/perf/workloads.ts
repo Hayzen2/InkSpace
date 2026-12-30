@@ -227,15 +227,19 @@ export function processMemoryReader() {
     `while ($null -ne [Console]::In.ReadLine()) { ${PROCESS_MEMORY} }`,
   ])
   shell.stdout.setEncoding('utf8')
+  const failed = new Promise<never>((_, reject) => shell.once('error', reject))
+  // Read by nobody yet when starting fails, which is no error of its own.
+  failed.catch(() => {})
   return {
-    read: () =>
-      new Promise<ProcessBytes | null>((resolve, reject) => {
-        shell.once('error', reject)
+    read() {
+      const answer = new Promise<ProcessBytes | null>((resolve) =>
         shell.stdout.once('data', (line: string) =>
           resolve(parseProcessBytes(line)),
-        )
-        shell.stdin.write('next\n')
-      }),
+        ),
+      )
+      shell.stdin.write('next\n')
+      return Promise.race([answer, failed])
+    },
     close: () => void shell.kill(),
   }
 }

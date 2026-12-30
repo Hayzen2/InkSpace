@@ -3,13 +3,23 @@
     "harness": 1,
     "run": "5",
     "browser": "chromium",
-    "when": "2026-12-30T18:20:05.424Z",
+    "when": "2026-12-30T18:30:41.774Z",
     "platform": "win32 10.0.26300",
     "cpu": "12th Gen Intel(R) Core(TM) i7-1260P",
     "cores": 16,
     "totalMemGiB": 15.62,
-    "freeMemGiBAtWrite": 1.31
+    "freeMemGiBAtWrite": 1.27
   },
-  "skipped": true,
-  "reason": "host memory: about 0.94 GiB needed, 1.31 GiB available"
+  "workload": {
+    "name": "WG-B1-4096x4096",
+    "width": 2048,
+    "height": 2048,
+    "layers": 4,
+    "fillBelow": true
+  },
+  "mode": "timing",
+  "flag": "off",
+  "operationMs": 283.59999999403954,
+  "longestGapMs": 128.3999999910593,
+  "encodeMs": 340.70000000298023
 }
