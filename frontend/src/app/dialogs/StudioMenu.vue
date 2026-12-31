@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   Cloud,
+  Crop,
   Download,
   FileImage,
   FilePlus2,
@@ -41,6 +42,7 @@ const commandGroups = {
   },
   Workspace: {
     'Resize canvas': Scaling,
+    'Crop canvas': Crop,
     'Canvas properties': SlidersHorizontal,
     Preferences: Settings,
     'Keyboard shortcuts': Keyboard,

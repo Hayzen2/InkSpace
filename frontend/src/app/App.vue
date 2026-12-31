@@ -196,7 +196,11 @@ function runMenuCommand(command: string) {
   if (command === 'Library' || command === 'Home') void goTo(command)
   else if (command === 'Save locally') saveLocally()
   else if (command === 'Account') openAccount()
-  else activeDialog.value = command
+  else if (command === 'Crop canvas') {
+    // Closing the dialog first, because an opening or closing one ends cropping.
+    activeDialog.value = ''
+    studio.value?.startCropping()
+  } else activeDialog.value = command
 }
 
 // The dialog stays after a refusal, which it shows with the values that were chosen.

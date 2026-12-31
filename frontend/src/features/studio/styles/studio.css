@@ -461,6 +461,61 @@ aside > nav {
   transform: translateX(12px);
   opacity: 0;
 }
+.crop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.crop .outside {
+  fill: rgb(11 21 25 / 55%);
+}
+/* A dark line under a light one is visible on every artwork. */
+.crop-frame polygon {
+  fill: transparent;
+  stroke: white;
+  stroke-width: 1.5;
+}
+.crop-frame .edge {
+  stroke: rgb(0 0 0 / 60%);
+  stroke-width: 3.5;
+}
+.crop-frame rect {
+  fill: white;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.crop-frame:focus {
+  outline: none;
+}
+.crop-frame:focus-visible polygon:not(.edge) {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+/* Lies over the canvas, so the view does not move when cropping starts. One line of it
+   fits below a fitted canvas and its handles. */
+.crop-hint {
+  position: absolute;
+  inset: auto 0 0;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 1px 10px;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 15px;
+  text-align: center;
+  pointer-events: none;
+}
+.crop-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.studio .crop-bar input {
+  width: 88px;
+}
 @media (max-width: 1050px) {
   .studio {
     --control: 44px;
@@ -592,6 +647,37 @@ aside > nav {
   /* The name of the button still tells how the view is turned. */
   .status .turned span {
     display: none;
+  }
+  .crop-hint {
+    padding-block: 6px;
+  }
+  .studio .crop-bar {
+    gap: 2px;
+  }
+  .studio .crop-bar label {
+    flex: 0 1 52px;
+    min-width: 0;
+    padding: 0;
+    text-align: center;
+  }
+  .crop-bar label .mobile {
+    display: block;
+    line-height: 14px;
+  }
+  .studio .crop-bar input {
+    width: 100%;
+    height: 30px;
+    padding: 0 2px;
+    /* iOS zooms into a field with smaller text. */
+    font-size: 16px;
+    text-align: center;
+    appearance: textfield;
+  }
+  .studio .crop-bar button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
   }
 }
 @media (max-height: 500px) {

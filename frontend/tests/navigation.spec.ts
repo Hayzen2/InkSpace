@@ -30,6 +30,7 @@ import {
   status,
   title,
 } from './test-support/studio-actions'
+import { touch, type Touch } from './test-support/touches'
 
 // Small, so its middle tells exactly where it was made.
 async function chooseSmallBrush(p: Page) {
@@ -799,41 +800,6 @@ test.describe('keys and focus', () => {
   })
 })
 
-type Touch = [
-  type: 'down' | 'move' | 'up' | 'cancel' | 'lost',
-  id: number,
-  x: number,
-  y: number,
-]
-// Sends touches, relative to the middle of the viewport.
-async function touch(
-  p: Page,
-  events: Touch[],
-  pointerType: 'touch' | 'pen' = 'touch',
-) {
-  const middle = await middleOf(p)
-  await canvas(p).evaluate(
-    (c, { events, middle, pointerType }) => {
-      for (const [type, pointerId, x, y] of events) {
-        const lost = type === 'lost'
-        // The viewport captures pointers, so only it can lose them.
-        const target = lost ? c.closest('.viewport')! : c
-        target.dispatchEvent(
-          new PointerEvent(lost ? 'lostpointercapture' : `pointer${type}`, {
-            bubbles: true,
-            pointerId,
-            pointerType,
-            button: 0,
-            pressure: 0.5,
-            clientX: middle.x + x,
-            clientY: middle.y + y,
-          }),
-        )
-      }
-    },
-    { events, middle, pointerType },
-  )
-}
 const PINCH: Touch[] = [
   ['down', 1, -50, 0],
   ['down', 2, 50, 0],

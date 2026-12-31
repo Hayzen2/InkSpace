@@ -442,3 +442,33 @@ Changes of tests beyond the exact words of spec §11.2, each reported before it 
 - `session/test-support/project-session.ts` and `app/test-support/open-studio.ts` pass the change on, as the app does. No test in them changed.
 
 Decision: `move-through-history.ts` is at the root of the studio feature. It connects the engine, the session and the texts of the steps, and is used by the buttons and the keys.
+
+## T15 — Crop mode (checkpoint C5, 2026-12-31)
+
+| Check | Result |
+|---|---|
+| New unit tests before the change | The file with its 14 tests failed, because the module did not exist |
+| `npm test`, type check, build, ESLint, Prettier | pass, 989 tests |
+| Crop tests of `canvas-bounds` in three browsers | 54 passed (18 each) |
+| `canvas-bounds`, `navigation`, `controls`, `studio`, `keyboard-focus` in Firefox and WebKit | 219 passed, 1 failed: *interaction states dark 390* waited more than 5 s for the home page in Firefox. Repeated 8 times: 8 passed |
+| Full suite on Chromium | 503 passed, 11 failed: the pictures that wait for new baselines (T16) |
+| Look at 1920, 1280, 1024, 768, 390 and 360 px, light and dark, also turned | As designed, after the hint was moved (below) |
+
+What the browser tests and the look found, each fixed with a test that failed first:
+
+- WebKit ignored the focus on the frame after *Crop canvas* was chosen in the menu, so arrow keys and Enter did nothing. It accepts the focus only once the page is laid out without the dialog.
+- The hint covered the bottom handle of a fitted canvas on large windows. It is now one line below the canvas.
+- The fields had 11 px text on phones. iOS zooms into fields with less than 16 px. They have 16 px now, and four digits still fit at 360 px in three browsers. A real iPhone was not tested.
+
+Decisions and deviations:
+
+- **Small frames:** spec §6.4 moves the corner handles outward when a side is shorter than 88 px. The handles of the longer sides move with them, because on a thin, long frame they would otherwise cover the middle and the frame could not be moved.
+- **Typed values** change the frame while typing. A value out of range is limited at once.
+- **The hint** lies over the lower edge of the viewport and not in the status bar, as design §5.8 has it. The status bar has no room for it at 360 px.
+- **A newer version** replaces an open document only through the conflict dialog, so the test for this reason of FR-CRP-06 goes that way. The frame stays while another tab only stores something.
+- **Fields on phones** are 30 px high with a letter of 14 px above. Both together are one label of 44 px that takes the touch.
+- `controls.spec.ts` counts the entries of the studio menu: 14 now, with *Crop canvas*. The test is not in the list of spec §11.2; the change was reported, and only the number changed.
+- The helper that sends touches moved from `navigation.spec.ts` to `tests/test-support/touches.ts`, because two specs use it.
+- Firefox and WebKit report the mouse in whole pixels of the screen. A dragged edge can therefore be one document pixel beside the aim of the test. The test allows this for the dragged edge only, and compares the crop exactly with the frame that is shown.
+
+**C5 passed.**

@@ -37,10 +37,13 @@ import {
 } from '../../../session/studio-session'
 import { inspectorOnLeft } from '../../../shared/preferences'
 import type { WorkspaceDocument } from '../../../session/documents/workspace-document'
+import CropBar from './CropBar.vue'
+import CropOverlay from './CropOverlay.vue'
 import DocumentTabs from './DocumentTabs.vue'
 import Inspector from './Inspector.vue'
 import { useCanvasInput } from '../composables/use-canvas-input'
 import { useCanvasView } from '../composables/use-canvas-view'
+import { useCrop } from '../composables/use-crop'
 import { useKeyboardShortcuts } from '../composables/use-keyboard-shortcuts'
 import { viewText } from '../domain/view-text'
 import { moveThroughHistory } from '../move-through-history'
@@ -77,9 +80,24 @@ const view = useCanvasView(viewport, () => {
   // On narrow screens it would hide the new document.
   if (narrow.value) inspectorOpen.value = false
 })
-const input = useCanvasInput(viewport, view)
-const shortcuts = useKeyboardShortcuts(input, view, canvasMode, () =>
+const crop = useCrop(view, () => props.visible)
+const cropping = computed(() => !!crop.frame.value)
+const input = useCanvasInput(viewport, view, crop)
+const shortcuts = useKeyboardShortcuts(input, view, crop, canvasMode, () =>
   emit('export'),
+)
+// Its bar is hidden in canvas mode.
+watch(cropping, (started) => {
+  if (started) canvasMode.value = false
+})
+// The focus is lost when the element that had it is gone.
+watch(
+  cropping,
+  (started) => {
+    if (!started && document.activeElement === document.body)
+      viewport.value?.focus({ preventScroll: true })
+  },
+  { flush: 'post' },
 )
 
 const cursors: Partial<Record<string, string>> = {
@@ -89,6 +107,7 @@ const cursors: Partial<Record<string, string>> = {
 const cursor = computed(() => {
   if (input.gesture.value === 'pan') return 'grabbing'
   if (input.spaceHeld.value) return 'grab'
+  if (cropping.value) return undefined
   return cursors[settings.tool]
 })
 const zoom = computed(() => activeDocument.value?.view.zoom ?? 100)
@@ -107,8 +126,8 @@ const history = computed(() => {
   void revision.value
   void sessionChanges.value
   return {
-    canUndo: engine.value?.canUndo(),
-    canRedo: engine.value?.canRedo(),
+    canUndo: !cropping.value && engine.value?.canUndo(),
+    canRedo: !cropping.value && engine.value?.canRedo(),
   }
 })
 
@@ -129,6 +148,7 @@ function togglePanel(name: PanelName) {
 
 function onKeydown(event: KeyboardEvent) {
   if (!props.visible) return
+  if (event.key === 'Escape' && cropping.value) return crop.cancel()
   if (event.key === 'Escape' && narrow.value) inspectorOpen.value = false
   shortcuts.down(event)
 }
@@ -150,6 +170,7 @@ watch(activeDialog, () => input.finish())
 
 defineExpose({
   finish: input.finish,
+  startCropping: crop.start,
   focusActiveTab: () => tabs.value?.focusActive(),
 })
 </script>
@@ -190,7 +211,11 @@ defineExpose({
       >
         <Redo2 />
       </button>
-      <button title="Canvas mode" @click="canvasMode = true">
+      <button
+        title="Canvas mode"
+        :disabled="cropping"
+        @click="canvasMode = true"
+      >
         <Maximize /></button
       ><button
         title="Export artwork"
@@ -200,7 +225,8 @@ defineExpose({
         <Download /><span class="desktop">Export</span>
       </button>
     </header>
-    <header class="context">
+    <CropBar v-if="cropping" :crop="crop" :disabled="busy" />
+    <header v-else class="context">
       <button
         title="Colors"
         :aria-expanded="inspectorOpen && panel === 'Colors'"
@@ -285,6 +311,12 @@ defineExpose({
           role="img"
           aria-label="Artwork"
           :style="sheetStyle"
+        />
+        <CropOverlay
+          v-if="cropping && crop.corners.value"
+          :crop="crop"
+          :view="view"
+          :panning="input.spaceHeld.value || input.gesture.value === 'pan'"
         />
       </div>
       <button

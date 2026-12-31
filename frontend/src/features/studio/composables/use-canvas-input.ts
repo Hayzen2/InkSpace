@@ -19,6 +19,7 @@ import {
 } from '../domain/two-finger-gesture'
 import { useToolSettings, type Tool } from '../stores/tool-settings-store'
 import type { CanvasView } from './use-canvas-view'
+import type { Crop } from './use-crop'
 
 const TOUCH_SLOP = 3
 const CENTRE: Point = { x: 0, y: 0 }
@@ -31,6 +32,8 @@ type Gesture =
   | 'resting'
   | 'stroke'
   | 'pan'
+  // Changes the crop frame.
+  | 'frame'
   | 'two'
   // After two fingers, nothing happens until all are lifted.
   | 'done'
@@ -39,6 +42,7 @@ type Gesture =
 export function useCanvasInput(
   viewport: Ref<HTMLElement | undefined>,
   view: CanvasView,
+  crop: Crop,
 ) {
   const settings = useToolSettings()
   const spaceHeld = ref(false)
@@ -87,7 +91,8 @@ export function useCanvasInput(
     const joins = pointers.size > 0
     // Only fingers work together.
     if (joins && !(isTouch(first) && isTouch(event))) return
-    viewport.value!.focus({ preventScroll: true })
+    // The arrow keys go on moving the crop frame after it was dragged.
+    if (!crop.frame.value) viewport.value!.focus({ preventScroll: true })
     // The browser cannot capture the pointer of a synthetic event.
     if (event.isTrusted) viewport.value!.setPointerCapture(event.pointerId)
     pointers.set(event.pointerId, event)
@@ -101,8 +106,11 @@ export function useCanvasInput(
   function startAlone(event: PointerEvent) {
     gesture.value = 'resting'
     const { tool } = settings
-    if (tool === 'hand' || spaceHeld.value || event.button === 1)
-      gesture.value = 'pan'
+    if (spaceHeld.value || event.button === 1) gesture.value = 'pan'
+    else if (crop.frame.value) {
+      // The tools rest while cropping.
+      if (crop.press(event)) gesture.value = 'frame'
+    } else if (tool === 'hand') gesture.value = 'pan'
     else if (tool === 'zoom')
       zoomBy(event.shiftKey ? 0.8 : 1.25, view.toScreen(event))
     else if (
@@ -163,6 +171,7 @@ export function useCanvasInput(
     if (waitingTouch && distance(event, waitingTouch) >= TOUCH_SLOP)
       beginStroke(waitingTouch)
     if (gesture.value === 'stroke') engine.value!.move(event)
+    else if (gesture.value === 'frame') crop.move(event)
     else if (gesture.value === 'pan')
       view.moveBy({
         x: event.clientX - previous.clientX,

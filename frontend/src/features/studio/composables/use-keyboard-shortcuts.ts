@@ -2,6 +2,7 @@ import type { Ref } from 'vue'
 import { activeDialog, busy } from '../../../session/studio-session'
 import type { useCanvasInput } from './use-canvas-input'
 import { ROTATION_STEP, type CanvasView } from './use-canvas-view'
+import type { Crop } from './use-crop'
 import { arrowShare } from '../domain/arrow-pan'
 import { keyTarget } from '../domain/key-target'
 import { moveThroughHistory } from '../move-through-history'
@@ -19,6 +20,7 @@ const toolKeys: Record<string, Tool> = {
 export function useKeyboardShortcuts(
   input: ReturnType<typeof useCanvasInput>,
   view: CanvasView,
+  crop: Crop,
   canvasMode: Ref<boolean>,
   exportFile: () => void,
 ) {
@@ -28,6 +30,7 @@ export function useKeyboardShortcuts(
     if (!['z', 'y', 's'].includes(key)) return
     event.preventDefault()
     if (key === 's') return exportFile()
+    if (crop.frame.value) return
     const redo = key === 'y' || event.shiftKey
     void moveThroughHistory(redo ? 'redo' : 'undo')
   }
@@ -59,8 +62,16 @@ export function useKeyboardShortcuts(
       return view.panBy(share)
     }
     switch (key) {
+      case 'c':
+        if (!combined) crop.start()
+        break
+      case 'enter':
+        // A button that has the focus is pressed instead.
+        if (!(event.target instanceof HTMLButtonElement)) crop.confirm()
+        break
       case 'f':
-        canvasMode.value = !canvasMode.value
+        // The crop bar would be hidden.
+        if (!crop.frame.value) canvasMode.value = !canvasMode.value
         break
       case 'escape':
         canvasMode.value = false

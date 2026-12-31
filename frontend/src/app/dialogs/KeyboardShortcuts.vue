@@ -5,6 +5,7 @@ const shortcuts = [
   '[ / ] Brush size · + / − Zoom · 0 Fit · 1 Actual size',
   'R Rotate right · Shift + R Rotate left',
   'M Mirror horizontally · Shift + M Mirror vertically',
+  'C Crop canvas · Enter Crop · Escape Cancel',
   'Space or middle mouse button + drag Move the canvas',
   'Arrow keys Move the canvas · with Shift further',
   'Ctrl / Cmd + Z Undo · Shift + Z with modifier Redo',
