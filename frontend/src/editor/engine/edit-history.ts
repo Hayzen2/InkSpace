@@ -4,7 +4,7 @@ export type StrokeEntry = { layerId: string; before: string; after: string }
 
 // Undo and redo steps. An entry moves only after its pixels were restored, so
 // callers read it first and confirm afterwards.
-export class StrokeHistory {
+export class EditHistory {
   private done: StrokeEntry[] = []
   private undone: StrokeEntry[] = []
 

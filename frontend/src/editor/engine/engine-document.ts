@@ -12,7 +12,7 @@ import {
 import type { RasterFactory } from '../raster/raster-factory'
 import { DocumentPreviews } from '../rendering/document-previews'
 import { toDrawingDocument } from './document-conversion'
-import { StrokeHistory } from './stroke-history'
+import { EditHistory } from './edit-history'
 
 export type Integrity = 'ok' | 'suspect'
 
@@ -32,7 +32,7 @@ export interface DocumentHost {
 // One open document: its layers, undo steps, previews and possible damage. It keeps
 // all of them while another document is shown, and can be saved meanwhile.
 export class EngineDocument {
-  readonly history = new StrokeHistory()
+  readonly history = new EditHistory()
   readonly previews: DocumentPreviews
   private _integrity: Integrity = 'ok'
   private _closed = false
