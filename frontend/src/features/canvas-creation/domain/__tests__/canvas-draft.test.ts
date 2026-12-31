@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { catalog, type Preset } from '../../presets/preset-catalog'
-import { units, type Unit } from '../canvas-dimensions'
+import { units, type Unit } from '../../../../shared/canvas-dimensions'
 import {
   canLock,
   inspectDraft,

@@ -7,7 +7,7 @@ import {
   inspect,
   scaled,
   type Unit,
-} from './canvas-dimensions'
+} from '../../../shared/canvas-dimensions'
 import type { Preset, PresetSettings } from '../presets/preset-catalog'
 
 export type Axis = 'width' | 'height'

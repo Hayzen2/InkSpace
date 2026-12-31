@@ -26,8 +26,10 @@ import {
   notify,
   workspace,
 } from '../../../session/studio-session'
+import BackgroundField from '../../../shared/BackgroundField.vue'
 import Dropdown from '../../../shared/Dropdown.vue'
-import { resolutions, units } from '../domain/canvas-dimensions'
+import ResolutionField from '../../../shared/ResolutionField.vue'
+import { units } from '../../../shared/canvas-dimensions'
 import {
   canLock,
   draftSettings,
@@ -36,10 +38,7 @@ import {
 } from '../domain/canvas-draft'
 import { catalog, type Category, type Preset } from '../presets/preset-catalog'
 import { rememberRecent } from '../presets/recent-presets'
-import {
-  useCanvasForm,
-  type BackgroundMode,
-} from '../composables/use-canvas-form'
+import { useCanvasForm } from '../composables/use-canvas-form'
 import { usePresetChanges } from '../composables/use-preset-changes'
 import { useSavedPresets } from '../composables/use-saved-presets'
 import CanvasPreview from './CanvasPreview.vue'
@@ -58,13 +57,11 @@ const {
   size,
   text,
   customDpi,
-  dpiInput,
   backgroundMode,
   customColor,
   showSide,
   editSide,
-  editDpi,
-  chooseResolution,
+  chooseDpi,
   applyPreset,
   chooseUnit,
   toggleRatioLock,
@@ -77,21 +74,6 @@ const { saved, recent, problem: presetProblem } = savedPresets
 const projectName = ref('Untitled illustration')
 const projectNameInput = ref<HTMLInputElement>()
 
-const CUSTOM_RESOLUTION = 'custom'
-const resolutionOptions = [...resolutions.map(String), CUSTOM_RESOLUTION]
-const resolutionLabels = Object.fromEntries(
-  resolutionOptions.map((option) => [
-    option,
-    option === CUSTOM_RESOLUTION ? 'Custom' : option + ' DPI',
-  ]),
-)
-const backgroundModes: BackgroundMode[] = ['White', 'Transparent', 'Custom']
-const swatchColor = (mode: BackgroundMode) =>
-  mode === 'Custom'
-    ? customColor.value
-    : mode === 'White'
-      ? 'white'
-      : 'transparent'
 const facing = computed(() => orientation(draft.value))
 
 const CUSTOM_NAME = 'Custom size'
@@ -348,25 +330,12 @@ onUnmounted(() => {
           /></label>
         </div>
         <div class="resolution">
-          <label
-            >Resolution<Dropdown
-              label="Resolution"
-              :model-value="customDpi ? CUSTOM_RESOLUTION : String(draft.dpi)"
-              :options="resolutionOptions"
-              :labels="resolutionLabels"
-              @update:model-value="chooseResolution"
-          /></label>
-          <label v-if="customDpi"
-            >DPI<input
-              ref="dpiInput"
-              type="number"
-              step="any"
-              min="0"
-              :value="text.dpi"
-              aria-label="Custom DPI"
-              v-bind="errorAttributes('dpi')"
-              @input="editDpi"
-          /></label>
+          <ResolutionField
+            v-model:text="text.dpi"
+            v-model:custom="customDpi"
+            :problem="errorAttributes('dpi')"
+            @change="chooseDpi"
+          />
           <div>
             <b>Orientation</b>
             <div class="choices">
@@ -399,28 +368,10 @@ onUnmounted(() => {
               : 'DPI changes pixel dimensions. Print size stays fixed.'
           }}
         </p>
-        <div>
-          <b>Background</b>
-          <div class="choices backgrounds">
-            <button
-              v-for="mode in backgroundModes"
-              :key="mode"
-              type="button"
-              :aria-pressed="backgroundMode === mode"
-              @click="backgroundMode = mode"
-            >
-              <i
-                :class="{ 'alpha-grid': mode === 'Transparent' }"
-                :style="{ backgroundColor: swatchColor(mode) }"
-              />{{ mode }}</button
-            ><input
-              v-if="backgroundMode === 'Custom'"
-              type="color"
-              aria-label="Background color"
-              v-model="customColor"
-            />
-          </div>
-        </div>
+        <BackgroundField
+          v-model:mode="backgroundMode"
+          v-model:color="customColor"
+        />
         <p v-if="guidance">{{ guidance }}</p>
       </form>
     </div>

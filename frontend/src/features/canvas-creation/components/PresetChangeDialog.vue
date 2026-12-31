@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { sizeText } from '../domain/canvas-dimensions'
+import { sizeText } from '../../../shared/canvas-dimensions'
 import type { Preset } from '../presets/preset-catalog'
 import { MAX_NAME, cleanName, nameTaken } from '../presets/preset-validation'
 

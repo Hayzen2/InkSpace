@@ -1,4 +1,4 @@
-import { MAX_DIMENSION } from '../../../editor/document/drawing-document'
+import { MAX_DIMENSION } from '../editor/document/drawing-document'
 
 export const units = ['px', 'mm', 'cm', 'in'] as const
 
@@ -110,6 +110,15 @@ function tooLarge(title: string, unit: Unit) {
   return `${title} is over the maximum of ${MAX_DIMENSION} px. Reduce the size${unit === 'px' ? '.' : ' or DPI.'}`
 }
 
+// Empty for a resolution that a canvas and an exported PNG can have.
+export function dpiError(dpi: number): string {
+  if (!(dpi >= MIN_DPI && dpi <= MAX_DPI))
+    return `Enter a DPI from ${MIN_DPI} to ${MAX_DPI}.`
+  if (scaled(dpi) === null)
+    return `Use at most ${DECIMALS} decimal places for DPI.`
+  return ''
+}
+
 // Does not check memory, which depends on the device.
 export function inspect(d: Dimensions): Inspection {
   const units = { width: d.unit, height: d.heightUnit ?? d.unit }
@@ -124,10 +133,8 @@ export function inspect(d: Dimensions): Inspection {
     error,
     field,
   })
-  if (!(d.dpi >= MIN_DPI && d.dpi <= MAX_DPI))
-    return result(`Enter a DPI from ${MIN_DPI} to ${MAX_DPI}.`, 'dpi')
-  if (scaled(d.dpi) === null)
-    return result(`Use at most ${DECIMALS} decimal places for DPI.`, 'dpi')
+  const problem = dpiError(d.dpi)
+  if (problem) return result(problem, 'dpi')
   const sides = { width, height }
   for (const name of ['width', 'height'] as const) {
     const title = name === 'width' ? 'Width' : 'Height'

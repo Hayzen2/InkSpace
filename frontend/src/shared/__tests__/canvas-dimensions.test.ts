@@ -9,13 +9,13 @@ import {
   resolutions,
   type Unit,
 } from '../canvas-dimensions'
-import { catalog } from '../../presets/preset-catalog'
+import { catalog } from '../../features/canvas-creation/presets/preset-catalog'
 import {
   MAX_DIMENSION,
   blankDocument,
   validateDocument,
-} from '../../../../editor/document/drawing-document'
-import { toPixelsPerMeter } from '../../../../editor/raster/png-density'
+} from '../../editor/document/drawing-document'
+import { toPixelsPerMeter } from '../../editor/raster/png-density'
 
 const physical = ['mm', 'cm', 'in'] as const
 const STEP = 100_000_000n

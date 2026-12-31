@@ -1,4 +1,4 @@
-import type { Dimensions, Unit } from '../domain/canvas-dimensions'
+import type { Dimensions, Unit } from '../../../shared/canvas-dimensions'
 
 export const categories = [
   'Illustration',
