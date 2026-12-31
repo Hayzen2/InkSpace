@@ -15,13 +15,13 @@ import {
 // Connects a new engine to the studio session. Drawing works at once with Canvas
 // 2D; the Rust brush takes over when it has loaded.
 export function startEngine(
-  canvas: HTMLCanvasElement,
+  sheet: HTMLElement,
   toDocument: EngineOptions['toDocument'],
   onBrushMode: (mode: 'wasm' | 'canvas') => void,
 ) {
   let started: DrawingEngine
   try {
-    started = new DrawingEngine(canvas, { toDocument })
+    started = new DrawingEngine(sheet, { toDocument })
   } catch (error) {
     // The library keeps working; opening a document repeats this message.
     console.warn('Inkspace drawing engine unavailable.', error)

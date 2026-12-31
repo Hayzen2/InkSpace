@@ -22,6 +22,9 @@ export interface PixelCanvas {
   encodes: number
   toDataURL(type?: string): string
   toBlob(callback: (blob: Blob | null) => void, type?: string): void
+  getContext(): PixelContext
+  remove(): void
+  replaceWith(next: PixelCanvas): void
   classList: {
     contains(name: string): boolean
     toggle(name: string, on?: boolean): boolean
@@ -342,6 +345,20 @@ export class PixelContext {
   }
 }
 
+// A place in the page for canvases.
+export function canvasContainer() {
+  const children: PixelCanvas[] = []
+  return {
+    children,
+    append(canvas: PixelCanvas) {
+      canvas.remove()
+      children.push(canvas)
+      containers.set(canvas, children)
+    },
+  }
+}
+const containers = new WeakMap<PixelCanvas, PixelCanvas[]>()
+
 // Pixels behind every URL a fake canvas produced, so a fake decoder can turn
 // them back into images.
 export const encodedImages = new Map<
@@ -375,6 +392,21 @@ export function pixelCanvas(width: number, height: number): PixelCanvas {
     },
   })
   canvas.ctx = new PixelContext(canvas)
+  canvas.getContext = () => canvas.ctx
+  canvas.remove = () => {
+    const siblings = containers.get(canvas)
+    siblings?.splice(siblings.indexOf(canvas), 1)
+    containers.delete(canvas)
+  }
+  // As in a page, a canvas without a place there cannot be replaced.
+  canvas.replaceWith = (next) => {
+    const siblings = containers.get(canvas)
+    if (!siblings) return
+    next.remove()
+    siblings.splice(siblings.indexOf(canvas), 1, next)
+    containers.set(next, siblings)
+    containers.delete(canvas)
+  }
   canvas.encodes = 0
   canvas.toDataURL = (type = 'image/png') => {
     canvas.encodes++
@@ -405,6 +437,8 @@ export function pixelCanvas(width: number, height: number): PixelCanvas {
 
 // Treats a fake as the DOM types the engine is written against.
 export const asCanvas = (c: PixelCanvas) => c as unknown as HTMLCanvasElement
+export const asContainer = (c: ReturnType<typeof canvasContainer>) =>
+  c as unknown as HTMLElement
 export const asContext = (c: PixelContext) =>
   c as unknown as CanvasRenderingContext2D
 

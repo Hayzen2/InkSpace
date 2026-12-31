@@ -325,3 +325,9 @@ The fitted view differs by up to 0.03 % because *Fit* no longer rounds the zoom,
 The stroke workloads never worked in WebKit, with the old build either: the press came before the import had ended. They now wait for it.
 
 **C3 is passed.**
+
+## T10, first step — The renderer owns its canvas (2026-12-31)
+
+`npm test`: 893 passed. The full run on Chromium above includes this step and found one real difference: *engine start failure shows a message* simulates the failure for canvases inside the viewport, but the renderer asked for its context before it put the canvas there. It now puts the canvas in first and takes it out again if it cannot draw on it. The test did not change.
+
+`renderer.test.ts` and `engine-test-kit.ts` give the renderer a container instead of a canvas. The checks of the existing tests are the same.

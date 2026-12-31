@@ -1,7 +1,7 @@
-import { clipRect, unionRect, type Rect } from '../geometry'
+import { clipRect, unionRect, type Rect, type Size } from '../geometry'
 import type { DocumentState } from '../document/document-state'
 import { rasterBytes } from '../raster/memory-budget'
-import type { RasterFactory } from '../raster/raster-factory'
+import { freeCanvas, type RasterFactory } from '../raster/raster-factory'
 import { compositeRegion } from './compositor'
 
 export interface FrameScheduler {
@@ -18,6 +18,8 @@ const MEASURE = 'inkspace:composite'
 const STATS = 'inkspace:stats'
 const MEASURE_LIMIT = 2000
 
+export type DisplayContainer = Pick<HTMLElement, 'append'>
+
 export interface RendererOptions {
   factory: RasterFactory
   scheduler?: FrameScheduler
@@ -25,12 +27,19 @@ export interface RendererOptions {
   fullFrames?: boolean
   // Records performance measures.
   instrument?: boolean
+  createDisplay?: () => HTMLCanvasElement
 }
 
-// Draws the open document onto the display canvas. Changes mark an area as
+type Display = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }
+
+const whole = ({ width, height }: Size): Rect => ({ x: 0, y: 0, width, height })
+
+// Draws the open document onto a canvas in the page. Changes mark an area as
 // dirty, and at most one scheduled frame redraws it. This is safe because every
-// blend mode depends only on the pixels at the same position.
+// blend mode depends only on the pixels at the same position. Nobody else
+// may keep the canvas.
 export class Renderer {
+  private display: Display
   private doc: DocumentState | null = null
   private pending: Rect | null = null
   private frame = 0
@@ -40,36 +49,43 @@ export class Renderer {
   private measures = 0
 
   constructor(
-    private readonly display: HTMLCanvasElement,
-    private readonly ctx: CanvasRenderingContext2D,
+    container: DisplayContainer,
     private readonly options: RendererOptions,
   ) {
     this.scheduler = options.scheduler ?? browserFrames
+    const canvas = options.createDisplay?.() ?? document.createElement('canvas')
+    container.append(canvas)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      canvas.remove()
+      throw new Error('Canvas 2D not available')
+    }
+    this.display = { canvas, ctx }
   }
 
   // Shows a new document, or none. It is drawn before this returns, so no blank
   // frame appears.
   attach(doc: DocumentState | null) {
     if (this.disposed) throw new Error('The renderer was disposed')
-    this.cancelFrame()
-    this.pending = null
+    this.dropPending()
     this.doc = doc
+    const { canvas } = this.display
     if (!doc) {
-      // Frees the pixels of the display, as nothing is shown.
-      this.display.width = this.display.height = 0
+      // Nothing is shown.
+      freeCanvas(canvas)
       this.options.factory.setDisplayBytes(0)
       return
     }
-    const { width, height, background } = doc.meta
+    const { width, height } = doc.meta
     // Setting the size clears a canvas, so it is only done when it changed.
-    if (this.display.width !== width || this.display.height !== height) {
-      this.display.width = width
-      this.display.height = height
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width
+      canvas.height = height
     }
     this.options.factory.setDisplayBytes(rasterBytes(width, height))
     // The checkerboard behind a transparent canvas is drawn by CSS.
-    this.display.classList.toggle('alpha-grid', background === 'transparent')
-    this.draw({ x: 0, y: 0, width, height })
+    canvas.classList.toggle('alpha-grid', doc.meta.background === 'transparent')
+    this.draw(whole(doc.meta))
   }
 
   // Without a rectangle, the whole document is redrawn.
@@ -77,9 +93,10 @@ export class Renderer {
     const doc = this.doc
     if (this.disposed || !doc) return
     const { width, height } = doc.meta
-    const whole = { x: 0, y: 0, width, height }
     const clipped =
-      !rect || this.options.fullFrames ? whole : clipRect(rect, width, height)
+      !rect || this.options.fullFrames
+        ? whole(doc.meta)
+        : clipRect(rect, width, height)
     if (!clipped) return
     this.pending = unionRect(this.pending, clipped)
     if (!this.frame)
@@ -89,10 +106,16 @@ export class Renderer {
       })
   }
 
-  // Draws pending changes now, for readers such as the color picker.
+  // Draws pending changes now.
   flush() {
     this.cancelFrame()
     this.drawPending()
+  }
+
+  // The color on the screen, with all changes up to now.
+  pixel(x: number, y: number): Uint8ClampedArray {
+    this.flush()
+    return this.display.ctx.getImageData(x, y, 1, 1).data
   }
 
   private drawPending() {
@@ -105,7 +128,7 @@ export class Renderer {
     const doc = this.doc!
     const start = this.options.instrument ? performance.now() : 0
     const drawn = compositeRegion(
-      this.ctx,
+      this.display.ctx,
       doc.layers,
       doc.meta.background,
       rect,
@@ -125,6 +148,10 @@ export class Renderer {
     if (this.frame) this.scheduler.cancel(this.frame)
     this.frame = 0
   }
+  private dropPending() {
+    this.cancelFrame()
+    this.pending = null
+  }
 
   counters() {
     return { ...this.stats }
@@ -135,9 +162,12 @@ export class Renderer {
   }
 
   dispose() {
-    this.cancelFrame()
-    this.pending = null
+    if (this.disposed) return
+    this.dropPending()
     this.doc = null
     this.disposed = true
+    this.display.canvas.remove()
+    freeCanvas(this.display.canvas)
+    this.options.factory.setDisplayBytes(0)
   }
 }

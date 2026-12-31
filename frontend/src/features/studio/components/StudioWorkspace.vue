@@ -68,7 +68,8 @@ const tools = {
 
 const settings = useToolSettings()
 const viewport = ref<HTMLElement>()
-const canvas = ref<HTMLCanvasElement>()
+// The engine puts its canvas in here and may exchange it.
+const sheet = ref<HTMLElement>()
 const tabs = ref<InstanceType<typeof DocumentTabs>>()
 const canvasMode = ref(false)
 const brushEngine = ref('Canvas 2D')
@@ -135,7 +136,7 @@ onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('keyup', shortcuts.up)
   narrowScreen.addEventListener('change', updateLayout)
-  startEngine(canvas.value!, view.toDocument, (mode) => {
+  startEngine(sheet.value!, view.toDocument, (mode) => {
     brushEngine.value = mode === 'wasm' ? 'Rust / WASM' : 'Canvas 2D'
   })
 })
@@ -278,9 +279,13 @@ defineExpose({
         @mousedown.middle.prevent
         @wheel.prevent="input.wheel"
       >
-        <div class="sheet" role="img" aria-label="Artwork" :style="sheetStyle">
-          <canvas ref="canvas" />
-        </div>
+        <div
+          ref="sheet"
+          class="sheet"
+          role="img"
+          aria-label="Artwork"
+          :style="sheetStyle"
+        />
       </div>
       <button
         class="exit"

@@ -50,7 +50,11 @@ import {
   type RasterSurface,
 } from '../raster/raster-factory'
 import { compositeRegion } from '../rendering/compositor'
-import { Renderer, type FrameScheduler } from '../rendering/renderer'
+import {
+  Renderer,
+  type DisplayContainer,
+  type FrameScheduler,
+} from '../rendering/renderer'
 import { toMeta, toNewLayer } from './document-conversion'
 import {
   BUSY_MESSAGE,
@@ -97,7 +101,8 @@ export interface EngineOptions {
   // '1' records performance entries; 'full' also redraws everything each frame,
   // for comparison. Defaults to the `inkspace:perf` local storage flag.
   instrument?: 'off' | '1' | 'full'
-  context?: CanvasRenderingContext2D
+  // Makes the canvas on the screen. Tests replace it.
+  createDisplay?: () => HTMLCanvasElement
   // On by default in development.
   checkInvariants?: boolean
 }
@@ -153,7 +158,6 @@ function createDefaultFactory() {
 // asynchronous operation takes a new generation number and stops, changing nothing,
 // once a newer one started.
 export class DrawingEngine {
-  private readonly display: CanvasRenderingContext2D
   private readonly rasters: RasterFactory
   private readonly renderer: Renderer
   private readonly decode: ImageDecoder
@@ -185,21 +189,20 @@ export class DrawingEngine {
   // memory again, so the notifications would never end.
   onMemoryChange: (() => void) | null = null
 
-  constructor(viewer: HTMLCanvasElement, options: EngineOptions) {
-    const ctx = options.context ?? viewer.getContext('2d')
-    if (!ctx) throw new Error('Canvas 2D not available')
-    this.display = ctx
+  // The engine puts its canvas into the container, and may exchange it later.
+  constructor(container: DisplayContainer, options: EngineOptions) {
     this.rasters = options.rasters ?? createDefaultFactory()
     this.rasters.onChange = () => this.reportMemory()
     this.decode = options.decode ?? decodeImage
     this.toDocument = options.toDocument
     this.checksInvariants = options.checkInvariants ?? !!import.meta.env?.DEV
     const flag = options.instrument ?? readInstrumentFlag()
-    this.renderer = new Renderer(viewer, ctx, {
+    this.renderer = new Renderer(container, {
       factory: this.rasters,
       scheduler: options.scheduler,
       fullFrames: flag === 'full',
       instrument: flag !== 'off',
+      createDisplay: options.createDisplay,
     })
     this.host = {
       rasters: this.rasters,
@@ -543,11 +546,10 @@ export class DrawingEngine {
   pick(event: PointerEvent): string | undefined {
     if (this._state === 'disposed') throw new Error(DISPOSED_MESSAGE)
     if (!this.active) return undefined
-    this.renderer.flush()
     const point = this.toDocument(event) ?? { x: 0, y: 0 }
     const x = Math.min(this.width - 1, Math.max(0, Math.floor(point.x)))
     const y = Math.min(this.height - 1, Math.max(0, Math.floor(point.y)))
-    const rgb = this.display.getImageData(x, y, 1, 1).data.slice(0, 3)
+    const rgb = this.renderer.pixel(x, y).slice(0, 3)
     return (
       '#' + Array.from(rgb, (v) => v.toString(16).padStart(2, '0')).join('')
     )

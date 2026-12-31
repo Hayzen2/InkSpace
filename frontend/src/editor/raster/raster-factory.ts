@@ -83,7 +83,7 @@ function hasBackingStore(
 
 // Setting a canvas to 0 × 0 frees its pixels without waiting for garbage
 // collection.
-function freeCanvas(canvas: HTMLCanvasElement) {
+export function freeCanvas(canvas: HTMLCanvasElement) {
   canvas.width = canvas.height = 0
 }
 
