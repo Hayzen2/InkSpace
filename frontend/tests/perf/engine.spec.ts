@@ -52,9 +52,23 @@ async function playStroke(page: Page, opacityEdits = 0) {
         y: canvas.height * (0.5 + 0.25 * Math.sin(t * Math.PI * 6)),
       }
     }
+    // The box around a turned canvas does not tell where its pixels are.
+    const clientOf = (p: { x: number; y: number }) => {
+      const sheet = canvas.closest<HTMLElement>('.sheet')
+      if (sheet) {
+        const origin = sheet.parentElement!.getBoundingClientRect()
+        const shown = new DOMMatrix(sheet.style.transform).transformPoint(p)
+        return { x: origin.left + shown.x, y: origin.top + shown.y }
+      }
+      const r = canvas.getBoundingClientRect()
+      return {
+        x: r.left + (p.x * r.width) / canvas.width,
+        y: r.top + (p.y * r.height) / canvas.height,
+      }
+    }
     const send = (type: string, i: number, n: number) => {
       const p = at(i, n)
-      const r = canvas.getBoundingClientRect()
+      const place = clientOf(p)
       canvas.dispatchEvent(
         new PointerEvent(type, {
           bubbles: true,
@@ -64,8 +78,8 @@ async function playStroke(page: Page, opacityEdits = 0) {
           button: 0,
           buttons: type === 'pointerup' ? 0 : 1,
           pressure: type === 'pointerup' ? 0 : 0.5,
-          clientX: r.left + (p.x * r.width) / canvas.width,
-          clientY: r.top + (p.y * r.height) / canvas.height,
+          clientX: place.x,
+          clientY: place.y,
         }),
       )
     }
@@ -191,31 +205,45 @@ test.describe('stroke workloads', () => {
     for (const mode of ['timing', 'counting'] as Mode[])
       // Forced full frames give the same-build reference for the rendering
       // work saved by redrawing only changed regions.
-      for (const flag of ['1', 'full'])
-        test(`${name} ${mode} flag ${flag}`, async ({ page, browserName }) => {
+      for (const { flag, turned } of [
+        { flag: '1', turned: false },
+        { flag: 'full', turned: false },
+        { flag: '1', turned: true },
+      ]) {
+        // The same stroke, to show that drawing does not depend on the view.
+        const id = turned ? `${name}-turned` : name
+        test(`${id} ${mode} flag ${flag}`, async ({ page, browserName }) => {
           test.setTimeout(10 * 60000)
           // An import holds the starter document, the new layers, the
           // display and one decoded image at its peak.
           guardHost(
-            `${name}-${mode}-flag${flag}`,
+            `${id}-${mode}-flag${flag}`,
             browserName,
             docBytes(w) + 2 * w.width * w.height * 4,
           )
           await counters(page, mode, flag)
           await openStudio(page)
           await importWorkload(page, w)
+          // The studio ignores a press until the import has ended.
+          await expect(page.locator('main.studio')).toHaveAttribute(
+            'aria-busy',
+            'false',
+          )
+          if (turned)
+            for (const key of ['r', 'r']) await page.keyboard.press(key)
           const result = await playStroke(page, w.opacityEdits)
           expect(result.intervals.length).toBeGreaterThan(500)
           expect(result.painted).toBe(true)
           const heap = await heapAfterGc(page)
-          record(`${name}-${mode}-flag${flag}`, browserName, {
-            workload: { name, ...w },
+          record(`${id}-${mode}-flag${flag}`, browserName, {
+            workload: { name: id, ...w },
             mode,
             flag,
             heapAfterGcMb: heap,
             ...result,
           })
         })
+      }
 })
 
 test('W4 repeated opens, failed opens and reload', async ({

@@ -346,14 +346,39 @@ aside > nav {
   border-top: 1px solid var(--line);
   padding-top: 8px;
 }
-.navigator > button {
-  width: 100%;
-  --rest: var(--stage);
+.navigator-map {
+  display: grid;
+  place-items: center;
   padding: 8px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--stage);
+  touch-action: none;
+  cursor: move;
 }
-.navigator img {
-  height: 104px;
-  object-fit: contain;
+.navigator-map > div {
+  position: relative;
+}
+.navigator-map img {
+  width: 100%;
+  height: 100%;
+}
+.navigator-map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.navigator-map polygon {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+/* Keeps the outline visible on artwork of its own color. */
+.navigator-map .edge {
+  stroke: var(--panel);
+  stroke-width: 4;
 }
 .view-controls > div {
   display: flex;

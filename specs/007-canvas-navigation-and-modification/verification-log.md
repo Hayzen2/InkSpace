@@ -268,3 +268,60 @@ Done before T07 and T08 because it depends only on C1 and changes nothing on the
 | Looked at in both themes and at 1440, 390 and 360 px | Controls are 44 px high on small screens. Nothing scrolls sideways |
 
 **The status bar on small screens lost its side padding of 4 px.** At 360 px the button for a turned view needed 7 px more than were free, and it would have pushed the save status aside, which FR-UX-02 forbids. The buttons bring their own space. Only this row of the pictures changed.
+
+## T08 — Navigator, and the speed of moving the view (checkpoint C3, 2026-12-31)
+
+| Check | Result |
+|---|---|
+| New browser tests before the change | failed for the missing navigator |
+| `npm test`, type check, build, ESLint, Prettier | pass |
+| `navigation` in three browsers | 168 passed |
+| Full suite on Chromium, together with the first step of T10 | 456 passed, 11 failed: the 10 pictures from before, and *engine start failure*, see T10 |
+| axe on inspector and status bar, light and dark | no violations |
+
+**Found by the tests.** In Firefox and WebKit a view that was held beside its middle stopped short of the edge of the picture. The pointer was limited before the distance to the middle was added. Now only the middle is limited.
+
+**The test "moving the pointer reads no layout"** allows one inverse matrix for each change of the view while the inspector is open, because the outline needs it, and none while it is closed.
+
+**Accessibility:** the row that selects the panels is now called "Panels". Without a name, axe reported two navigation landmarks that cannot be told apart.
+
+### Measurements
+
+Old and new build in turns on the same day, one worker, five rounds. Median of the rounds, in ms. The old build cannot do V3 to V5.
+
+| | Chromium: median / p95 | Firefox | WebKit |
+|---|---|---|---|
+| V1 pan, W1, old → new | 16.7 / 16.8 → 16.7 / 16.8 | 11.1 / 11.1 → 11.1 / 11.1 | 17 / 27 → 17 / 26 |
+| V1 pan, W2 | 16.7 / 16.7 → 16.7 / 16.7 | 11.1 / 11.1 → 11.1 / 11.1 | 18 / 27 → 18 / 27 |
+| V1 pan, WA | 16.7 / 16.7 → 16.7 / 16.8 | 11.1 / 11.1 → 11.1 / 11.1 | 16 / 16 → 16 / 16 |
+| V2 wheel, W1 | 16.7 / 16.7 → 16.7 / 16.8 | 11.1 / 11.1 → 11.1 / 11.1 | 21 / 27 → 21 / 30, see below |
+| V2 wheel, W2 | 16.7 / 16.7 → 16.7 / 16.7 | 11.1 / 11.1 → 11.1 / 11.1 | 21 / 30 → 22 / 31 |
+| V2 wheel, WA | 16.7 / 16.8 → 16.7 / 16.7 | 11.1 / 11.1 → 11.1 / 11.1 | 16 / 25 → 16 / 24 |
+| V3 turned and mirrored, p95 on W1 / W2 / WA | 16.8 / 16.7 / 16.8 | 22.2 / 22.2 / 22.2 | 16 / 17 / 24 |
+| V4 navigator, p95 | 16.7 / 16.8 / 16.7 | 22.2 / 22.2 / 22.2 | 17 / 25 / 27 |
+| V5 two fingers, p95 | 16.7 / 16.7 / 16.7 | 11.1 / 11.1 / 11.1 | 24 / 25 / 17 |
+
+NFR-12 (p95 at most 33.4 ms) is met everywhere, also in every single round. `will-change` was not needed. NFR-04 is met; for the wheel in WebKit this needs an explanation.
+
+**The wheel in WebKit.** The first five rounds showed 16 → 25 to 32 ms.
+
+- *The workload was unfair.* Ten steps in and ten out do not cancel out in the old build (1.1 × 0.9), so its canvas shrank to 166 px and there was little to draw. The new build zoomed by 1 % for each step, because it follows the reported distance. Now both are fitted again after 20 steps and take the same factors.
+- *On nearly the same path* W1 gave p95 26 → 30 (+15 %) and W2 28 → 31 (+11 %, *N* 13 %).
+- *On exactly the same path,* five rounds: W1 27 → 30 (+11.1 %, *N* 10 %), W2 30 → 31. Five more rounds on W1: 30 → 29. All ten rounds: 28 → 29.5 (+5 %, *N* 16 %).
+- *Causes that were ruled out:* the line around the canvas (left out, with a fixed width, or drawn as an area behind the canvas: no difference), `will-change` (none), our own code (0.02 → 0.04 ms for each step), the place of the pointer (none).
+- Frames take 21 ms in both builds. About one in twenty takes 31 ms, and the p95 falls just on that edge. T16 measures again with the corrected path.
+
+**Rounds that do not count.** With less than about 0.5 GB of free memory Windows starts paging, and both builds need 70 to 120 ms for each frame. This happened to WebKit in rounds 1 and 5, which were repeated. The script now waits for 1.5 GB. The guard skipped W2 or WA in Chromium and Firefox in up to two rounds of V1 and V3 to V5, so these have three or four rounds. T16 completes them.
+
+**Counted work.** While navigating: no composited pixel, no encode, no write in V1 to V5, in three browsers (NFR-01, NFR-05).
+
+| Stroke | Old build | New build, fitted | New build, turned by 30° | Both at exactly 100 % |
+|---|---|---|---|---|
+| W1 | 282,569 px, 3 encodes | 282,610 to 282,650, 3 | 282,605 or 282,606, 3 | **282,569, 3** |
+| W2 | 1,381,472 px, 3 encodes | 1,381,652 to 1,381,816, 3 | 1,381,704 to 1,381,816, 3 | **1,381,472, 3** |
+
+The fitted view differs by up to 0.03 % because *Fit* no longer rounds the zoom, so the same stroke lands a fraction of a pixel beside. In a window that shows both builds at 100 %, the work is identical in all browsers. That is what NFR-05 asks for.
+
+The stroke workloads never worked in WebKit, with the old build either: the press came before the import had ended. They now wait for it.
+
+**C3 is passed.**

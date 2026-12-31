@@ -87,8 +87,16 @@ async function openQuietly(page: Page, workload: Workload) {
   )
 }
 
-type Input = 'pan' | 'wheel'
+type Input = 'pan' | 'wheel' | 'navigator' | 'fingers'
 const STEPS = 300
+// V3 pans a turned and mirrored view, and V4 drags in the navigator.
+const INPUTS = {
+  V1: 'pan',
+  V2: 'wheel',
+  V3: 'pan',
+  V4: 'navigator',
+  V5: 'fingers',
+} as const
 
 // One event for each frame along a fixed path. The first pass is not measured.
 function navigate(page: Page, input: Input) {
@@ -98,9 +106,19 @@ function navigate(page: Page, input: Input) {
         window as unknown as { perfCounts: Record<string, number> }
       ).perfCounts
       const frame = () => new Promise<number>((r) => requestAnimationFrame(r))
-      const box = window.document
-        .querySelector('.viewport')!
-        .getBoundingClientRect()
+      const canvas = window.document.querySelector('.viewport canvas')!
+      const picture =
+        window.document.querySelector<HTMLElement>('.navigator-map img')
+      const box = (
+        input === 'navigator'
+          ? picture!
+          : window.document.querySelector('.viewport')!
+      ).getBoundingClientRect()
+      // The path stays inside the small picture too.
+      const reach =
+        input === 'navigator'
+          ? { x: box.width * 0.4, y: box.height * 0.4 }
+          : { x: 160, y: 120 }
       const centre = {
         x: box.left + box.width / 2,
         y: box.top + box.height / 2,
@@ -108,12 +126,12 @@ function navigate(page: Page, input: Input) {
       const at = (step: number) => {
         const angle = (step / steps) * Math.PI * 2
         return {
-          clientX: centre.x + 160 * Math.sin(angle * 3),
-          clientY: centre.y + 120 * Math.sin(angle * 2),
+          clientX: centre.x + reach.x * Math.sin(angle * 3),
+          clientY: centre.y + reach.y * Math.sin(angle * 2),
         }
       }
       const send = (type: string, step: number) => {
-        const target = window.document.querySelector('.viewport canvas')!
+        const target = input === 'navigator' ? picture! : canvas
         const pointer = {
           bubbles: true,
           cancelable: true,
@@ -126,31 +144,74 @@ function navigate(page: Page, input: Input) {
         }
         target.dispatchEvent(new PointerEvent(type, pointer))
       }
-      const sendWheel = (step: number) =>
-        window.document.querySelector('.viewport canvas')!.dispatchEvent(
+      // Two fingers move in turns, apart and together while their middle wanders.
+      const finger = (type: string, id: 1 | 2, step: number) => {
+        const { clientX, clientY } = at(step)
+        const angle = (step / steps) * Math.PI * 2
+        const half = (90 + 50 * Math.sin(angle * 5)) * (id === 1 ? -1 : 1)
+        canvas.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            pointerId: id,
+            pointerType: 'touch',
+            isPrimary: id === 1,
+            button: type === 'pointermove' ? -1 : 0,
+            buttons: type === 'pointerup' ? 0 : 1,
+            clientX: clientX / 2 + centre.x / 2 + half,
+            clientY: clientY / 2 + centre.y / 2,
+          }),
+        )
+      }
+      const begin = () => {
+        if (input === 'pan' || input === 'navigator') send('pointerdown', 0)
+        if (input !== 'fingers') return
+        finger('pointerdown', 1, 0)
+        finger('pointerdown', 2, 0)
+      }
+      const move = (step: number) => {
+        if (input === 'wheel') sendWheel(step)
+        else if (input === 'fingers')
+          finger('pointermove', step % 2 ? 1 : 2, step)
+        else send('pointermove', step)
+      }
+      const end = () => {
+        if (input === 'pan' || input === 'navigator') send('pointerup', steps)
+        if (input !== 'fingers') return
+        finger('pointerup', 1, steps)
+        finger('pointerup', 2, steps)
+      }
+      const sendWheel = (step: number) => {
+        // In an earlier build ten steps out undo more than ten steps in. Fitting again
+        // keeps the canvas, and so the work of the browser, equally large in both.
+        if (step % 20 === 0)
+          window.dispatchEvent(
+            new KeyboardEvent('keydown', { key: '0', bubbles: true }),
+          )
+        canvas.dispatchEvent(
           new WheelEvent('wheel', {
             bubbles: true,
             cancelable: true,
-            // Ten steps in, ten steps out.
-            deltaY: Math.floor(step / 10) % 2 ? 10 : -10,
+            // Ten steps in by 1.1 each, ten steps out by 0.9. An earlier build does that
+            // for any distance.
+            deltaY: Math.floor(step / 10) % 2 ? 110.54 : -100,
             clientX: centre.x + 80,
             clientY: centre.y + 40,
           }),
         )
+      }
       async function pass() {
         const frames: number[] = []
-        if (input === 'pan') send('pointerdown', 0)
+        begin()
         for (let step = 1; step <= steps; step++) {
           frames.push(await frame())
-          if (input === 'pan') send('pointermove', step)
-          else sendWheel(step)
+          move(step)
         }
         frames.push(await frame())
-        if (input === 'pan') send('pointerup', steps)
+        end()
         return frames
       }
       const viewOf = () => {
-        const canvas = window.document.querySelector('.viewport canvas')!
         const { x, y, width } = canvas.getBoundingClientRect()
         return { x, y, width }
       }
@@ -269,13 +330,29 @@ test.describe('moving the view', () => {
         guardHost(`${name}-navigation-${mode}`, browserName, bytes)
         await counters(page, mode)
         await openQuietly(page, workload)
-        for (const input of ['wheel', 'pan'] as const) {
-          if (input === 'pan') await title(page, 'hand').click()
-          await button(page, 'Fit canvas').click()
+        // An earlier build knows neither a turned view nor the navigator.
+        const isTurnable = await page.locator('.viewport .sheet').count()
+        const measured = isTurnable
+          ? (['V2', 'V1', 'V3', 'V4', 'V5'] as const)
+          : (['V2', 'V1'] as const)
+        for (const variant of measured) {
+          const input = INPUTS[variant]
+          if (variant === 'V1') await title(page, 'hand').click()
+          if (variant === 'V3')
+            for (const key of ['r', 'r', 'm']) await page.keyboard.press(key)
+          if (variant === 'V4') {
+            await title(page, 'Toggle inspector').click()
+            await expect(page.locator('.navigator-map')).toBeVisible()
+          }
+          if (variant === 'V5') {
+            await button(page, 'Close inspector').click()
+            await page.locator('.status').getByTitle('Reset view').click()
+          }
+          await page.keyboard.press('0')
           const result = await navigate(page, input)
           expect(result.moved).toBe(true)
           expect(result.intervals).toHaveLength(STEPS)
-          const id = `${name}-${input === 'pan' ? 'V1' : 'V2'}`
+          const id = `${name}-${variant}`
           record(`${id}-${mode}`, browserName, {
             workload: { name: id, ...workload },
             mode,

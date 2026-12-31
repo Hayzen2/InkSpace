@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { Brush, History, Layers, Palette, X } from 'lucide-vue-next'
 import {
+  documentMeta,
   engine,
   revision,
   sessionChanges,
@@ -9,6 +10,7 @@ import {
 import { inspectorOnLeft, inspectorWidth } from '../../../shared/preferences'
 import BrushPanel from './panels/BrushPanel.vue'
 import type { CanvasView } from '../composables/use-canvas-view'
+import CanvasNavigator from './CanvasNavigator.vue'
 import ColorPanel from './panels/ColorPanel.vue'
 import LayerPanel from './panels/LayerPanel.vue'
 import ViewControls from './ViewControls.vue'
@@ -68,7 +70,7 @@ function drag(event: PointerEvent) {
       @pointerdown="startDrag"
       @pointermove="drag"
     />
-    <nav>
+    <nav aria-label="Panels">
       <button
         v-for="(icon, name) in panels"
         :key="name"
@@ -96,9 +98,13 @@ function drag(event: PointerEvent) {
       >
       <details open class="navigator">
         <summary>Navigator</summary>
-        <button title="Fit artwork" @click="view.fit">
-          <img alt="Canvas preview" :src="preview" />
-        </button>
+        <CanvasNavigator
+          v-if="documentMeta"
+          :view="view"
+          :canvas="documentMeta"
+          :preview="preview"
+          :disabled="drawing"
+        />
         <ViewControls :view="view" :disabled="drawing" />
       </details>
     </div>

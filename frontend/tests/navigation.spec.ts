@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import {
   documentAt,
@@ -361,7 +362,12 @@ test.describe('the pointer and the canvas', () => {
       return reads
     }
     expect(await during('brush')).toEqual([])
-    // Panning changes the matrix. Its inverse is only made when it is asked for.
+    // Panning changes the view, and the navigator needs the inverse of each new matrix
+    // once. Nothing else is made or read.
+    const panning = await during('hand')
+    expect(panning.filter((name) => name !== 'inverse')).toEqual([])
+    expect(panning.length).toBeLessThanOrEqual(10)
+    await button(p, 'Close inspector').click()
     expect(await during('hand')).toEqual([])
   })
 })
@@ -1453,5 +1459,241 @@ test.describe('view controls', () => {
     // The one step is still the stroke.
     await title(p, 'Undo').click()
     await expect(title(p, 'Undo')).toBeDisabled()
+  })
+})
+
+const picture = (p: Page) => p.locator('.navigator-map')
+// The outline as the browser draws it, in document pixels.
+async function outlineOf(p: Page) {
+  return p
+    .locator('.navigator-map polygon')
+    .last()
+    .evaluate((polygon) =>
+      [...(polygon as SVGPolygonElement).points].map(({ x, y }) => ({ x, y })),
+    )
+}
+async function visibleCornersOf(p: Page) {
+  const { x, y, width, height } = (await viewport(p).boundingBox())!
+  return Promise.all(
+    [
+      { x, y },
+      { x: x + width, y },
+      { x: x + width, y: y + height },
+      { x, y: y + height },
+    ].map((corner) => documentAt(p, corner)),
+  )
+}
+async function expectOutline(p: Page) {
+  const wanted = await visibleCornersOf(p)
+  const outline = await outlineOf(p)
+  outline.forEach((corner, i) =>
+    // One document pixel is much less than one pixel of the small picture.
+    expect(gap(corner, wanted[i])).toBeLessThan(0.5),
+  )
+}
+// Where a point of the document is in the small picture.
+async function inPicture(
+  p: Page,
+  { x, y }: Point,
+  canvas = { x: 1280, y: 800 },
+) {
+  const box = (await p.getByAltText('Canvas preview').boundingBox())!
+  return {
+    x: box.x + (x / canvas.x) * box.width,
+    y: box.y + (y / canvas.y) * box.height,
+  }
+}
+const exactMiddle = async (p: Page) => {
+  const { x, y, width, height } = (await viewport(p).boundingBox())!
+  return documentAt(p, { x: x + width / 2, y: y + height / 2 })
+}
+// One pixel of the small picture stands for several of the document.
+const NEAR = 5
+
+test.describe('the navigator', () => {
+  test('the outline has the corners of the viewport in every view', async ({
+    page: p,
+  }) => {
+    await startDrawing(p)
+    await expectOutline(p)
+    for (const keys of [['1'], ['r', 'r'], ['m'], ['+', '+'], ['Shift+M']]) {
+      for (const key of keys) await p.keyboard.press(key)
+      await panBy(p, 23, -31)
+      await expectOutline(p)
+    }
+  })
+
+  test('the outline is cut off at the edge of the picture', async ({
+    page: p,
+  }) => {
+    await startDrawing(p)
+    await p.keyboard.press('r')
+    const [picture, drawing] = await p
+      .locator('.navigator-map')
+      .evaluate((map) =>
+        ['img', 'svg'].map((name) => {
+          const { x, y, width, height } = map
+            .querySelector(name)!
+            .getBoundingClientRect()
+          return [x, y, width, height]
+        }),
+      )
+    drawing.forEach((value, i) => expect(value).toBeCloseTo(picture[i], 1))
+    await expect(p.locator('.navigator-map svg')).toHaveCSS(
+      'overflow',
+      /hidden|clip/,
+    )
+  })
+
+  test('outline and canvas change in the same frame', async ({ page: p }) => {
+    await startDrawing(p)
+    const frames = await p.evaluate(async () => {
+      const sheet = document.querySelector<HTMLElement>('.sheet')!
+      const polygon = document.querySelector('.navigator-map polygon')!
+      const seen: string[][] = []
+      const frame = () => new Promise(requestAnimationFrame)
+      for (const key of ['r', 'm', '+', 'r', '-', '1']) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key }))
+        for (let i = 0; i < 3; i++) {
+          await frame()
+          seen.push([sheet.style.transform, polygon.getAttribute('points')!])
+        }
+      }
+      return seen
+    })
+    // Whenever one of them is new, the other is too.
+    for (let i = 1; i < frames.length; i++)
+      expect(frames[i][0] === frames[i - 1][0]).toBe(
+        frames[i][1] === frames[i - 1][1],
+      )
+    expect(new Set(frames.map(([matrix]) => matrix)).size).toBeGreaterThan(4)
+  })
+
+  test('selecting a point centres it, dragging moves the view, both stop at the edge', async ({
+    page: p,
+  }) => {
+    await startDrawing(p)
+    for (const keys of [
+      ['+', '+', '+', '+', '+', '+'],
+      ['r', 'r', 'm'],
+    ]) {
+      for (const key of keys) await p.keyboard.press(key)
+      const corner = await inPicture(p, { x: 1200, y: 740 })
+      await p.mouse.click(corner.x, corner.y)
+      expect(gap(await exactMiddle(p), { x: 1200, y: 740 })).toBeLessThan(
+        NEAR * 2,
+      )
+
+      // From the present middle, so the outline is taken hold of.
+      const from = await inPicture(p, await exactMiddle(p))
+      const to = await inPicture(p, { x: 500, y: 300 })
+      await p.mouse.move(from.x, from.y)
+      await p.mouse.down()
+      await p.mouse.move(to.x, to.y, { steps: 4 })
+      expect(gap(await exactMiddle(p), { x: 500, y: 300 })).toBeLessThan(
+        NEAR * 2,
+      )
+      await p.mouse.move(to.x - 500, to.y - 500, { steps: 4 })
+      expect(gap(await exactMiddle(p), { x: 0, y: 0 })).toBeLessThan(0.1)
+      await p.mouse.up()
+      await p.mouse.move(to.x, to.y)
+      expect(gap(await exactMiddle(p), { x: 0, y: 0 })).toBeLessThan(0.1)
+    }
+    await cannotUndo(p)
+  })
+
+  test('pressing inside the outline does not jump', async ({ page: p }) => {
+    await startDrawing(p)
+    for (let i = 0; i < 6; i++) await p.keyboard.press('+')
+    await p.keyboard.press('r')
+    const middle = await exactMiddle(p)
+    const before = await matrixOf(p)
+    const inside = await inPicture(p, { x: middle.x + 90, y: middle.y + 40 })
+    await p.mouse.move(inside.x, inside.y)
+    await p.mouse.down()
+    expect(await matrixOf(p)).toEqual(before)
+    const there = await inPicture(p, { x: middle.x + 190, y: middle.y + 90 })
+    await p.mouse.move(there.x, there.y)
+    expect(
+      gap(await exactMiddle(p), { x: middle.x + 100, y: middle.y + 50 }),
+    ).toBeLessThan(NEAR * 2)
+    // Held beside its middle, the view still reaches every edge.
+    for (const [beyond, edge] of [
+      [
+        { x: 1436, y: 896 },
+        { x: 1280, y: 800 },
+      ],
+      [
+        { x: 700, y: 60 },
+        { x: 0, y: 0 },
+      ],
+    ]) {
+      await p.mouse.move(beyond.x, beyond.y, { steps: 3 })
+      expect(gap(await exactMiddle(p), edge)).toBeLessThan(0.1)
+    }
+    await p.mouse.up()
+  })
+
+  test('arrow keys move the view', async ({ page: p }) => {
+    await startDrawing(p)
+    await p.keyboard.press('1')
+    await picture(p).focus()
+    const { width, height } = (await viewport(p).boundingBox())!
+    for (const [key, x, y] of [
+      ['ArrowRight', -0.1 * width, 0],
+      ['ArrowUp', 0, 0.1 * height],
+      ['Shift+ArrowLeft', 0.5 * width, 0],
+      ['Shift+ArrowDown', 0, -0.5 * height],
+    ] as const)
+      expectWay(await movedBy(p, () => p.keyboard.press(key)), { x, y })
+  })
+
+  test('view changes make no preview, one stroke makes one', async ({
+    page: p,
+  }) => {
+    await p.addInitScript(() => {
+      const encoded: number[] = []
+      Object.assign(window, { encoded })
+      const { toDataURL } = HTMLCanvasElement.prototype
+      HTMLCanvasElement.prototype.toDataURL = function (...args) {
+        encoded.push(this.width)
+        return toDataURL.apply(this, args)
+      }
+    })
+    await startDrawing(p)
+    const pictures = () =>
+      p.evaluate(
+        () =>
+          (window as unknown as { encoded: number[] }).encoded.filter(
+            (width) => width === 360,
+          ).length,
+      )
+    await isSaved(p)
+    const before = await pictures()
+    const place = await inPicture(p, { x: 300, y: 200 })
+    await p.mouse.move(place.x, place.y)
+    await p.mouse.down()
+    await p.mouse.move(place.x + 40, place.y + 20, { steps: 6 })
+    await p.mouse.up()
+    for (const key of ['r', 'm', '+', '0']) await p.keyboard.press(key)
+    await nextFrames(p)
+    expect(await pictures()).toBe(before)
+    await title(p, 'brush').click()
+    await draw(p)
+    await isSaved(p)
+    expect(await pictures()).toBe(before + 1)
+  })
+
+  test('the inspector passes axe', async ({ page: p }) => {
+    await startDrawing(p)
+    await p.keyboard.press('r')
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await p.emulateMedia({ colorScheme })
+      const { violations } = await new AxeBuilder({ page: p })
+        .include('aside')
+        .include('.status')
+        .analyze()
+      expect(violations).toEqual([])
+    }
   })
 })
