@@ -366,3 +366,37 @@ The rename to `EditHistory` is a commit of its own; the 166 tests of the engine 
 The history panel says "Last 12 steps" and names each step. The tests of strokes and undo now expect steps with a kind, as listed in spec §11.2.
 
 Each stroke step remembers the painted area from before the stroke. Undo gives it back, and redo adds the area of the stroke, so a later crop keeps only what was painted.
+
+## T12 — Resize and crop in the engine, checkpoint C4 (2026-12-31)
+
+| Check | Result |
+|---|---|
+| New unit tests before the change | 37 of 39 failed |
+| `npm test`, type check, build, ESLint, Prettier | pass, 963 tests |
+| Random sequences against the reference model | 200 sequences of 40 operations: no difference in pixels, size, DPI, background, order, steps or painted areas |
+| Cut pixels in real browsers, in the final order of copying | Chromium, Firefox and WebKit: 0 differing bytes after 1, 12 and 50 rounds, also with real strokes; a changed byte and a missing release are found |
+| `engine`, `studio`, `workspace`, `workspace-storage` on Chromium | 80 passed |
+
+A failure was forced at every canvas and every copy, while the prepared display was drawn, and in each of the three exchanges, for the change, its undo and its redo. Each time the document, its history, the counted bytes and the number of canvases were the ones from before, and going back made no canvas.
+
+Faults put in on purpose, each taken out again:
+
+| Fault | Tests that failed |
+|---|---|
+| A step that goes away keeps its cut pixels | 25 |
+| Two strips swapped | 7 |
+| No way back for the display | 3 |
+| Painted area one pixel too small | 1 (random sequence) |
+| Painted area stays small for an operation without a region | 1 |
+| Undo forgets what was painted since | 2 |
+
+Decisions:
+
+- The history getter keeps the name `entries`, so `drawing-engine.documents.test.ts` stays as it is.
+- Undo and redo of a bounds step are checked only for their own need. The step was accepted together with its undo.
+- After undo or redo of a bounds step, a painted area is the area from before joined with what was painted since. It can be too large, never too small.
+- The check does not subtract steps that the new step pushes out. It can refuse slightly too early, never too late.
+
+Size of `drawing-engine.ts`: 1003 → 1195 lines. The order prepare → exchange → release is in `bounds-change.ts` (107 lines) and can be read there without the engine. The engine holds the check, the step and the message to listeners. So no split is needed before T14; dividing the engine by topic can be its own change later.
+
+**C4 passed.**

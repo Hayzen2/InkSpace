@@ -44,6 +44,8 @@ export type DocumentChange =
   | { kind: 'layer'; layerId: string; keys: (keyof LayerProps)[] }
   | { kind: 'structure' }
   | { kind: 'meta'; keys: MetaKey[] }
+  // The canvas became this rectangle of the earlier one.
+  | { kind: 'bounds'; bounds: Rect }
 
 type MetaKey = 'title' | 'cloudId' | 'dpi' | 'background'
 export interface MetaPatch {
@@ -375,6 +377,49 @@ export class DocumentState {
         rect: wholeCanvas(this._meta),
       },
       old,
+    }
+  }
+
+  // Gives the canvas another size, with new rasters for all layers at once. Until the old
+  // ones are released, `goBack` returns to them.
+  replaceCanvas(
+    { width, height }: Size,
+    layers: ReadonlyMap<
+      string,
+      { raster: RasterSurface; painted: Rect | null }
+    >,
+  ): { old: RasterSurface[]; goBack: () => void } {
+    const meta = { ...this._meta, width, height }
+    assertValidMeta(meta)
+    const next = this._layers.map(({ id }) => {
+      const layer = layers.get(id)
+      if (!layer) throw new Error('Unknown layer')
+      DocumentState.assertRasterFits(meta, layer.raster)
+      return {
+        raster: layer.raster,
+        painted: DocumentState.paintedArea(meta, layer.painted),
+      }
+    })
+    const earlier = {
+      meta: this._meta,
+      visualVersion: this._visualVersion,
+      layers: this._layers.map((layer) => ({ ...layer })),
+    }
+    this._meta = meta
+    this._layers.forEach((layer, i) => {
+      Object.assign(layer, next[i])
+      layer.version++
+    })
+    this._visualVersion++
+    return {
+      old: earlier.layers.map(({ raster }) => raster),
+      goBack: () => {
+        this._meta = earlier.meta
+        this._visualVersion = earlier.visualVersion
+        this._layers.forEach((layer, i) =>
+          Object.assign(layer, earlier.layers[i]),
+        )
+      },
     }
   }
 

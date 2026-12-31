@@ -231,13 +231,23 @@ export function installCutLab() {
       const kept: Kept[] = []
       for (const strip of lab.strips(before, bounds))
         kept.push(await keepers[name](before, strip))
+      const { x, y, width, height } = bounds
       const smaller = surface(bounds)
-      smaller.ctx.drawImage(before.canvas, -bounds.x, -bounds.y)
+      smaller.ctx.drawImage(
+        before.canvas,
+        ...[x, y, width, height],
+        ...[0, 0, width, height],
+      )
       release(before)
+      // As in the app, the smaller canvas goes away once the larger one is complete.
       const after = surface(before)
-      after.ctx.drawImage(smaller.canvas, bounds.x, bounds.y)
-      release(smaller)
+      after.ctx.drawImage(
+        smaller.canvas,
+        ...[0, 0, width, height],
+        ...[x, y, width, height],
+      )
       for (const strip of kept) await strip.restore(after)
+      release(smaller)
       if (fault.changedByte) {
         const pixel = after.ctx.getImageData(0, 0, 1, 1)
         pixel.data[0] ^= 1

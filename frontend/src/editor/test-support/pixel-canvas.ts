@@ -178,10 +178,9 @@ export class PixelContext {
   }
   private write(i: number, px: ArrayLike<number>) {
     const d = this.canvas.data
-    d[i] = px[0]
-    d[i + 1] = px[1]
-    d[i + 2] = px[2]
-    d[i + 3] = px[3]
+    // As in browsers, a pixel keeps no color once it is fully transparent.
+    const seen = Math.round(px[3]) > 0
+    for (let part = 0; part < 4; part++) d[i + part] = seen ? px[part] : 0
   }
   private op(): Op {
     const op = this.state.globalCompositeOperation

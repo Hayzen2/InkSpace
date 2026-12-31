@@ -5,7 +5,15 @@ import {
   unionRect,
   type Point,
   type Rect,
+  type Size,
 } from '../geometry'
+import {
+  assertBounds,
+  cutBytes,
+  isSameCanvas,
+  movedArea,
+  reversed,
+} from '../document/canvas-bounds'
 import {
   MAX_LAYERS,
   normalizeLayer,
@@ -39,6 +47,7 @@ import {
   countImages,
   rasterBytes,
   steadyBytes,
+  type BoundsRequest,
   type CapacityEstimate,
   type CapacityRequest,
   type DocSize,
@@ -63,7 +72,8 @@ import {
   type DocumentHost,
   type Integrity,
 } from './engine-document'
-import type { Properties } from './edit-history'
+import { commitBounds, prepareBounds } from './bounds-change'
+import type { BoundsAction, BoundsStep, Properties } from './edit-history'
 
 export { BUSY_MESSAGE, type Integrity }
 
@@ -94,7 +104,9 @@ type Stroke = {
 
 // One undo step, as the history panel names it.
 export type StepInfo =
-  { kind: 'stroke'; layer?: string } | ({ kind: 'properties' } & Properties)
+  | { kind: 'stroke'; layer?: string }
+  | { kind: BoundsAction; to: Size }
+  | ({ kind: 'properties' } & Properties)
 
 // A position in the window, as pointer events have it.
 type ClientPosition = { clientX: number; clientY: number }
@@ -289,9 +301,9 @@ export class DrawingEngine {
     if (this.active && !this.held.has(this.active))
       throw new Error('The shown document was closed')
     let expected = this.inflight?.length ?? 0
-    for (const { content } of this.held) {
+    for (const { content, history } of this.held) {
       content.checkInvariants(this.rasters)
-      expected += content.layers.length
+      expected += content.layers.length + history.keptRasters()
     }
     if (
       (this._state === 'idle' || this._state === 'empty') &&
@@ -507,11 +519,17 @@ export class DrawingEngine {
     this.reserveDisplay()
   }
   private reserveDisplay() {
-    const sizes = this.documents().map((document) => {
-      const { width, height } = document.meta()
-      return rasterBytes(width, height)
-    })
-    this.rasters.reserveDisplay(Math.max(0, ...sizes))
+    this.rasters.reserveDisplay(this.largestDisplay())
+  }
+  // Bytes of the display that the largest open document needs.
+  private largestDisplay(except?: EngineDocument) {
+    const sizes = this.documents()
+      .filter((document) => document !== except)
+      .map((document) => {
+        const { width, height } = document.meta()
+        return rasterBytes(width, height)
+      })
+    return Math.max(0, ...sizes)
   }
 
   private assertHeld(document: EngineDocument) {
@@ -541,14 +559,12 @@ export class DrawingEngine {
   steps(): StepInfo[] {
     if (!this.active) return []
     const { history, content } = this.active
-    return history.entries.map((step) =>
-      step.kind === 'stroke'
-        ? {
-            kind: 'stroke',
-            layer: content.layers.find((l) => l.id === step.layerId)?.name,
-          }
-        : { kind: 'properties', ...step.after },
-    )
+    return history.entries.map((step) => {
+      if (step.kind === 'properties') return { kind: step.kind, ...step.after }
+      if (step.kind === 'bounds') return { kind: step.action, to: step.to }
+      const layer = content.layers.find((l) => l.id === step.layerId)
+      return { kind: step.kind, layer: layer?.name }
+    })
   }
 
   preview(id?: string, width?: number): string | undefined {
@@ -799,6 +815,85 @@ export class DrawingEngine {
     if (change) this.announceStep(document, change)
   }
 
+  // What changing the canvas to these bounds would need. They are the new canvas in
+  // pixels of the present one.
+  estimateBounds(bounds: Rect): CapacityEstimate {
+    return this.rasters.estimate(this.boundsRequest(bounds, true))
+  }
+
+  // Resizes or crops all layers as one undo step, or changes nothing. Returns false for
+  // the present canvas.
+  changeBounds(bounds: Rect, action: BoundsAction): boolean {
+    this.allow('structural')
+    const { content, history } = this.shown
+    assertBounds(content.meta, bounds)
+    if (isSameCanvas(content.meta, bounds)) return false
+    const to = { width: bounds.width, height: bounds.height }
+    this.exchangeCanvas(this.boundsRequest(bounds, true), bounds, (wayBack) =>
+      history.add({ kind: 'bounds', action, to, ...wayBack }),
+    )
+    return true
+  }
+
+  // A new step is only accepted together with its undo. Undo and redo were accepted
+  // already, so they are only checked for themselves.
+  private boundsRequest(bounds: Rect, withUndo = false): BoundsRequest {
+    const { meta, layers } = this.document
+    const next = { width: bounds.width, height: bounds.height }
+    const moved = layers.map(({ painted }) => ({
+      painted: movedArea(painted, meta, bounds),
+    }))
+    return {
+      kind: 'bounds',
+      layers: layers.length,
+      current: { width: meta.width, height: meta.height },
+      next,
+      cut: cutBytes(layers, meta, bounds),
+      ...(withUndo && {
+        cutBack: cutBytes(moved, next, reversed(meta, bounds)),
+      }),
+      otherDisplay: this.largestDisplay(this.shown),
+    }
+  }
+
+  // Nothing here waits, so no save, preview or input can see a half-changed document.
+  // `record` stores the step with the way back.
+  private exchangeCanvas(
+    request: BoundsRequest,
+    bounds: Rect,
+    record: (wayBack: Pick<BoundsStep, 'bounds' | 'cut' | 'painted'>) => void,
+    returning?: BoundsStep,
+  ) {
+    this.lastPeak = this.rasters.check(request).peak
+    const document = this.shown
+    const { content } = document
+    const painted = new Map(content.layers.map((l) => [l.id, l.painted]))
+    const back = reversed(content.meta, bounds)
+    const prepared = prepareBounds(
+      this.rasters,
+      this.renderer,
+      content,
+      bounds,
+      returning,
+    )
+    commitBounds(this.renderer, content, prepared, () =>
+      record({ bounds: back, cut: prepared.cut, painted }),
+    )
+    this.reserveDisplay()
+    this.announceStep(document, { kind: 'bounds', bounds })
+  }
+  private repeatBounds(
+    step: BoundsStep,
+    confirm: (reverse: BoundsStep) => void,
+  ) {
+    this.exchangeCanvas(
+      this.boundsRequest(step.bounds),
+      step.bounds,
+      (wayBack) => confirm({ ...step, ...wayBack }),
+      step,
+    )
+  }
+
   // The change is already complete, so a listener that fails must not make it look
   // failed, or keep the others from hearing of it.
   private announceStep(document: EngineDocument, change: DocumentChange) {
@@ -1026,6 +1121,8 @@ export class DrawingEngine {
       history.confirmUndo()
       return this.showProperties(document, change)
     }
+    if (step.kind === 'bounds')
+      return this.repeatBounds(step, (reverse) => history.confirmUndo(reverse))
     const { layerId, before, paintedBefore } = step
     if (!(await this.restore(document, layerId, before, () => paintedBefore)))
       return
@@ -1044,6 +1141,8 @@ export class DrawingEngine {
       history.confirmRedo()
       return this.showProperties(document, change)
     }
+    if (step.kind === 'bounds')
+      return this.repeatBounds(step, (reverse) => history.confirmRedo(reverse))
     const { layerId, after, region } = step
     const painted = (present: Rect | null) => unionRect(present, region)
     if (!(await this.restore(document, layerId, after, painted))) return

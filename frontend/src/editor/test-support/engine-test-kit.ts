@@ -2,12 +2,15 @@
 import { expect } from 'vitest'
 import { DrawingEngine, type SessionChange } from '../engine/drawing-engine'
 import type { DrawingDocument } from '../document/drawing-document'
+import type { Layer } from '../document/document-state'
 import type { Point } from '../geometry'
+import { markLayerChanged } from '../raster/layer-image'
 import {
   asCanvas,
   asContainer,
   canvasContainer,
   pixelCanvas,
+  type PixelCanvas,
 } from './pixel-canvas'
 import { deferredDecode, fakePng } from './fake-decoder'
 import { fakeRasterFactory, type FakeCanvasOptions } from './fake-rasters'
@@ -90,8 +93,12 @@ export function setup(options: FakeCanvasOptions & { budget?: number } = {}) {
 // Which kind of work the engine does, as its rules see it.
 export const stateOf = (engine: DrawingEngine) => engine['_state']
 
-export async function openNow(t: EngineSetup, data: DrawingDocument) {
-  const result = t.engine.open(data)
+export async function openNow(
+  t: EngineSetup,
+  data: DrawingDocument,
+  options?: Parameters<DrawingEngine['open']>[1],
+) {
+  const result = t.engine.open(data, options)
   await t.decoder.drain()
   return result
 }
@@ -122,6 +129,15 @@ export function stroke(t: EngineSetup) {
   expect(t.engine.begin(pen(2, 2), brush)).toBe(true)
   t.engine.move(pen(5, 3))
   t.engine.end()
+}
+
+// Gives a layer different pixels everywhere, so that a wrong position is noticed.
+export function fillWithNumbers({ raster }: Layer, n: number) {
+  markLayerChanged(raster)
+  const { data } = raster.canvas as unknown as PixelCanvas
+  for (let i = 0; i < data.length; i++) data[i] = (i * 7 + n * 31) % 256
+  // A transparent pixel has no color.
+  for (let i = 3; i < data.length; i += 4) if (!data[i]) data.fill(0, i - 3, i)
 }
 
 export const pixels = (t: EngineSetup, layer: number) =>
