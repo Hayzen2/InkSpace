@@ -1,4 +1,5 @@
 import { MAX_DIMENSION } from '../editor/document/drawing-document'
+import type { Size } from '../editor/geometry'
 
 export const units = ['px', 'mm', 'cm', 'in'] as const
 
@@ -158,4 +159,11 @@ export function ratio(w: number, h: number) {
     b = r
   }
   return w / a + ':' + h / a
+}
+
+// How large the pixels are printed. Empty without a usable resolution.
+export function printSizeText({ width, height }: Size, dpi: number): string {
+  if (!(dpi > 0 && Number.isFinite(dpi))) return ''
+  const side = (pixels: number) => format((pixels / dpi) * 25.4, 'mm')
+  return `${side(width)} × ${side(height)} mm`
 }

@@ -3,7 +3,10 @@ import type {
   DrawingEngine,
   SessionChange,
 } from '../editor/engine/drawing-engine'
-import type { EngineDocument } from '../editor/engine/engine-document'
+import {
+  CLOSED_MESSAGE,
+  type EngineDocument,
+} from '../editor/engine/engine-document'
 import type { DrawingDocument } from '../editor/document/drawing-document'
 import { onChangeElsewhere } from '../persistence/storage/project-changes'
 import { isNewerDatabase } from '../persistence/storage/project-database'
@@ -253,6 +256,23 @@ export const packInPlace = (data: DrawingDocument, preview?: string) =>
 export function documentChanged(editor: EngineDocument) {
   revision.value++
   workspace.byEditor(editor)?.changed()
+}
+
+// Changes the document that the open dialog is about, or else the shown one. Returns
+// whether that worked, and reports a refusal.
+export function changeDocument(change: (engine: DrawingEngine) => unknown) {
+  try {
+    const document = dialogDocument.value ?? activeDocument.value
+    // The document of a dialog can be closed from another tab. The engine would then
+    // change the one that is shown instead.
+    if (!document || document !== activeDocument.value)
+      throw new Error(CLOSED_MESSAGE)
+    change(engine.value!)
+    return true
+  } catch (error) {
+    notify(error)
+    return false
+  }
 }
 
 export function sessionChanged(

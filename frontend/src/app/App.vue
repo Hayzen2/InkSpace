@@ -6,6 +6,7 @@ import NewCanvasDialog from '../features/canvas-creation/components/NewCanvasDia
 import MockCloud from '../features/cloud/MockCloud.vue'
 import Gallery from '../features/library/components/Gallery.vue'
 import { useLibrary } from '../features/library/composables/use-library'
+import CanvasPropertiesForm from '../features/studio/components/CanvasPropertiesForm.vue'
 import ResizeCanvasForm from '../features/studio/components/ResizeCanvasForm.vue'
 import TabletDiagnostics from '../features/studio/components/TabletDiagnostics.vue'
 import UnavailableTools from '../features/studio/components/UnavailableTools.vue'
@@ -15,6 +16,7 @@ import {
   activeDialog,
   activeDocument,
   busy,
+  changeDocument,
   dialogDocument,
   notice,
   notify,
@@ -32,6 +34,7 @@ import {
   type WorkspaceDocument,
 } from '../session/documents/workspace-document'
 import { answerInTime } from '../session/saving/storage-answer'
+import type { Properties } from '../editor/engine/edit-history'
 import { CLOSED_MESSAGE } from '../editor/engine/engine-document'
 import Modal from '../shared/Modal.vue'
 import { quotedTitle } from '../shared/shown-title'
@@ -195,6 +198,12 @@ function runMenuCommand(command: string) {
   else activeDialog.value = command
 }
 
+// The dialog stays after a refusal, which it shows with the values that were chosen.
+function changeProperties(change: Properties) {
+  if (changeDocument((engine) => engine.changeProperties(change)))
+    activeDialog.value = ''
+}
+
 function saveLocally() {
   const document = dialogDocument.value
   if (document?.editor.closed) notify(CLOSED_MESSAGE)
@@ -301,6 +310,11 @@ function signOut() {
       :create="documents.create"
       @close="dismiss"
       @show-documents="showStudio"
+    />
+    <CanvasPropertiesForm
+      v-else-if="activeDialog === 'Canvas properties' && dialogDocument"
+      :meta="dialogDocument.meta"
+      @submit="changeProperties"
     />
     <ResizeCanvasForm
       v-else-if="activeDialog === 'Resize canvas' && dialogDocument"

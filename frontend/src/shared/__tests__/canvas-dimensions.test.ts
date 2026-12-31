@@ -2,9 +2,11 @@ import { describe, it, expect } from 'vitest'
 import {
   INCHES,
   convert,
+  dpiError,
   sizeText,
   format,
   inspect,
+  printSizeText,
   ratio,
   resolutions,
   type Unit,
@@ -245,5 +247,22 @@ describe('project metadata', () => {
       { width: 800, height: 10000 },
     ])
       expect(() => validateDocument({ ...blankDocument(), ...size })).toThrow()
+  })
+})
+
+describe('the resolution of a canvas that exists', () => {
+  it('gives the print size and the error for each limit', () => {
+    expect(printSizeText({ width: 2480, height: 3508 }, 300)).toBe(
+      '209.97 × 297.01 mm',
+    )
+    // A file can hold a resolution that a field does not accept.
+    expect(printSizeText({ width: 5000, height: 2500 }, 5000)).toBe(
+      '25.4 × 12.7 mm',
+    )
+    expect(printSizeText({ width: 100, height: 100 }, NaN)).toBe('')
+    for (const dpi of [1, 72.05, 300, 2400]) expect(dpiError(dpi)).toBe('')
+    for (const dpi of [0, 0.5, 2401, NaN])
+      expect(dpiError(dpi)).toBe('Enter a DPI from 1 to 2400.')
+    expect(dpiError(72.123456789)).toBe('Use at most 8 decimal places for DPI.')
   })
 })

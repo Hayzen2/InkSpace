@@ -17,7 +17,7 @@ for (const width of [1280, 360]) {
       await menu.click()
       const dialog = page.getByRole('dialog')
       await expect(dialog.getByRole('navigation')).toHaveCount(3)
-      await expect(dialog.locator('nav button')).toHaveCount(12)
+      await expect(dialog.locator('nav button')).toHaveCount(13)
       expect(
         await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
       ).toBe(true)

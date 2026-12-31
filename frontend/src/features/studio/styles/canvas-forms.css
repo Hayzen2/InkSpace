@@ -1,0 +1,80 @@
+/* The dialogs that change the open canvas. */
+.canvas-form {
+  font-variant-numeric: tabular-nums;
+}
+.canvas-form :is(label, b, legend) {
+  font-size: 13px;
+  font-weight: 700;
+}
+.canvas-form dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 16px;
+  font-size: 13px;
+}
+.canvas-form :is(dt, small) {
+  color: var(--muted);
+}
+.canvas-form small {
+  font-size: 12px;
+}
+.canvas-form .note {
+  /* Room for the longest text, so the dialog keeps its size. */
+  min-height: 3em;
+  font-size: 12px;
+}
+.canvas-form .problem {
+  color: var(--error);
+}
+.canvas-form input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+.canvas-form :is(.pair, .choices) {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+.canvas-form .pair label {
+  flex: 1;
+  min-width: 0;
+}
+.canvas-form .pair .dropdown {
+  margin-top: 6px;
+}
+.canvas-form .pair + .note {
+  margin-top: -8px;
+}
+.canvas-form .choices {
+  margin-top: 6px;
+  gap: 4px;
+}
+.canvas-form .backgrounds button {
+  flex: 1;
+  gap: 6px;
+  padding: 0 6px;
+}
+.canvas-form .backgrounds i {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--muted);
+  border-radius: 3px;
+  flex: none;
+  background-size: 8px 8px;
+}
+.canvas-form .backgrounds input[type='color'] {
+  width: 44px;
+  margin: 0;
+  padding: 2px;
+}
+@media (max-width: 430px) {
+  .canvas-form .backgrounds button {
+    flex: auto;
+    gap: 4px;
+    padding: 0 4px;
+    font-size: 12px;
+  }
+  .canvas-form .backgrounds i {
+    width: 12px;
+    height: 12px;
+  }
+}

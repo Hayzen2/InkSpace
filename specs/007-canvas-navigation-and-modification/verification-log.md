@@ -400,3 +400,23 @@ Decisions:
 Size of `drawing-engine.ts`: 1003 → 1195 lines. The order prepare → exchange → release is in `bounds-change.ts` (107 lines) and can be read there without the engine. The engine holds the check, the step and the message to listeners. So no split is needed before T14; dividing the engine by topic can be its own change later.
 
 **C4 passed.**
+
+## T13 — Canvas properties dialog (2026-12-31)
+
+First step, a commit of its own: the size rules and the two fields moved to `shared/` with unchanged behaviour. `canvas` and `presets` pass unchanged in three browsers (130 passed, 2 skipped as before). They found one mistake in the new field first: *Custom* was read as a number, so *Create* was off.
+
+| Check | Result |
+|---|---|
+| New browser tests before the change | 12 of 12 failed |
+| `npm test`, type check, build, ESLint, Prettier | pass, 965 tests |
+| `canvas-properties` in three browsers | 39 passed |
+| `canvas`, `project-files`, `library`, `controls` in Firefox and WebKit | pass, after the change of `controls.spec.ts` below |
+| Full suite on Chromium | 469 passed, 11 failed: the 10 known pictures, and *several documents 1440*, which shows the open studio menu with its new entry. New baselines come with T16 |
+| Look of the dialog at 1280, 390 and 360 px, light and dark | At 360 px the background names overlapped. The test now checks that no button cuts its text, and the styles are corrected |
+
+Decisions and deviations:
+
+- `controls.spec.ts` counts the entries of the studio menu. *Canvas properties* makes 13 of 12. The test is not in the list of spec §11.2; it was reported before it was changed, and only the number changed.
+- `shared/canvas-dimensions.ts` needs the largest side of a canvas from `editor/`. The codebase map said that `shared/` imports from no other area. It now allows types and limits of `editor/`, instead of a second copy of the limit.
+- The pictures of the navigator and the library are JPEG when the background is opaque, so their colour may differ by 1 of 255. The canvas and the exported PNG are compared exactly.
+- A minimum of 44 px for controls holds up to 720 px and on touch screens, as in the rest of the app.

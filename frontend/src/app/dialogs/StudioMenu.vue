@@ -11,6 +11,7 @@ import {
   Save,
   Scaling,
   Settings,
+  SlidersHorizontal,
   Tablet,
   TriangleAlert,
   UserRound,
@@ -40,6 +41,7 @@ const commandGroups = {
   },
   Workspace: {
     'Resize canvas': Scaling,
+    'Canvas properties': SlidersHorizontal,
     Preferences: Settings,
     'Keyboard shortcuts': Keyboard,
     'Tablet diagnostics': Tablet,

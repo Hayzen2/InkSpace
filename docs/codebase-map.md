@@ -58,7 +58,7 @@ specs/                    Feature specifications, plans and verification logs
 | Tests | `__tests__/` next to the code; browser specs in `frontend/tests/` |
 | A new feature | Its own folder in `features/`. Start flat, and add folders as it grows. |
 
-Imports go from the top of this list down: `app` → `features` → `session` → `persistence` → `editor`. `services/` may use `persistence/` and `editor/`, and `shared/` imports from no other area, except types and limits of the project format from `editor/document/`. The rules are in [CLAUDE.md](../CLAUDE.md#code-organization).
+Imports go from the top of this list down: `app` → `features` → `session` → `persistence` → `editor`. `services/` may use `persistence/` and `editor/`, and `shared/` imports from no other area, except types and limits of `editor/`. The rules are in [CLAUDE.md](../CLAUDE.md#code-organization).
 
 ## Where to start
 
