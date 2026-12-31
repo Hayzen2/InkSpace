@@ -1,0 +1,25 @@
+{
+  "env": {
+    "harness": 1,
+    "run": "2",
+    "browser": "chromium",
+    "when": "2026-12-31T08:29:41.819Z",
+    "platform": "win32 10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1260P",
+    "cores": 16,
+    "totalMemGiB": 15.62,
+    "freeMemGiBAtWrite": 1.08
+  },
+  "workload": {
+    "name": "WG-B1-4096x4096",
+    "width": 2048,
+    "height": 2048,
+    "layers": 4,
+    "fillBelow": true
+  },
+  "mode": "timing",
+  "flag": "off",
+  "operationMs": 165.29999999701977,
+  "longestGapMs": 89,
+  "encodeMs": 170.6000000089407
+}

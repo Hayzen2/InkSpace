@@ -198,20 +198,47 @@ test.describe('resizing', () => {
     await openArtwork(p, { ...picture, width: 2000, height: 1500 })
     await p.keyboard.press('r')
     await title(p, 'Actual size').first().click()
-    // The top left corner of the canvas goes out of sight.
     await title(p, 'hand').click()
-    const from = await middleOf(p)
-    for (let i = 0; i < 3; i++) {
-      await p.mouse.move(from.x + 200, from.y + 200)
-      await p.mouse.down()
-      await p.mouse.move(from.x - 100, from.y - 100, { steps: 3 })
-      await p.mouse.up()
+    const pan = async (by: number) => {
+      const from = await middleOf(p)
+      for (let i = 0; i < 3; i++)
+        await dragTo(
+          p,
+          { x: from.x - by / 2, y: from.y - by / 2 },
+          { x: from.x + by / 2, y: from.y + by / 2 },
+        )
     }
-    const before = await matrixOf(p)
+    const zoomAndAngle = (await matrixOf(p)).slice(0, 4)
+    const isCentred = async (width: number, height: number) => {
+      await hasSize(p, width, height)
+      const middle = await documentAt(p, await middleOf(p))
+      expect(gap(middle, { x: width / 2, y: height / 2 })).toBeLessThan(1)
+      expect((await matrixOf(p)).slice(0, 4)).toEqual(zoomAndAngle)
+    }
+    // The top left corner of the canvas goes out of sight.
+    await pan(-300)
     await resize(p, 100, 100, 'Top left')
-    const middle = await documentAt(p, await middleOf(p))
-    expect(gap(middle, { x: 50, y: 50 })).toBeLessThan(1)
-    expect((await matrixOf(p)).slice(0, 4)).toEqual(before.slice(0, 4))
+    await isCentred(100, 100)
+    await title(p, 'Undo').click()
+    await hasSize(p, 2000, 1500)
+    await pan(-300)
+    await title(p, 'Redo').click()
+    await isCentred(100, 100)
+
+    await title(p, 'Undo').click()
+    await hasSize(p, 2000, 1500)
+    await pan(-300)
+    await viewport(p).focus()
+    await startCropping(p)
+    await typeFrame(p, [0, 0, 90, 110])
+    await cropButton(p).click()
+    await isCentred(90, 110)
+
+    // Undo of growing can remove everything that is in sight.
+    await resize(p, 2000, 1500, 'Top left')
+    await pan(-300)
+    await title(p, 'Undo').click()
+    await isCentred(90, 110)
   })
 
   test('new area shows the present background', async ({ page: p }) => {
@@ -1118,4 +1145,160 @@ test.describe('cropping', () => {
         await p.keyboard.press('Escape')
       }
     })
+})
+
+test('strokes, crops, resizes, property and layer changes undo in order', async ({
+  page: p,
+}) => {
+  await openArtwork(p, scene)
+  const look = async () => {
+    const [width, height, picture] = [
+      await canvas(p).getAttribute('width'),
+      await canvas(p).getAttribute('height'),
+      await pixels(p),
+    ]
+    return { size: `${width} × ${height}`, picture }
+  }
+  const setDpi = async (dpi: string) => {
+    await menu(p, 'Canvas properties')
+    await p.getByRole('combobox', { name: 'Resolution' }).click()
+    await p.getByRole('option', { name: dpi, exact: true }).click()
+    await button(p, 'Apply').click()
+  }
+  const setBackground = async (name: string) => {
+    await menu(p, 'Canvas properties')
+    await button(dialog(p, 'Canvas properties'), name).click()
+    await button(p, 'Apply').click()
+  }
+  const dpiOf = async () => {
+    await menu(p, 'Canvas properties')
+    const text = await p
+      .getByRole('combobox', { name: 'Resolution' })
+      .innerText()
+    await p.keyboard.press('Escape')
+    return text
+  }
+  const steps: [string, () => Promise<unknown>][] = [
+    ['stroke', () => draw(p, 0.3)],
+    [
+      'crop',
+      async () => {
+        await viewport(p).focus()
+        await startCropping(p)
+        await typeFrame(p, [31, 17, 101, 77])
+        await cropButton(p).click()
+        await hasSize(p, 101, 77)
+      },
+    ],
+    ['DPI', () => setDpi('300 DPI')],
+    [
+      'stroke',
+      async () => {
+        // Adding a layer is no step, so it stays through undo and redo.
+        await title(p, 'Add layer').click()
+        await draw(p, 0.6)
+      },
+    ],
+    ['background', () => setBackground('White')],
+    ['resize', () => resize(p, 140, 90, 'Top left')],
+    ['stroke', () => draw(p, 0.8)],
+  ]
+  const states = [{ ...(await look()), dpi: await dpiOf() }]
+  for (const [, act] of steps) {
+    await act()
+    states.push({ ...(await look()), dpi: await dpiOf() })
+  }
+  expect(states.map(({ size }) => size)).toEqual([
+    ...Array(2).fill('160 × 120'),
+    ...Array(4).fill('101 × 77'),
+    ...Array(2).fill('140 × 90'),
+  ])
+  expect(new Set(states.map(({ picture }) => picture)).size).toBe(7)
+
+  // Undo of a stroke reads a PNG, and WebKit rounds translucent colors in it. So WebKit
+  // is compared only over steps that keep their pixels as they are.
+  const webkit = test.info().project.name === 'webkit'
+  const matches = async (index: number, step: string) => {
+    const { size, picture, dpi } = states[index]
+    const [width, height] = size.split(' × ').map(Number)
+    await hasSize(p, width, height)
+    expect(await dpiOf(), step).toBe(dpi)
+    if (!webkit) expect(await pixels(p), step).toBe(picture)
+  }
+  for (let i = steps.length; i > 0; i--) {
+    const [step] = steps[i - 1]
+    const held = await pixels(p)
+    await title(p, 'Undo').click()
+    await matches(i - 1, `undo of ${step}`)
+    await title(p, 'Redo').click()
+    await matches(i, `redo of ${step}`)
+    if (step !== 'stroke') expect(await pixels(p), step).toBe(held)
+    await title(p, 'Undo').click()
+    await matches(i - 1, `second undo of ${step}`)
+  }
+  await expect(title(p, 'Undo')).toBeDisabled()
+  await expect(p.getByRole('button', { name: /^Visibility / })).toHaveCount(2)
+  for (const [i, [step]] of steps.entries()) {
+    await title(p, 'Redo').click()
+    await matches(i + 1, `redo of ${step} in order`)
+  }
+  await expect(title(p, 'Redo')).toBeDisabled()
+})
+
+test('a layer duplicated between undo and redo loses no pixel', async ({
+  page: p,
+}) => {
+  await openArtwork(p, scene)
+  await resize(p, 71, 53)
+  await title(p, 'Undo').click()
+  await hasSize(p, 160, 120)
+  await title(p, 'Duplicate layer').click()
+  const whole = await pixels(p)
+  await title(p, 'Redo').click()
+  await hasSize(p, 71, 53)
+  const cut = await pixels(p)
+  for (let round = 0; round < 3; round++) {
+    await title(p, 'Undo').click()
+    await hasSize(p, 160, 120)
+    expect(await pixels(p)).toBe(whole)
+    await title(p, 'Redo').click()
+    await hasSize(p, 71, 53)
+    expect(await pixels(p)).toBe(cut)
+  }
+})
+
+// A crop keeps only what lies in the area that a layer counts as painted. A pixel beside
+// that area would be missing after undo.
+test('outside its painted area a layer is transparent', async ({ page: p }) => {
+  test.slow()
+  await openArtwork(p, { width: 700, height: 500, background: 'transparent' })
+  await title(p, 'Brushes').click()
+  await p.getByText('Brush settings').click()
+  const middle = await middleOf(p)
+  for (const [size, hardness, spacing] of [
+    [1, 100, 18],
+    [2, 0, 5],
+    [7, 100, 18],
+    [24, 50, 18],
+    [61, 99, 160],
+    [180, 0, 18],
+    [300, 100, 18],
+  ]) {
+    await p.getByRole('slider', { name: 'Size' }).fill(String(size))
+    await p.getByRole('slider', { name: 'hardness' }).fill(String(hardness))
+    await p.getByRole('slider', { name: 'spacing' }).fill(String(spacing))
+    // Uneven positions, so the edges of the tip fall between pixels.
+    await p.mouse.move(middle.x - 40.3, middle.y - 31.7)
+    await p.mouse.down()
+    await p.mouse.move(middle.x + 22.6, middle.y + 9.2, { steps: 4 })
+    await p.mouse.move(middle.x - 8.4, middle.y + 44.1, { steps: 3 })
+    await p.mouse.up()
+    const painted = await pixels(p)
+    await resize(p, 1, 1, 'Top left')
+    await title(p, 'Undo').click()
+    await hasSize(p, 700, 500)
+    expect(await pixels(p), `${size} px, hardness ${hardness}`).toBe(painted)
+    await title(p, 'Undo').click()
+    await expect(title(p, 'Undo')).toBeDisabled()
+  }
 })

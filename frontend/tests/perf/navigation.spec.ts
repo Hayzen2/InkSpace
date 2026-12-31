@@ -402,8 +402,97 @@ test.describe('changing the canvas size', () => {
           ...change,
           ...next,
         })
+        // An earlier build opened a copy instead, which has no steps.
+        if (await title(page, 'Undo').isDisabled()) return
+        for (const [step, press, shown] of [
+          ['undo', 'button[title=Undo]', workload],
+          ['redo', 'button[title=Redo]', size],
+        ] as const) {
+          const { width, height } = shown
+          record(`${id}-${step}`, browserName, {
+            workload: { name: `${id}-${step}`, ...workload },
+            mode: 'timing',
+            flag: 'off',
+            ...(await timeUntil(page, press, { size: { width, height } })),
+          })
+        }
       })
     }
+})
+
+// What a change of the DPI or the background makes the browser do.
+test.describe('changing properties', () => {
+  for (const name of NAVIGATED)
+    test(`${name}-P1`, async ({ page, browserName }) => {
+      test.setTimeout(5 * 60000)
+      const id = `${name}-P1`
+      const workload = WORKLOADS[name]
+      guardHost(id, browserName, docBytes(workload) + layerBytes(workload))
+      await counters(page, 'counting')
+      await openQuietly(page, workload)
+      await title(page, 'Toggle inspector').click()
+      await expect(page.locator('.navigator-map')).toBeVisible()
+      const settled = () =>
+        page.evaluate(
+          () =>
+            new Promise<Record<string, number>>((done) =>
+              setTimeout(() => {
+                const { perfCounts } = window as unknown as {
+                  perfCounts: Record<string, number>
+                }
+                done({ ...perfCounts })
+              }, 600),
+            ),
+        )
+      const work = async (act: () => Promise<unknown>) => {
+        const before = await settled()
+        await act()
+        const after = await settled()
+        return Object.fromEntries(
+          ['compositedPixels', 'encodes', 'writes'].map((key) => [
+            key,
+            after[key] - before[key],
+          ]),
+        )
+      }
+      const apply = async (choose: () => Promise<unknown>) => {
+        await menu(page, 'Canvas properties')
+        await choose()
+        await button(page, 'Apply').click()
+        await expect(dialog(page, 'Canvas properties')).toHaveCount(0)
+      }
+      const dpi = async () => {
+        await page.getByRole('combobox', { name: 'Resolution' }).click()
+        await page.getByRole('option', { name: '300 DPI' }).click()
+      }
+      const background = () => button(page, 'Transparent').click()
+      const nothing = { compositedPixels: 0, encodes: 0, writes: 0 }
+      // The canvas is drawn again, with every layer, and the navigator gets one picture.
+      const redraw = {
+        ...nothing,
+        compositedPixels: workload.layers * workload.width * workload.height,
+        encodes: 1,
+      }
+      const undo = () => title(page, 'Undo').click()
+      const redo = () => title(page, 'Redo').click()
+      const measured = {
+        dpi: await work(() => apply(dpi)),
+        undoDpi: await work(undo),
+        redoDpi: await work(redo),
+        background: await work(() => apply(background)),
+        undoBackground: await work(undo),
+        redoBackground: await work(redo),
+      }
+      record(id, browserName, { workload: { name: id, ...workload }, measured })
+      expect(measured).toEqual({
+        dpi: nothing,
+        undoDpi: nothing,
+        redoDpi: nothing,
+        background: redraw,
+        undoBackground: { ...redraw, compositedPixels: expect.any(Number) },
+        redoBackground: redraw,
+      })
+    })
 })
 
 test.describe('undoing a stroke', () => {

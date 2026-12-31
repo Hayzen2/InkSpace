@@ -472,3 +472,208 @@ Decisions and deviations:
 - Firefox and WebKit report the mouse in whole pixels of the screen. A dragged edge can therefore be one document pixel beside the aim of the test. The test allows this for the dragged edge only, and compares the crop exactly with the frame that is shown.
 
 **C5 passed.**
+
+## T16 — Complete coverage and measurements (checkpoint C6, 2026-12-31)
+
+### New tests
+
+| Test | Result |
+|---|---|
+| `strokes, crops, resizes, property and layer changes undo in order` | Each step is compared with what the browser showed before it |
+| `a layer duplicated between undo and redo loses no pixel` | |
+| `outside its painted area a layer is transparent` | Seven brush tips from 1 to 300 px, at positions between pixels |
+| `a canvas that would be completely outside is centred …` | Now for resize, crop, undo and redo |
+| All four in three browsers | 12 passed |
+| The three new specs with the Rust brush in three browsers | 318 passed. The status bar said "Rust / WASM" in all three |
+
+Can the test of the painted area fail? With an area that was too small by 1 px on each side it still passed, because the area has a safety edge. With 3 px it failed. The source was restored afterwards.
+
+### Every criterion has a test
+
+Short names: `nav` = `tests/navigation.spec.ts`, `bounds` = `tests/canvas-bounds.spec.ts`, `props` = `tests/canvas-properties.spec.ts`. Unit tests are named by their file without `.test.ts`.
+
+| Criterion | Tests |
+|---|---|
+| AC-01 | `view-transform`: maps to the screen and back within 0.000001 px |
+| AC-02 | `nav`: elements in the sheet are where the mapping says, at pixel ratio 1, 1.5 and 2 · a colored pixel is found in the screenshot at the mapped place |
+| AC-03 | `nav`: a dot is under the pointer after every kind of view change · the first press after a change uses the new view before it is painted. Both brushes |
+| AC-04 | `nav`: the eyedropper reads the color under the pointer |
+| AC-05 | `nav`: moving the pointer reads no layout. `drawing-engine.strokes`: takes positions from the given mapping only |
+| AC-06 | `nav`: the wheel keeps the point under the pointer, also at the limits. `view-transform`: adds up 200 small zoom steps without loss |
+| AC-07 | `two-finger-gesture`: a slow pinch ends where a fast one does · the point under the middle stays there · turning the fingers changes nothing |
+| AC-08 | `view-transform`: zooms 10 percent for 100 px, by lines and pages, and at most by 1.25. `nav`: Ctrl and wheel zoom the canvas, not the page |
+| AC-09 | `view-transform`: fits at 0, 45 and 90 degrees … · zooms in from a fit of 3 percent without a jump, and not out. `nav`: fit goes below 5 percent, and from there only zooming in works |
+| AC-10 | `nav`: fit, actual size and reset |
+| AC-11 | `view-transform`: turns in the shown direction in all four mirror states · 24 turns of 15 degrees and two mirrorings return the view · keeps the angle above -180 up to 180. `nav`: buttons and R turn in the shown direction · a typed angle outside the range is brought into it |
+| AC-12 | `view-transform`: mirrors the screen at 30 degrees. `nav`: M and Shift+M mirror the screen at 30 degrees |
+| AC-13 | `nav`: each document keeps its own view |
+| AC-14 | `nav`: 200 view changes leave artwork, steps, storage and export unchanged |
+| AC-15 | `nav`: resizing the window keeps the point in the middle · moving the inspector to the other side keeps strokes under the pointer |
+| AC-16 | `nav`: Space, the middle button and the hand tool pan by the pointer's way · releasing Space during a pan does not end it · the middle button starts no scrolling |
+| AC-17 | `nav`: the tests of *keys and focus* · buttons and R … · M and Shift+M … · Space, the middle button and view keys wait for the end of a stroke. `bounds`: Escape cancels cropping first · Crop is off for the whole canvas (Enter). `key-target`, `arrow-pan` |
+| AC-18 | `nav`: *two fingers*, *panning*, a stylus ends two-finger navigation …. `bounds`: navigation works and drawing … do not · two fingers during a frame change …. `studio`: the earlier rows |
+| AC-19 | `nav`: the Zoom tool zooms at the selected point |
+| AC-20 | `nav`: the outline has the corners of the viewport in every view · outline and canvas change in the same frame |
+| AC-21 | `nav`: selecting a point centres it, dragging moves the view, both stop at the edge · pressing inside the outline does not jump |
+| AC-22 | `nav`: view changes make no preview, one stroke makes one |
+| AC-23 | `nav`: arrow keys move the view · the inspector passes axe |
+| AC-24 | `drawing-engine.bounds`: changes all layers, also hidden and locked ones, and keeps their properties. `bounds`: a changed size is saved, opened again and exported |
+| AC-25 | `canvas-resize`: anchors all nine positions. `drawing-engine.bounds`: equals the expected picture for grown, shrunk and mixed bounds. `bounds`: every anchor keeps the artwork where it says |
+| AC-26 | `canvas-resize`: growing and shrinking by the same amount cancel out. `canvas-bounds`: the reverse of the reverse is the same |
+| AC-27 | `drawing-engine.bounds-failures`: leaves no trace, whichever canvas cannot be made · whichever copy fails · when a canvas lost its content; for change, undo and redo |
+| AC-28 | `drawing-engine.bounds`: does nothing for unchanged bounds |
+| AC-29 | `drawing-engine.bounds`: refuses invalid bounds before any work · is refused while drawing, opening and restoring |
+| AC-30 | `bounds`: a changed size is saved, opened again and exported |
+| AC-31 | `bounds`: the tests of *the resize dialog* · a refused resize keeps its values and works after closing a document |
+| AC-32 | `bounds`: each handle crops exactly the chosen pixels in a turned and mirrored view · typing, dragging the frame and arrow keys set it · left, top, width and height can be typed at 360 px. `crop-frame`: edges stay whole, inside and at least 1 px apart |
+| AC-33 | `bounds`: Crop is off for the whole canvas · Escape cancels cropping first · opening a dialog, showing another document, leaving the studio · replacing the document ends cropping |
+| AC-34 | `bounds`: navigation works and drawing, eyedropper, undo and redo do not |
+| AC-35 | `bounds`: says what is removed and until when it can come back · says what is added and removed · a refused crop keeps its frame |
+| AC-36 | `bounds`: strokes, crops, resizes, property and layer changes undo in order. `drawing-engine.bounds`: undoes and redoes strokes, bounds and property changes in order |
+| AC-37 | `drawing-engine.bounds`: a random sequence equals the reference model |
+| AC-38 | `bounds`: undo and redo of a cut change no byte. `drawing-engine.bounds`: stays exact over 50 rounds. The comparison of T02 |
+| AC-39 | `bounds`: a layer duplicated between undo and redo loses no pixel. `drawing-engine.bounds`: a duplicate made between undo and redo keeps all pixels |
+| AC-40 | `drawing-engine.bounds`: the thirteenth step, a new step, deleting, merging and closing release cut pixels. `canvas-bounds`: keeps nothing when only growing |
+| AC-41 | `drawing-engine.bounds`: the highest counted bytes are the calculated ones · the calculated bytes hold beside another document too. `memory-budget`: the rows of *memory of a change of the canvas* |
+| AC-42 | `bounds`: a refused resize … works after closing a document · a refused undo says whether closing documents helps. `drawing-engine.bounds`: redo stays after a refused or failed change |
+| AC-43 | `step-text`: names every kind of step. `bounds`: the history names the steps |
+| AC-44 | `bounds`: the kept artwork stays in place on the screen. `view-transform`: keeps every kept pixel in place after a bounds change |
+| AC-45 | `nav`: the status bar names a turned view and resets it without moving other controls |
+| AC-46 | `bounds`: fits every width and passes axe (light, dark) · the resize dialog at 360 and 1280 px. `props`: works by keyboard and passes axe. `nav`: the inspector passes axe |
+| AC-47, AC-48 | The measurements below |
+| AC-49 | The full run below, with the test changes listed in this log |
+| AC-50 | `props`: changing the DPI keeps pixels and shows the new print size · a wrong DPI is explained and Apply is off. `canvas-dimensions`: gives the print size and the error for each limit. `drawing-engine.properties`: every layer keeps its canvas, version and encoded PNG |
+| AC-51 | `props`: DPI and background survive saving, reopening, duplicating and a project file · a copy saved instead of the changed project keeps DPI and background · the exported PNG holds the changed DPI |
+| AC-52 | `props`: the background shows on canvas, navigator, library picture and export. `bounds`: new area shows the present background |
+| AC-53 | `drawing-engine.properties`: changes DPI without a redraw, preview, encode or raster · changes the background with one redraw and one preview · does nothing for equal values, also with another letter case · is refused while drawing, opening and restoring |
+| AC-54 | `drawing-engine.properties`: undo returns to a resolution outside the range of the field · title and cloud link are not touched by undo. `props`: undo and redo return both · a document with 5000 DPI keeps it … |
+| AC-55 | `props`: works by keyboard and passes axe at 360 and 1280 px · Apply without a difference is off and saves nothing · a wrong DPI is explained …. `drawing-engine.properties`: one change of both values is one step |
+| AC-56 | `bounds`: outside its painted area a layer is transparent, with both brushes. `document-state.painted`. `drawing-engine.bounds`: a random sequence equals the reference model, which checks the areas after every step |
+| AC-57 | `drawing-engine.bounds`: growing eight layers and undoing it fits the same budget · every accepted random change can be undone at once |
+| AC-58 | `drawing-engine.bounds`: a copy with pixels in the added area makes undo need more |
+| AC-59 | `drawing-engine.bounds-failures`: goes back from every exchange without a new canvas · a listener that throws leaves a complete change and tells the others |
+| AC-60 | `drawing-engine.bounds-failures`: work that is due sees only whole documents. `bounds`: a change during a running save is stored completely by the next one |
+| AC-61 | `nav`: the tests of *with touch drawing ignored* |
+| AC-62 | `two-finger-gesture`: fingers that start 0, 1 and 23 px apart … · from 3 percent … · 10,000 random gestures …. `nav`: a third finger is ignored · a cancelled finger and lost capture end the gesture · resizing the window ends the gesture · a pinch from a fitted 3 percent keeps to 5 …. `bounds`: two fingers during a frame change … |
+| AC-63 | `nav`: Space and Enter press a focused button · Space held on a button … · arrow keys pan with the focus on the canvas, and stay with sliders … · the canvas can be reached with Tab and shows its focus |
+| AC-64 | `crop-frame`: every point around a frame has one target · with the lock, corners keep … · the locked ratio does not drift over 100 changes. `bounds`: a frame of 1 px can be moved and enlarged with a finger |
+| AC-65 | `bounds`: a canvas that would be completely outside is centred with the same zoom and angle, for resize, crop, undo and redo. `view-transform`: sees whether any part of a turned canvas is visible |
+| AC-66 | `bounds`: the studio works after 1 and 25 exchanged canvases · stopping the app leaves no canvas and nothing that reacts. `renderer.display`: after 25 exchanges one canvas is left … |
+| AC-67 | `tests/perf/canvas-bounds-memory.spec.ts`; results below |
+| AC-68 | `memory-refusal`. `bounds`: a refused undo says whether closing documents helps |
+| AC-69 | `memory-budget`: growing 8 layers from 2048 to 4096 needs 720 … · an area widened after growing counts at the next check · layers marked as a whole …. `drawing-engine.bounds`: a brush that fails while writing marks the whole layer until its pixels are back |
+
+### Counted work (NFR-01, NFR-05, NFR-13)
+
+Three browsers, exact:
+
+| Action | Composited pixels | Encodes | Writes |
+|---|---|---|---|
+| V1 to V5 on W1, W2, WA | 0 | 0 | 0 |
+| DPI, its undo and redo on W1, W2, WA | 0 | 0 | 0 |
+| Background, its undo and redo on W1, W2, WA | One full redraw (layers × pixels) | 1, the picture of the navigator | 0 |
+
+### Memory over 50 rounds of crop and undo (NFR-07, AC-67)
+
+2560 × 1440 with 4 layers, cropped to 2048 × 1152.
+
+| | Chromium | Firefox | WebKit |
+|---|---|---|---|
+| Counted bytes after opening | 74.22 MiB | 74.22 MiB | 74.22 MiB |
+| After each crop, always the same value | 64.09 MiB | 64.09 MiB | 64.09 MiB |
+| Highest, measured = calculated | 134.41 MiB | 134.41 MiB | 134.41 MiB |
+| Memory of the browser processes, median of rounds 11–20 → last 10 | 191 → 188 MiB | see below | 1112 → 1032 MiB |
+| Verdict | pass | pass, after 200 rounds | pass |
+
+### Pictures
+
+58 pictures are compared; 26 changed on Windows. Each was looked at beside the old one. All sizes are the same.
+
+| Pictures | What changed |
+|---|---|
+| `workspace` at 360, 390, 430, 768, 1024, 1280, 1440, 1920; `1440-brushes`, `1440-colors`, `1440-layers`, `390-brushes`, `390-layers` | *Fit* no longer rounds the zoom, so the canvas has exactly 24 px around it. View controls below the navigator |
+| `1440-menu`, `390-menu`, `1440-documents-menu`, `390-documents-menu` | *Crop canvas* and *Canvas properties* |
+| `1440-export` | The canvas behind the dialog |
+| `1440-preferences`, `390-preferences` | "Two fingers still zoom and move the canvas." |
+| `390-close-unsaved`, `390-colors`, `390-documents`, `390-export`, `390-leave-unsaved`, `390-save-conflict` | The status bar lost 4 px at each side, to make room for the state of the view |
+
+`1440-preferences` now also shows the footer of the library behind the dialog. This is not a change of this feature: the build before it shows the same footer. The stored picture was older, and the test accepts so small a difference.
+
+23 of these pictures changed on Linux, where text looks different: not `390-close-unsaved`, `390-export` and `390-leave-unsaved`, whose change stays inside the tolerance there. They were made in the image that `ci.yml` names, from a clean copy with `npm ci` and a new build. Each was looked at.
+
+### Speed
+
+Old and new build in turns, one worker. The raw results are in `perf/final-before`, `final-after` and `final-pairs`. The first five rounds were noisy, because other programs left little memory. Every result there that was worse than the rule allows, or in doubt, was measured again in alternating pairs. *N* is the noise limit of the reference (NFR-04).
+
+**Moving the view** (NFR-04, NFR-12): **met.**
+
+| | Chromium | Firefox | WebKit |
+|---|---|---|---|
+| V1 and V2, median and p95, old → new | 16.7 and 16.8 → the same, W1, W2, WA | 11.1 and 11.1 → the same; 8 pairs on W1 and W2 | 8 pairs on W1 and W2. Largest change: wheel on W1, p95 25.5 → 30 ms (+18 %, *N* 49 %). Wheel on W2: 32.5 → 27.5 |
+| V3, V4 and V5, highest median p95 (limit 33.4) | 16.8 | 22.2 | 29 |
+
+- *Noisy rounds of Firefox and WebKit:* the navigator on W2 had a p95 of 44 ms in Firefox, and two fingers on W2 had 34 ms in WebKit. So V1 to V5 were repeated five times in both, on W1, W2 and WA, with enough free memory. The table shows these.
+- *Single rounds:* Firefox never needed more than 22.2 ms. WebKit had one round of 145 ms (two fingers, W1), while the other four had 25 to 29.
+
+**Changing the canvas size** (NFR-06, first rule): *Resize copy* of the old build against the resize in place, from the button to the first frame.
+
+| Workload | Chromium | Firefox | WebKit |
+|---|---|---|---|
+| W1 → 1024 × 640 | 34 → 34 ms | 23 → 23 | 40 → 44.5 (+11 %, *N* 33 %), 10 pairs |
+| W1 → 1600 × 1000 | 37 → 51 (+38 %, *N* 40 %) | 33 → 23 | 47 → 45, 10 pairs |
+| W2 → 2048 × 1152 | 64 → 85 (+34 %, *N* 110 %), 8 pairs | **45 → 66.5 (+48 %, *N* 63 %)**, 8 pairs | 156 → 170 (+9 %, *N* 31 %) |
+| W2 → 3200 × 1800 | 99 → 118 (+19 %, *N* 103 %), 8 pairs | 88.5 → 100 (+13 %, *N* 22 %), 8 pairs | 335 → 294 |
+| WA → 1984 × 2806 | 158 → 173 (+9 %), 4 and 2 rounds | **111 → 177 (+60 %, *N* 20 %), 3 pairs: not met** | 587 → 476, 3 and 4 rounds |
+| WA → 2896 × 4096 | 225 → 227, 2 and 1 rounds | skipped | 752 → 656, 1 and 3 rounds |
+| WM → 2480 × 3508 | 164 → 160 | 123 → 162 (+32 %), 2 and 2 rounds: **over the limit, few rounds** | 457 → 528 (+16 %, *N* 24 %), 3 and 4 rounds |
+| WG → 4096 × 4096 | 189 → 194, 3 and 2 rounds | skipped | 647 → 608, 1 and 4 rounds |
+| WL, information | 173 → 253, 2 and 2 rounds | skipped | – → 995, 1 round |
+| WX, information | – → 466, 1 round | skipped | skipped |
+
+Undo and redo take 0.4 to 1.34 times as long as the change. The limit is 2 (NFR-06, second rule): **met** wherever it could be measured.
+
+**The first rule of NFR-06 is not met in Firefox when a large canvas shrinks.** Some other cells pass only because the reference scatters a lot. Resizes that cut pixels are probably slower in Chromium too, by about 20 ms on W2.
+
+- *Cause:* Firefox needs about 0.5 ms for each MiB of memory that is touched for the first time. In a probe, keeping the cut pixels took about 38 ms, and releasing the old layers at once about 14 ms. The old *Resize copy* did neither: it could not be undone, and it left the first document open.
+- The copy of one layer is faster than before (15 → 11 ms in the probe).
+- *What was considered:* faster copying, releasing later, or keeping the whole old layers. None reaches the limit without breaking the rules for memory (FR-MEM).
+
+### Memory of the browser in Firefox
+
+50 rounds were not enough to judge, so the test made 200, as NFR-07 says. The counted bytes had one value in all of them. The memory of the processes rises and falls between 462 and 1,457 MiB. After about 120 rounds it was at 462 MiB, less than after the first round (518). So nothing is lost, but Firefox gives the memory of released canvases back late.
+
+### Skipped by the memory guard
+
+The guard was never loosened. It asks for twice the needed memory to be free. Repeated attempts over the day found 0.3 to 4 GiB free.
+
+| Workload | Memory it needs | Must be free | Not measured |
+|---|---|---|---|
+| WA → 1984 × 2806 | 0.74 GiB | 1.5 GiB | Some of five rounds; three pairs in Firefox |
+| WM | 0.78 GiB | 1.6 GiB | Three of five rounds in Firefox, one or two in WebKit |
+| WG | 0.94 GiB | 1.9 GiB | Firefox. Some rounds elsewhere |
+| WA → 2896 × 4096 | 1.07 GiB | 2.1 GiB | Firefox. Some rounds elsewhere |
+| WL | 1.23 GiB | 2.5 GiB | Firefox, and the old build in WebKit |
+| WX | 1.84 GiB | 3.7 GiB | Firefox, WebKit, and the old build in Chromium |
+
+They would have shown the times of changes with large documents. That these changes are *correct* does not depend on them: counted bytes, refusals and pixels are tested with small budgets.
+
+### Full suites
+
+| Run | Result |
+|---|---|
+| Chromium in the image of CI, clean copy, `npm ci`, new build | 517 passed |
+| Chromium, Firefox and WebKit on Windows | 1,519 passed, 2 skipped (accessibility scan of the new canvas dialog, Chromium only), 2 failed |
+| The two failures, both in Firefox: `canvas` "the whole flow works from the keyboard" and `foundation` "readiness degraded …" | They ran within five tests of each other, and in both the page or its storage gave no answer for over 5 s. Repeated ten times each: 20 passed |
+| `compat` with the build of T01, three browsers | 6 passed |
+| `earlier-builds` with the build of T01 | Does not apply: 3 failed |
+| `earlier-builds` with `dae1373`, three browsers | 3 passed |
+| This build and that of T01 with one database, a trial test in three browsers | 3 passed |
+
+`earlier-builds` tests how projects move out of the store that versions before the present database used. The build of T01 uses the present database already, so there is nothing to move, and the test stops there. The plan was wrong to name it. Instead the test ran with `dae1373`, a build it was written for, and a trial test showed that a canvas that this build resized opens in the build of T01 with the same size and pixels. This feature changes no file in `persistence/`.
+
+### Result
+
+All criteria are met, with these exceptions, which need a decision at C6:
+
+1. **AC-48:** shrinking a large canvas in Firefox takes longer than NFR-06 allows.
+2. **AC-47, AC-48:** the workloads that the memory guard skipped.
