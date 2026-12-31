@@ -12,16 +12,21 @@ export class MemoryRefusal extends Error {
 }
 
 export function refusalText(
-  { live, peak, budget }: CapacityEstimate,
+  estimate: CapacityEstimate,
   open: number,
   title?: string,
 ) {
+  return `${needed(title === undefined ? 'This' : quotedTitle(title), estimate)} ${closeSome(open)}`
+}
+
+const closeSome = (open: number) =>
+  open === 1
+    ? '1 document is open. Close it and try again.'
+    : `${open} documents are open. Close one or more and try again.`
+
+function needed(what: string, { live, peak, budget }: CapacityEstimate) {
   const free = Math.max(0, budget - live)
-  return `${title === undefined ? 'This' : quotedTitle(title)} needs about ${toMiB(peak - live)} MiB of canvas memory, and ${free ? toMiB(free) : 0} MiB are free. ${
-    open === 1
-      ? '1 document is open. Close it and try again.'
-      : `${open} documents are open. Close one or more and try again.`
-  }`
+  return `${what} needs about ${toMiB(peak - live)} MiB of canvas memory, and ${free ? toMiB(free) : 0} MiB are free.`
 }
 
 // Whether there is room once only `kept` bytes are in use.
@@ -49,6 +54,27 @@ export function explainRefusal(
   const { estimate } = error
   if (kept !== undefined && !wouldFit(estimate, kept)) return error
   return new MemoryRefusal(refusalText(estimate, open, title))
+}
+
+// Explains why undo or redo has no room. Its step waits, because nothing is thrown away to
+// make some. Removing layers is no advice, because it would end the steps.
+export function explainStepRefusal(
+  error: unknown,
+  step: string,
+  { open, closable, kept }: Required<OpenDocuments>,
+) {
+  if (!(error instanceof RasterBudgetError)) return error
+  const { estimate } = error
+  const facts = `${needed(step, estimate)} Nothing was changed.`
+  if (closable && wouldFit(estimate, kept))
+    return new MemoryRefusal(`${facts} ${closeSome(open)}`)
+  return new Error(
+    `${facts} ${
+      closable
+        ? 'Closing other documents would not be enough.'
+        : 'No other document is open that could be closed.'
+    } Drawing, saving and exporting still work.`,
+  )
 }
 
 export const closingHelps = (error: unknown) => error instanceof MemoryRefusal

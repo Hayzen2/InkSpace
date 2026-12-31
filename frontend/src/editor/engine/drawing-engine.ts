@@ -73,7 +73,12 @@ import {
   type Integrity,
 } from './engine-document'
 import { commitBounds, prepareBounds } from './bounds-change'
-import type { BoundsAction, BoundsStep, Properties } from './edit-history'
+import type {
+  BoundsAction,
+  BoundsStep,
+  EditStep,
+  Properties,
+} from './edit-history'
 
 export { BUSY_MESSAGE, type Integrity }
 
@@ -422,10 +427,8 @@ export class DrawingEngine {
         inflight.push(raster)
         const image = layer.png ? await this.decode(layer.png) : null
         if (this.isStale(generation)) return this.staleResult()
-        // Only a resized copy may hold layers of another size than its canvas.
         if (
           image &&
-          !options.growth &&
           (image.width !== data.width || image.height !== data.height)
         )
           throw new Error(UNDECODABLE_LAYER)
@@ -558,13 +561,19 @@ export class DrawingEngine {
   // The steps that undo can take back, the oldest first.
   steps(): StepInfo[] {
     if (!this.active) return []
-    const { history, content } = this.active
-    return history.entries.map((step) => {
-      if (step.kind === 'properties') return { kind: step.kind, ...step.after }
-      if (step.kind === 'bounds') return { kind: step.action, to: step.to }
-      const layer = content.layers.find((l) => l.id === step.layerId)
-      return { kind: step.kind, layer: layer?.name }
-    })
+    return this.active.history.entries.map((step) => this.describe(step))
+  }
+  // What undo or redo would do next.
+  nextStep(way: 'undo' | 'redo'): StepInfo | null {
+    const history = this.active?.history
+    const step = way === 'undo' ? history?.nextUndo() : history?.nextRedo()
+    return step ? this.describe(step) : null
+  }
+  private describe(step: EditStep): StepInfo {
+    if (step.kind === 'properties') return { kind: step.kind, ...step.after }
+    if (step.kind === 'bounds') return { kind: step.action, to: step.to }
+    const layer = this.shown.content.layers.find((l) => l.id === step.layerId)
+    return { kind: step.kind, layer: layer?.name }
   }
 
   preview(id?: string, width?: number): string | undefined {

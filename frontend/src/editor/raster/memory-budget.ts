@@ -12,7 +12,6 @@ export const RASTER_BUDGET_CEILING = 1024 * MiB
 export type DocSize = { width: number; height: number; layers: number }
 export type CapacityRequest =
   | { kind: 'open' | 'new'; next: DocSize }
-  | { kind: 'resize'; current: DocSize; next: DocSize }
   | { kind: 'grow' | 'restore' | 'export'; current: DocSize }
   | BoundsRequest
 
@@ -112,14 +111,6 @@ function requirements(request: CapacityRequest) {
       // One layer-sized buffer to spare: the decoded image, when opening.
       const steady = steadyBytes(request.next)
       return { steady, added: steady + layerBytes(request.next) }
-    }
-    case 'resize': {
-      // Each current layer is also read back once to encode it.
-      const steady = steadyBytes(request.next)
-      return {
-        steady,
-        added: layerBytes(request.current) + steady + layerBytes(request.next),
-      }
     }
     case 'grow': {
       const added = layerBytes(request.current)

@@ -36,6 +36,7 @@ import {
 import { answerInTime } from '../session/saving/storage-answer'
 import type { Properties } from '../editor/engine/edit-history'
 import { CLOSED_MESSAGE } from '../editor/engine/engine-document'
+import type { Rect } from '../editor/geometry'
 import Modal from '../shared/Modal.vue'
 import { quotedTitle } from '../shared/shown-title'
 import ExportArtwork from './dialogs/ExportArtwork.vue'
@@ -204,6 +205,11 @@ function changeProperties(change: Properties) {
     activeDialog.value = ''
 }
 
+function resizeCanvas(bounds: Rect) {
+  if (changeDocument((engine) => engine.changeBounds(bounds, 'resize')))
+    activeDialog.value = ''
+}
+
 function saveLocally() {
   const document = dialogDocument.value
   if (document?.editor.closed) notify(CLOSED_MESSAGE)
@@ -319,7 +325,7 @@ function signOut() {
     <ResizeCanvasForm
       v-else-if="activeDialog === 'Resize canvas' && dialogDocument"
       :meta="dialogDocument.meta"
-      @submit="(...size) => documents.openResizedCopy(dialogDocument!, ...size)"
+      @submit="resizeCanvas"
     />
     <StudioMenu
       v-else-if="activeDialog === 'Studio menu'"

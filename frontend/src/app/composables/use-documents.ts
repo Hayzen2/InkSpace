@@ -5,10 +5,7 @@ import {
   type DrawingDocument,
   type NewCanvasRequest,
 } from '../../editor/document/drawing-document'
-import {
-  CLOSED_MESSAGE,
-  type EngineDocument,
-} from '../../editor/engine/engine-document'
+import { type EngineDocument } from '../../editor/engine/engine-document'
 import type { useLibrary } from '../../features/library/composables/use-library'
 import {
   readProject,
@@ -116,12 +113,10 @@ export function useDocuments(
     options: {
       growth?: boolean
       replaced?: WorkspaceDocument
-      // The open document it was made of.
-      source?: WorkspaceDocument
       mayShow?: () => void
     } = {},
   ) {
-    const { growth, replaced, source, mayShow } = options
+    const { growth, replaced, mayShow } = options
     studio()?.finish()
     await fitting(
       data.title,
@@ -138,7 +133,7 @@ export function useDocuments(
           current,
           { growth, replaces: !!replaced },
         ),
-      { growth, needed: replaced ?? source },
+      { growth, needed: replaced },
     )
   }
 
@@ -227,42 +222,6 @@ export function useDocuments(
       background: '#ffffff',
     }).done
     if (outcome.kind === 'failed') notify(outcome.error)
-  }
-
-  function openResizedCopy(
-    document: WorkspaceDocument,
-    title: string,
-    width: number,
-    height: number,
-  ) {
-    void openRequests.run(async (current) => {
-      const ready = await readyEngine(current)
-      if (!ready) return
-      if (!workspace.has(document)) throw new Error(CLOSED_MESSAGE)
-      const { editor, meta } = document
-      // Refuse before the current layers are encoded.
-      const layers = editor.content.layers.length
-      await fitting(
-        title,
-        () =>
-          ready.checkCapacity({
-            kind: 'resize',
-            current: { width: meta.width, height: meta.height, layers },
-            next: { width, height, layers },
-          }),
-        { growth: true, needed: document },
-      )
-      if (!current()) return
-      const copy = {
-        ...editor.serialize(),
-        id: crypto.randomUUID(),
-        cloudId: undefined,
-        title,
-        width,
-        height,
-      }
-      await open(copy, null, current, { growth: true, source: document })
-    })
   }
 
   // Reads a stored project. Can be cancelled when storage is slow to answer.
@@ -388,7 +347,6 @@ export function useDocuments(
     activate,
     create,
     startDrawing,
-    openResizedCopy,
     openItem,
     openNewerVersion,
     cancelNewerVersion,

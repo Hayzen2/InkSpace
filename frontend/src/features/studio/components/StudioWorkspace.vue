@@ -31,7 +31,6 @@ import {
   cloudStatus,
   documentMeta,
   engine,
-  notify,
   revision,
   saveStatus,
   sessionChanges,
@@ -44,6 +43,7 @@ import { useCanvasInput } from '../composables/use-canvas-input'
 import { useCanvasView } from '../composables/use-canvas-view'
 import { useKeyboardShortcuts } from '../composables/use-keyboard-shortcuts'
 import { viewText } from '../domain/view-text'
+import { moveThroughHistory } from '../move-through-history'
 import { startEngine, stopEngine } from '../start-engine'
 import { useToolSettings } from '../stores/tool-settings-store'
 
@@ -180,13 +180,13 @@ defineExpose({
       <button
         title="Undo"
         :disabled="!history.canUndo"
-        @click="engine?.undo().catch(notify)"
+        @click="moveThroughHistory('undo')"
       >
         <Undo2 /></button
       ><button
         title="Redo"
         :disabled="!history.canRedo"
-        @click="engine?.redo().catch(notify)"
+        @click="moveThroughHistory('redo')"
       >
         <Redo2 />
       </button>

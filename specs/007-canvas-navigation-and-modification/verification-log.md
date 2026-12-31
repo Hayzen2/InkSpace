@@ -420,3 +420,25 @@ Decisions and deviations:
 - `shared/canvas-dimensions.ts` needs the largest side of a canvas from `editor/`. The codebase map said that `shared/` imports from no other area. It now allows types and limits of `editor/`, instead of a second copy of the limit.
 - The pictures of the navigator and the library are JPEG when the background is opaque, so their colour may differ by 1 of 255. The canvas and the exported PNG are compared exactly.
 - A minimum of 44 px for controls holds up to 720 px and on touch screens, as in the rest of the app.
+
+## T14 — Resize dialog (2026-12-31)
+
+| Check | Result |
+|---|---|
+| New unit tests before the change | Anchors, ratio, refusal texts, view and memory of a document failed; the functions did not exist |
+| `npm test`, type check, build, ESLint, Prettier | pass, 975 tests |
+| `canvas-bounds`, `engine`, `workspace`, `workspace-storage`, `project-files`, `project-storage`, `controls` in Firefox and WebKit | 316 tests pass, after the change of `workspace.spec.ts` below |
+| Full suite on Chromium | All pass but the 11 pictures that wait for new baselines (T16) |
+| Undo and redo of a cut in the browser | 0 differing bytes after 1, 12 and 50 rounds in three browsers, for opaque, translucent and transparent pixels |
+| 25 exchanged canvases, with switching, reopening, library and restart | Always one canvas in the page, and drawing, eyedropper and zoom work on it |
+| Stopping the app | No canvas in the page, all canvases have size 0, and later input causes no error |
+| Look of the dialog at 1280, 390 and 360 px, light and dark | As designed |
+
+The commit was built once more from the staged files alone; its bundle has the same names, which hold a hash of the content, as the one that was tested.
+
+Changes of tests beyond the exact words of spec §11.2, each reported before it was made:
+
+- `workspace.spec.ts` "the values of a refused resize stay in the form": resizing in place needs less memory than the earlier copy, so 1200 × 800 now fits and nothing is refused. The test asks for 1400 × 1000. What it checks is unchanged.
+- `session/test-support/project-session.ts` and `app/test-support/open-studio.ts` pass the change on, as the app does. No test in them changed.
+
+Decision: `move-through-history.ts` is at the root of the studio feature. It connects the engine, the session and the texts of the steps, and is used by the buttons and the keys.

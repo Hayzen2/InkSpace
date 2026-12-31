@@ -512,14 +512,14 @@ test.describe('with little memory', () => {
     await isSaved(p)
     await switchTo(p, 'A')
     await menu(p, 'Resize canvas')
-    await p.getByLabel('Width (px)').fill('1200')
-    await p.getByLabel('Height (px)').fill('800')
-    await button(p, 'Resize copy').click()
+    await p.getByLabel('Width (px)').fill('1400')
+    await p.getByLabel('Height (px)').fill('1000')
+    await button(p, 'Resize canvas').click()
     await expect(p.getByRole('dialog').getByRole('alert')).toHaveText(
       /needs about \d+ MiB .* 2 documents are open/,
     )
-    await expect(p.getByLabel('Width (px)')).toHaveValue('1200')
-    await expect(p.getByLabel('Height (px)')).toHaveValue('800')
+    await expect(p.getByLabel('Width (px)')).toHaveValue('1400')
+    await expect(p.getByLabel('Height (px)')).toHaveValue('1000')
     expect(await names(p)).toEqual(['A', 'Second'])
   })
 
@@ -565,7 +565,7 @@ test.describe('with little memory', () => {
 })
 
 for (const problem of ['failing', 'silent', 'refused'] as const)
-  test(`a ${problem} save does not hold up a resized copy`, async ({
+  test(`a ${problem} save does not hold up resizing`, async ({
     page: p,
     context,
   }) => {
@@ -579,10 +579,10 @@ for (const problem of ['failing', 'silent', 'refused'] as const)
     await menu(p, 'Resize canvas')
     await p.getByLabel('Width (px)').fill('90')
     await p.getByLabel('Height (px)').fill('70')
-    await button(p, 'Resize copy').click()
+    await button(p, 'Resize canvas').click()
     await expect.poll(() => size(p)).toEqual([90, 70])
     await expect(p.getByRole('dialog')).toHaveCount(0)
-    expect(await names(p)).toHaveLength(2)
+    expect(await names(p)).toHaveLength(1)
   })
 function deleteElsewhere(tool: Page, id: string) {
   return tool.evaluate(

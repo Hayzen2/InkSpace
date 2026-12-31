@@ -55,7 +55,7 @@ export interface OpenSteps {
 export type OpenOutcome = 'opened' | 'stale' | 'cancelled'
 
 // Checks after every await that the request is still current. `growth` is for new
-// and resized canvases, whose memory was checked before they were built.
+// canvases, whose memory was checked before they were built.
 export async function openInEditor(
   steps: OpenSteps,
   data: DrawingDocument,

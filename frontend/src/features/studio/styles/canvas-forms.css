@@ -78,3 +78,73 @@
     height: 12px;
   }
 }
+.canvas-form .place {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 20px;
+  align-items: end;
+}
+.canvas-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.anchors > div {
+  display: grid;
+  grid-template-columns: repeat(3, var(--control));
+  gap: 2px;
+  margin-top: 6px;
+}
+.canvas-form .anchors label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: var(--control);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+}
+.anchors label:has(:checked) {
+  background: var(--selected);
+  color: var(--selection-text);
+}
+.anchors label:has(:focus-visible) {
+  outline: var(--ring);
+  outline-offset: 2px;
+  z-index: 1;
+}
+.canvas-form .anchors input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.canvas-overlap {
+  width: 100%;
+  height: 116px;
+  padding: 8px;
+  background: var(--stage);
+  border-radius: var(--radius);
+  stroke-width: 1.5;
+}
+.canvas-overlap rect {
+  vector-effect: non-scaling-stroke;
+}
+.canvas-overlap .now {
+  fill: var(--panel);
+  stroke: var(--muted);
+}
+.canvas-overlap .next {
+  fill: color-mix(in srgb, var(--accent) 14%, transparent);
+  stroke: var(--accent);
+}
+.canvas-form .change {
+  /* Room for the longest text, so the dialog keeps its size. */
+  min-height: 7.5em;
+  font-size: 13px;
+}

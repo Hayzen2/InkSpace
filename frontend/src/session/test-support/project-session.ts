@@ -149,8 +149,8 @@ export async function openWorkspace(
       void pictures.push([seen, preview]),
     report: (error: unknown) => reported.push(error),
   }
-  t.engine.onDocumentChange = (_change, editor) =>
-    workspace.byEditor(editor)?.changed()
+  t.engine.onDocumentChange = (change, editor) =>
+    workspace.byEditor(editor)?.changed(change)
   t.engine.onSessionChange = (change, editor) => {
     if (change === 'integrity' && editor?.integrity === 'suspect')
       workspace.byEditor(editor)?.markDamaged()

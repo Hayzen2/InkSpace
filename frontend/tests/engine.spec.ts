@@ -339,7 +339,7 @@ test.describe('memory budget', () => {
     await button(p, 'Resize canvas').click()
     await p.getByLabel('Width (px)').fill('4096')
     await p.getByLabel('Height (px)').fill('4096')
-    await button(p, 'Resize copy').click()
+    await button(p, 'Resize canvas').click()
     await expect(
       p.getByText(/^This needs about \d+ MiB of canvas memory/),
     ).toBeVisible()

@@ -39,8 +39,7 @@ export function decodeImage(url: string): Promise<DecodedImage> {
   })
 }
 
-// After a canvas resize, the image can be smaller or larger than the raster. It
-// is then drawn at the top left.
+// The image must have the size of the raster, or the PNG would not match its pixels.
 export function drawLayerImage(
   raster: RasterSurface,
   image: DecodedImage | null,
@@ -54,9 +53,5 @@ export function drawLayerImage(
   ctx.clearRect(0, 0, raster.width, raster.height)
   if (image) ctx.drawImage(image, 0, 0)
   ctx.restore()
-  // The PNG only matches the raster when their sizes are equal.
-  if (!image) markLayerEncoded(raster, '')
-  else if (image.width === raster.width && image.height === raster.height)
-    markLayerEncoded(raster, png)
-  else markLayerChanged(raster)
+  markLayerEncoded(raster, image ? png : '')
 }

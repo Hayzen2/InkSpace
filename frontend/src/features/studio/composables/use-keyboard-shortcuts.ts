@@ -1,14 +1,10 @@
 import type { Ref } from 'vue'
-import {
-  activeDialog,
-  busy,
-  engine,
-  notify,
-} from '../../../session/studio-session'
+import { activeDialog, busy } from '../../../session/studio-session'
 import type { useCanvasInput } from './use-canvas-input'
 import { ROTATION_STEP, type CanvasView } from './use-canvas-view'
 import { arrowShare } from '../domain/arrow-pan'
 import { keyTarget } from '../domain/key-target'
+import { moveThroughHistory } from '../move-through-history'
 import { useToolSettings, type Tool } from '../stores/tool-settings-store'
 
 const toolKeys: Record<string, Tool> = {
@@ -33,8 +29,7 @@ export function useKeyboardShortcuts(
     event.preventDefault()
     if (key === 's') return exportFile()
     const redo = key === 'y' || event.shiftKey
-    const restored = redo ? engine.value!.redo() : engine.value!.undo()
-    void restored.catch(notify)
+    void moveThroughHistory(redo ? 'redo' : 'undo')
   }
 
   function down(event: KeyboardEvent) {

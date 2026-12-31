@@ -69,6 +69,11 @@ export class EditHistory {
     return this.all.reduce((sum, step) => sum + (cutOf(step)?.count ?? 0), 0)
   }
 
+  // Bytes of the cut pixels.
+  keptBytes(): number {
+    return this.all.reduce((sum, step) => sum + (cutOf(step)?.bytes ?? 0), 0)
+  }
+
   add(step: EditStep) {
     const dropped = this.undone
     this.undone = []

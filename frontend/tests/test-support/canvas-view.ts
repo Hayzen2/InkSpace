@@ -110,7 +110,9 @@ export async function openArtwork(p: Page, artwork: Artwork) {
           context.fillStyle = css
           context.fillRect(x, y, w, h)
         }
-        return canvas.toDataURL('image/png')
+        const png = canvas.toDataURL('image/png')
+        canvas.width = 0
+        return png
       }),
     { width, height, layers },
   )

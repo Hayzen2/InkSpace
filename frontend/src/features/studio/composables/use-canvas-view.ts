@@ -3,6 +3,7 @@ import type { Point, Size } from '../../../editor/geometry'
 import {
   fitView,
   invert,
+  isCanvasVisible,
   mapPoint,
   mirrorAt,
   shownAngle,
@@ -86,6 +87,19 @@ export function useCanvasView(
     firstShown()
   }
   watch(activeDocument, fitOnce, { flush: 'sync' })
+  // A crop can leave a canvas far away from the part that the user looked at.
+  watch(
+    () => [activeDocument.value, activeDocument.value?.meta] as const,
+    ([document, meta], [before, earlier]) => {
+      const isResized =
+        meta?.width !== earlier?.width || meta?.height !== earlier?.height
+      if (!document || document !== before || !isResized || !matrix.value)
+        return
+      if (!isCanvasVisible(document.view, document.meta, size.value))
+        change((view) => ({ ...view, ...CENTRE }))
+    },
+    { flush: 'sync' },
+  )
 
   const observer = new ResizeObserver(([entry]) => {
     const { width, height } = entry.contentRect

@@ -135,9 +135,12 @@ describe('capacity estimates', () => {
     })
     expect(f.estimate({ kind: 'open', next }).peak).toBe(18_000_000)
     expect(f.estimate({ kind: 'new', next }).peak).toBe(2 * bc + 3 * b + b)
-    expect(f.estimate({ kind: 'resize', current, next }).peak).toBe(
-      2 * bc + bc + 3 * b + b,
-    )
+    // All layers and the display are new, beside what is kept.
+    const bounds = { kind: 'bounds', layers: 1, current, next } as const
+    expect(f.estimate({ ...bounds, cut: 40, otherDisplay: 0 })).toMatchObject({
+      peak: 2 * bc + 2 * b + 40,
+      steady: 2 * b + 40,
+    })
     expect(f.estimate({ kind: 'grow', current }).peak).toBe(3 * bc)
     expect(f.estimate({ kind: 'restore', current }).peak).toBe(4 * bc)
     expect(f.estimate({ kind: 'export', current }).peak).toBe(3 * bc)
