@@ -21,7 +21,7 @@ describe('DrawingEngine undo and redo', () => {
     const undo = t.engine.undo()
     expect(stateOf(t.engine)).toBe('restoring')
     // The entry stays in history until the restore commits.
-    expect(t.engine.strokes()).toHaveLength(1)
+    expect(t.engine.steps()).toHaveLength(1)
     await t.decoder.drain()
     await undo
     expect(stateOf(t.engine)).toBe('idle')
@@ -45,7 +45,7 @@ describe('DrawingEngine undo and redo', () => {
     await expect(undo).rejects.toThrow('Could not decode')
     expect(stateOf(t.engine)).toBe('idle')
     expect(pixels(t, 0)).toBe(drawn)
-    expect(t.engine.strokes()).toHaveLength(1)
+    expect(t.engine.steps()).toHaveLength(1)
     expect(t.engine.canUndo()).toBe(true)
     expect(t.rasters.live).toBe(1)
   })
@@ -60,7 +60,7 @@ describe('DrawingEngine undo and redo', () => {
     t.decoder.resolve(0)
     await expect(undo).rejects.toBeInstanceOf(RasterAllocationError)
     expect(pixels(t, 0)).toBe(drawn)
-    expect(t.engine.strokes()).toHaveLength(1)
+    expect(t.engine.steps()).toHaveLength(1)
     expect(t.rasters.live).toBe(1)
   })
 
@@ -115,6 +115,6 @@ describe('DrawingEngine undo and redo', () => {
     expect(t.decoder.pending).toBe(1)
     await t.decoder.drain()
     await first
-    expect(t.engine.strokes()).toHaveLength(1)
+    expect(t.engine.steps()).toHaveLength(1)
   })
 })

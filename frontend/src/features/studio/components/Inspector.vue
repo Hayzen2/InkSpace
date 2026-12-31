@@ -13,6 +13,7 @@ import type { CanvasView } from '../composables/use-canvas-view'
 import CanvasNavigator from './CanvasNavigator.vue'
 import ColorPanel from './panels/ColorPanel.vue'
 import LayerPanel from './panels/LayerPanel.vue'
+import { stepText } from '../domain/step-text'
 import ViewControls from './ViewControls.vue'
 
 type PanelName = 'Brushes' | 'Colors' | 'Layers' | 'History'
@@ -35,10 +36,10 @@ const preview = computed(() => {
   void sessionChanges.value
   return engine.value?.preview()
 })
-const strokes = computed(() => {
+const steps = computed(() => {
   void revision.value
   void sessionChanges.value
-  return engine.value?.strokes()
+  return (engine.value?.steps() ?? []).map(stepText)
 })
 
 function resize(width: number) {
@@ -89,11 +90,9 @@ function drag(event: PointerEvent) {
         v-else-if="panel === 'Layers'"
       /><ColorPanel v-else-if="panel === 'Colors'" />
       <template v-else
-        ><p>Last 12 strokes</p>
+        ><p>Last 12 steps</p>
         <ol>
-          <li v-for="(name, i) in strokes" :key="i">
-            {{ i + 1 }} · Stroke on {{ name }}
-          </li>
+          <li v-for="(text, i) in steps" :key="i">{{ i + 1 }} · {{ text }}</li>
         </ol></template
       >
       <details open class="navigator">

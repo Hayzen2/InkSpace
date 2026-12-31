@@ -351,3 +351,18 @@ The stroke workloads never worked in WebKit, with the old build either: the pres
 This shows what browsers do, not that the app is right. The proof for the app follows in T14.
 
 `attach` did not change. The guarantee of design §5.3 needed no larger change to the renderer: exchanging and going back only move canvases and references.
+
+## T11 — DPI and background as steps of the history (2026-12-31)
+
+The rename to `EditHistory` is a commit of its own; the 166 tests of the engine passed unchanged.
+
+| Check | Result |
+|---|---|
+| New unit tests before the change | 20 failed because the functions did not exist |
+| `npm test`, type check, build, ESLint, Prettier | pass, 924 tests |
+| `studio`, `engine` on Chromium | 32 passed |
+| Full suite on Chromium | 457 passed, 10 failed: only the known pictures of `visual.spec.ts` (8 layouts, *stored project states 390*, *several documents 390*), which get new baselines with T16 |
+
+The history panel says "Last 12 steps" and names each step. The tests of strokes and undo now expect steps with a kind, as listed in spec §11.2.
+
+Each stroke step remembers the painted area from before the stroke. Undo gives it back, and redo adds the area of the stroke, so a later crop keeps only what was painted.

@@ -173,7 +173,7 @@ describe('stroke regions', () => {
     t.engine.move(pen(5, 3))
     t.engine.move(pen(6, 4))
     t.engine.end()
-    expect(t.engine.strokes()).toHaveLength(1)
+    expect(t.engine.steps()).toHaveLength(1)
     expect(changes).toEqual([
       {
         kind: 'pixels',
@@ -195,7 +195,7 @@ describe('stroke regions', () => {
     t.engine.end()
     expect(alphaAt(t, 1, 6, 4)).toBe(255)
     expect(t.rasters.fake.created[0].data.every((v) => v === 0)).toBe(true)
-    expect(t.engine.strokes()).toEqual(['Layer 2'])
+    expect(t.engine.steps()).toEqual([{ kind: 'stroke', layer: 'Layer 2' }])
   })
 
   it('stamping leaves context state unchanged', async () => {
@@ -260,7 +260,7 @@ describe('Rust brush contract', () => {
     t.engine.end()
     expect(kernel).toHaveBeenCalledTimes(1)
     expect(alphaAt(t, 0, 6, 4)).toBe(255)
-    expect(t.engine.strokes()).toHaveLength(2)
+    expect(t.engine.steps()).toHaveLength(2)
   })
 
   it('commit failure aborts the stroke, restores the layer through a temporary raster and records no history', async () => {

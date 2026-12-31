@@ -63,6 +63,7 @@ import {
   type DocumentHost,
   type Integrity,
 } from './engine-document'
+import type { Properties } from './edit-history'
 
 export { BUSY_MESSAGE, type Integrity }
 
@@ -87,7 +88,13 @@ type Stroke = {
   last: BrushSample
   // Everything painted so far; null while the stroke painted nothing.
   region: Rect | null
+  // The painted area of the layer before the stroke.
+  paintedBefore: Rect | null
 }
+
+// One undo step, as the history panel names it.
+export type StepInfo =
+  { kind: 'stroke'; layer?: string } | ({ kind: 'properties' } & Properties)
 
 // A position in the window, as pointer events have it.
 type ClientPosition = { clientX: number; clientY: number }
@@ -530,11 +537,17 @@ export class DrawingEngine {
   canRedo() {
     return this._state === 'idle' && !!this.active?.history.canRedo
   }
-  strokes() {
+  // The steps that undo can take back, the oldest first.
+  steps(): StepInfo[] {
     if (!this.active) return []
     const { history, content } = this.active
-    return history.entries.map(
-      ({ layerId }) => content.layers.find((l) => l.id === layerId)?.name,
+    return history.entries.map((step) =>
+      step.kind === 'stroke'
+        ? {
+            kind: 'stroke',
+            layer: content.layers.find((l) => l.id === step.layerId)?.name,
+          }
+        : { kind: 'properties', ...step.after },
     )
   }
 
@@ -633,11 +646,15 @@ export class DrawingEngine {
     if (had) this.emitSession('history')
   }
 
-  private insertAboveActive(props: LayerProps, raster: RasterSurface) {
+  private insertAboveActive(
+    props: LayerProps,
+    raster: RasterSurface,
+    painted: Rect | null,
+  ) {
     const doc = this.document
     const index = doc.layers.findIndex((l) => l.id === doc.activeLayer.id) + 1
     const id = crypto.randomUUID()
-    const change = doc.insertLayer({ id, props, raster }, index)
+    const change = doc.insertLayer({ id, props, raster, painted }, index)
     doc.setActive(id)
     this.renderer.invalidate()
     this.emitDocument(change)
@@ -660,6 +677,7 @@ export class DrawingEngine {
         blend: 'source-over',
       },
       raster,
+      null,
     )
   }
 
@@ -680,6 +698,7 @@ export class DrawingEngine {
         blend: source.blend,
       },
       raster,
+      source.painted,
     )
   }
 
@@ -733,7 +752,11 @@ export class DrawingEngine {
       result.release()
       throw error
     }
-    const { old } = doc.replaceRaster(lower.id, result)
+    const painted =
+      lower.painted && top.painted
+        ? unionRect(lower.painted, top.painted)
+        : (lower.painted ?? top.painted)
+    const { old } = doc.replaceRaster(lower.id, result, { painted })
     doc.updateLayer(lower.id, { opacity: 1 })
     const { change, removed } = doc.removeLayer(top.id)
     doc.setActive(lower.id)
@@ -744,6 +767,50 @@ export class DrawingEngine {
     this.clearHistory()
     this.emitDocument(change)
     this.emitSession('active-layer')
+  }
+
+  // Changes the resolution or the color behind the layers, as one undo step. Returns
+  // false if both already have these values.
+  changeProperties(next: Properties): boolean {
+    this.allow('structural')
+    const document = this.shown
+    const { dpi, background } = document.content.meta
+    const change = document.content.updateMeta(next)
+    if (!change) return false
+    const before: Properties = {}
+    const after: Properties = {}
+    if (change.keys.includes('dpi')) {
+      before.dpi = dpi
+      after.dpi = next.dpi
+    }
+    if (change.keys.includes('background')) {
+      before.background = background
+      after.background = next.background
+    }
+    document.history.add({ kind: 'properties', before, after })
+    this.showProperties(document, change)
+    return true
+  }
+  private showProperties(
+    document: EngineDocument,
+    change: ReturnType<DocumentState['updateMeta']>,
+  ) {
+    if (change?.keys.includes('background')) this.renderer.backgroundChanged()
+    if (change) this.announceStep(document, change)
+  }
+
+  // The change is already complete, so a listener that fails must not make it look
+  // failed, or keep the others from hearing of it.
+  private announceStep(document: EngineDocument, change: DocumentChange) {
+    for (const tell of [
+      () => this.emitDocument(change, document),
+      () => this.emitSession('history', document),
+    ])
+      try {
+        tell()
+      } catch (error) {
+        console.error(error)
+      }
   }
 
   setRasterBrush(brush: RasterBrush | null) {
@@ -782,6 +849,7 @@ export class DrawingEngine {
       settings,
       last: point,
       region: null,
+      paintedBefore: layer.painted,
     }
     this.activeStroke = stroke
     this.setState('drawing')
@@ -819,9 +887,12 @@ export class DrawingEngine {
         (l) => l.id === stroke.layerId,
       )!
       document.history.add({
+        kind: 'stroke',
         layerId: layer.id,
         before: stroke.before,
         after: encodeLayer(layer.raster),
+        region: stroke.region,
+        paintedBefore: stroke.paintedBefore,
       })
       this.emitDocument({
         kind: 'pixels',
@@ -858,7 +929,8 @@ export class DrawingEngine {
         this.rasterBrush = null
         this.emitSession('brush-mode')
         if (!(error instanceof BrushComputeError)) {
-          // The layer may hold a partial write.
+          // The layer may hold a partial write, and nobody knows where.
+          doc.markPixels(layer.id, this.wholeCanvas())
           void this.abortStroke(stroke)
           return false
         }
@@ -880,7 +952,12 @@ export class DrawingEngine {
     let restored = false
     let failed = false
     try {
-      restored = await this.restore(document, stroke.layerId, stroke.before)
+      restored = await this.restore(
+        document,
+        stroke.layerId,
+        stroke.before,
+        () => stroke.paintedBefore,
+      )
     } catch {
       failed = true
     }
@@ -894,11 +971,12 @@ export class DrawingEngine {
 
   // Puts earlier pixels back on a layer. They are drawn into a new raster first,
   // so a failure leaves the layer as it was. Returns false when a newer operation
-  // took over.
+  // took over. `painted` gives the painted area that belongs to these pixels.
   private async restore(
     document: EngineDocument,
     layerId: string,
     png: string,
+    painted: (present: Rect | null) => Rect | null,
   ): Promise<boolean> {
     const doc = document.content
     const generation = ++this.generation
@@ -926,7 +1004,11 @@ export class DrawingEngine {
       this.setState('idle')
       throw error
     }
-    const { old } = doc.replaceRaster(layerId, temp, { restore: true })
+    const layer = doc.layers.find((l) => l.id === layerId)!
+    const { old } = doc.replaceRaster(layerId, temp, {
+      restore: true,
+      painted: painted(layer.painted),
+    })
     old.release()
     this.setState('idle')
     this.renderer.invalidate()
@@ -936,21 +1018,37 @@ export class DrawingEngine {
   async undo() {
     if (!this.allow('undo')) return
     const document = this.shown
-    const entry = document.history.nextUndo()
-    if (!entry) return
-    if (!(await this.restore(document, entry.layerId, entry.before))) return
-    document.history.confirmUndo()
-    this.emitRestored(document, entry.layerId)
+    const { history } = document
+    const step = history.nextUndo()
+    if (!step) return
+    if (step.kind === 'properties') {
+      const change = document.content.updateMeta(step.before)
+      history.confirmUndo()
+      return this.showProperties(document, change)
+    }
+    const { layerId, before, paintedBefore } = step
+    if (!(await this.restore(document, layerId, before, () => paintedBefore)))
+      return
+    history.confirmUndo()
+    this.emitRestored(document, layerId)
   }
 
   async redo() {
     if (!this.allow('undo')) return
     const document = this.shown
-    const entry = document.history.nextRedo()
-    if (!entry) return
-    if (!(await this.restore(document, entry.layerId, entry.after))) return
-    document.history.confirmRedo()
-    this.emitRestored(document, entry.layerId)
+    const { history } = document
+    const step = history.nextRedo()
+    if (!step) return
+    if (step.kind === 'properties') {
+      const change = document.content.updateMeta(step.after)
+      history.confirmRedo()
+      return this.showProperties(document, change)
+    }
+    const { layerId, after, region } = step
+    const painted = (present: Rect | null) => unionRect(present, region)
+    if (!(await this.restore(document, layerId, after, painted))) return
+    history.confirmRedo()
+    this.emitRestored(document, layerId)
   }
 
   private emitRestored(document: EngineDocument, layerId: string) {
