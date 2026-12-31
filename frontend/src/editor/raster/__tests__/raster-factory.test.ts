@@ -53,6 +53,22 @@ describe('raster factory accounting', () => {
     expect(() => a.canvas).toThrow('released')
   })
 
+  it('handing over ends the counting and keeps the pixels', () => {
+    const f = fakeRasterFactory()
+    const a = f.create(10, 10, 'display')
+    const { canvas } = a
+    let changes = 0
+    f.onChange = () => changes++
+    expect(a.handOver().canvas).toBe(canvas)
+    expect([f.live, f.liveBytes, changes]).toEqual([0, 0, 1])
+    expect(canvas.width).toBe(10)
+    // Whoever has it now frees it.
+    a.release()
+    expect([canvas.width, changes]).toEqual([10, 1])
+    expect(() => a.canvas).toThrow('released')
+    expect(() => a.handOver()).toThrow('released')
+  })
+
   it('fails the n-th allocation with the memory message and changes nothing', () => {
     const f = fakeRasterFactory({ failOn: 2 })
     f.create(4, 4)

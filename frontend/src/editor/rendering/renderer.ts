@@ -1,7 +1,15 @@
 import { clipRect, unionRect, type Rect, type Size } from '../geometry'
-import type { DocumentState } from '../document/document-state'
+import type {
+  Background,
+  DocumentState,
+  Layer,
+} from '../document/document-state'
 import { rasterBytes } from '../raster/memory-budget'
-import { freeCanvas, type RasterFactory } from '../raster/raster-factory'
+import {
+  freeCanvas,
+  type RasterFactory,
+  type RasterSurface,
+} from '../raster/raster-factory'
 import { compositeRegion } from './compositor'
 
 export interface FrameScheduler {
@@ -32,12 +40,20 @@ export interface RendererOptions {
 
 type Display = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }
 
+// A prepared display that is already on the screen, while the earlier one still exists.
+export interface Exchange {
+  // Shows the earlier display again. It needs no memory, so it cannot fail for lack of it.
+  goBack(): void
+  // Frees the earlier display.
+  finish(): void
+}
+
 const whole = ({ width, height }: Size): Rect => ({ x: 0, y: 0, width, height })
 
 // Draws the open document onto a canvas in the page. Changes mark an area as
 // dirty, and at most one scheduled frame redraws it. This is safe because every
-// blend mode depends only on the pixels at the same position. Nobody else
-// may keep the canvas.
+// blend mode depends only on the pixels at the same position. The canvas can be
+// exchanged, so nobody else may keep it.
 export class Renderer {
   private display: Display
   private doc: DocumentState | null = null
@@ -83,9 +99,22 @@ export class Renderer {
       canvas.height = height
     }
     this.options.factory.setDisplayBytes(rasterBytes(width, height))
-    // The checkerboard behind a transparent canvas is drawn by CSS.
-    canvas.classList.toggle('alpha-grid', doc.meta.background === 'transparent')
+    this.showBackground()
     this.draw(whole(doc.meta))
+  }
+
+  // The checkerboard behind a transparent canvas is drawn by CSS.
+  private showBackground(
+    { canvas }: Pick<Display, 'canvas'> = this.display,
+    background = this.doc!.meta.background,
+  ) {
+    canvas.classList.toggle('alpha-grid', background === 'transparent')
+  }
+
+  backgroundChanged() {
+    if (this.disposed || !this.doc) return
+    this.showBackground()
+    this.invalidate()
   }
 
   // Without a rectangle, the whole document is redrawn.
@@ -125,14 +154,18 @@ export class Renderer {
   }
 
   private draw(rect: Rect) {
-    const doc = this.doc!
+    const { layers, meta } = this.doc!
+    this.composite(this.display.ctx, layers, meta.background, rect)
+  }
+
+  private composite(
+    ctx: CanvasRenderingContext2D,
+    layers: readonly Layer[],
+    background: Background,
+    rect: Rect,
+  ) {
     const start = this.options.instrument ? performance.now() : 0
-    const drawn = compositeRegion(
-      this.display.ctx,
-      doc.layers,
-      doc.meta.background,
-      rect,
-    )
+    const drawn = compositeRegion(ctx, layers, background, rect)
     this.stats.frames++
     this.stats.compositedPixels += rect.width * rect.height * drawn
     if (this.options.instrument) {
@@ -141,6 +174,48 @@ export class Renderer {
         performance.clearMeasures(MEASURE)
         this.measures = 0
       }
+    }
+  }
+
+  // A second display with the complete picture, not on the screen yet. The caller
+  // releases it, unless an exchange with it was finished.
+  prepare(
+    size: Size,
+    layers: readonly Layer[],
+    background: Background,
+  ): RasterSurface {
+    const prepared = this.options.factory.create(
+      size.width,
+      size.height,
+      'display',
+    )
+    try {
+      this.showBackground(prepared, background)
+      this.composite(prepared.ctx, layers, background, whole(size))
+      return prepared
+    } catch (error) {
+      prepared.release()
+      throw error
+    }
+  }
+
+  swap(prepared: RasterSurface): Exchange {
+    const earlier = this.display
+    const next = { canvas: prepared.canvas, ctx: prepared.ctx }
+    earlier.canvas.replaceWith(next.canvas)
+    this.display = next
+    return {
+      goBack: () => {
+        next.canvas.replaceWith(earlier.canvas)
+        this.display = earlier
+      },
+      finish: () => {
+        // The new display was drawn from the present layers, so nothing is missing.
+        this.dropPending()
+        prepared.handOver()
+        this.options.factory.setDisplayBytes(prepared.bytes)
+        freeCanvas(earlier.canvas)
+      },
     }
   }
 

@@ -4,10 +4,13 @@ import { fakeRasterFactory } from '../../test-support/fake-rasters'
 import {
   asCanvas,
   asContainer,
+  asContext,
   canvasContainer,
   pixelCanvas,
+  type PixelCanvas,
 } from '../../test-support/pixel-canvas'
 import { manualScheduler } from '../../test-support/scheduling'
+import { compositeRegion } from '../compositor'
 import { Renderer, type RendererOptions } from '../renderer'
 
 const size = { width: 12, height: 9 }
@@ -95,6 +98,7 @@ describe('the display', () => {
     const shown = canvas.data.slice()
     const { length } = canvas.ctx.calls
     first.invalidate()
+    first.backgroundChanged()
     first.flush()
     first.dispose()
     scheduler.run()
@@ -114,5 +118,133 @@ describe('the display', () => {
     ctx.fillRect(3, 4, 1, 1)
     renderer.invalidate({ x: 3, y: 4, width: 1, height: 1 })
     expect([...renderer.pixel(3, 4)]).toEqual([0, 255, 0, 255])
+  })
+})
+
+describe('exchanging the display', () => {
+  const next = { width: 7, height: 5 }
+  function shown(background?: Background) {
+    const kit = setup()
+    const renderer = kit.start()
+    const document = documentOf(kit.factory, background)
+    renderer.attach(document)
+    // The same picture in another size.
+    const other = kit.factory.create(next.width, next.height)
+    other.ctx.fillStyle = '#2244ee'
+    other.ctx.fillRect(1, 1, 3, 2)
+    const layers = document.layers.map((layer) => ({ ...layer, raster: other }))
+    const prepare = () =>
+      renderer.prepare(next, layers, document.meta.background)
+    return { ...kit, renderer, document, layers, prepare }
+  }
+
+  it('prepares without touching the canvas on screen', () => {
+    const { container, prepare } = shown()
+    const [canvas] = container.children
+    const before = canvas.data.slice()
+    const { length } = canvas.ctx.calls
+    prepare()
+    expect(container.children).toEqual([canvas])
+    expect(canvas.ctx.calls).toHaveLength(length)
+    expect(canvas.data).toEqual(before)
+  })
+
+  it('the prepared picture equals a full drawing', () => {
+    const { layers, prepare } = shown()
+    const prepared = prepare().canvas as unknown as PixelCanvas
+    const expected = pixelCanvas(next.width, next.height)
+    compositeRegion(asContext(expected.ctx), layers, '#ffffff', {
+      x: 0,
+      y: 0,
+      ...next,
+    })
+    expect(prepared.data).toEqual(expected.data)
+  })
+
+  it('swapping and going back allocates nothing and shows the earlier canvas', () => {
+    const { factory, container, renderer, prepare } = shown()
+    const [canvas] = container.children
+    const before = canvas.data.slice()
+    const prepared = prepare()
+    const made = factory.fake.count()
+    const exchange = renderer.swap(prepared)
+    expect(container.children).toEqual([prepared.canvas])
+    exchange.goBack()
+    expect(container.children).toEqual([canvas])
+    expect(canvas.data).toEqual(before)
+    expect(factory.fake.count()).toBe(made)
+    prepared.release()
+    // Drawing goes on where it was.
+    expect([...renderer.pixel(3, 4)]).toEqual([0xcc, 0x22, 0x33, 255])
+  })
+
+  it('a waiting redraw is dropped by the swap, and kept by going back', () => {
+    const { container, scheduler, renderer, prepare } = shown()
+    renderer.invalidate()
+    renderer.swap(prepare()).goBack()
+    expect(scheduler.pending).toBe(1)
+    const prepared = prepare()
+    renderer.swap(prepared).finish()
+    expect(scheduler.pending).toBe(0)
+    const { length } = container.children[0].ctx.calls
+    scheduler.run()
+    expect(container.children[0].ctx.calls).toHaveLength(length)
+  })
+
+  it('the prepared display is counted until it is shown or released, never twice', () => {
+    const { factory, renderer, prepare } = shown()
+    const { live, liveBytes, displayBytes } = factory
+    const bytes = next.width * next.height * 4
+    prepare().release()
+    expect([factory.live, factory.liveBytes]).toEqual([live, liveBytes])
+    const prepared = prepare()
+    expect(factory.liveBytes).toBe(liveBytes + bytes)
+    expect(factory.displayBytes).toBe(displayBytes)
+    renderer.swap(prepared).finish()
+    expect([factory.live, factory.liveBytes]).toEqual([live, liveBytes])
+    expect(factory.displayBytes).toBe(bytes)
+    prepared.release()
+    expect([factory.live, factory.liveBytes]).toEqual([live, liveBytes])
+  })
+
+  it('a prepared display that cannot be drawn is released', () => {
+    const { factory, prepare, layers } = shown()
+    const { live } = factory
+    layers[0].raster.release()
+    expect(prepare).toThrow('released')
+    expect(factory.live).toBe(live - 1)
+  })
+
+  it('keeps the checkerboard', () => {
+    const { container, renderer, prepare } = shown('transparent')
+    renderer.swap(prepare()).finish()
+    expect(container.children[0].classList.contains('alpha-grid')).toBe(true)
+    const white = shown()
+    white.renderer.swap(white.prepare()).finish()
+    expect(white.container.children[0].classList.contains('alpha-grid')).toBe(
+      false,
+    )
+  })
+
+  it('after 25 exchanges one canvas is left, all others have no pixels, and documents are drawn on the present one', () => {
+    const { factory, container, renderer, document, prepare } = shown()
+    const earlier = new Set(container.children)
+    for (let i = 0; i < 25; i++) {
+      renderer.swap(prepare()).finish()
+      expect(container.children).toHaveLength(1)
+      earlier.add(container.children[0])
+    }
+    const [present] = container.children
+    earlier.delete(present)
+    expect(earlier.size).toBe(25)
+    for (const { width, height } of earlier)
+      expect([width, height]).toEqual([0, 0])
+    renderer.attach(document)
+    expect(container.children).toEqual([present])
+    expect([...renderer.pixel(3, 4)]).toEqual([0xcc, 0x22, 0x33, 255])
+    renderer.attach(null)
+    expect(factory.displayBytes).toBe(0)
+    renderer.attach(documentOf(factory, '#336699'))
+    expect([...renderer.pixel(0, 0)]).toEqual([0x33, 0x66, 0x99, 255])
   })
 })

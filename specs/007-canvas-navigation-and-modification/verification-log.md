@@ -331,3 +331,23 @@ The stroke workloads never worked in WebKit, with the old build either: the pres
 `npm test`: 893 passed. The full run on Chromium above includes this step and found one real difference: *engine start failure shows a message* simulates the failure for canvases inside the viewport, but the renderer asked for its context before it put the canvas there. It now puts the canvas in first and takes it out again if it cannot draw on it. The test did not change.
 
 `renderer.test.ts` and `engine-test-kit.ts` give the renderer a container instead of a canvas. The checks of the existing tests are the same.
+
+## T10, second step — Preparing and exchanging the display (2026-12-31)
+
+| Check | Result |
+|---|---|
+| New unit tests before the change | 8 for the exchange and 1 for handing over failed, because the functions did not exist |
+| `npm test`, type check, build, ESLint, Prettier | pass, 902 tests |
+| `engine` and `workspace` in three browsers | 168 passed |
+
+**Empty frames.** A throwaway page exchanged a canvas about every 25 ms for 6 seconds while the browser recorded what it showed. Every recorded frame was searched for the color behind the canvas. The same page with deliberate gaps shows that the search finds them.
+
+| Browser | Exchanges | Recorded frames | Empty frames | With gaps on purpose |
+|---|---|---|---|---|
+| Chromium | 247 | 175 | 0 | 9 of 174 |
+| Firefox | 247 | 174 | 0 | 19 of 173 |
+| WebKit | 195 | 176 | 0 | 18 of 174 |
+
+This shows what browsers do, not that the app is right. The proof for the app follows in T14.
+
+`attach` did not change. The guarantee of design §5.3 needed no larger change to the renderer: exchanging and going back only move canvases and references.
