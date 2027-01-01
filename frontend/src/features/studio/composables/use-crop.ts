@@ -22,7 +22,11 @@ const FAR = 10
 
 // Chooses a part of the canvas. The frame belongs to the shown document, and nothing is
 // changed until it is confirmed.
-export function useCrop(view: CanvasView, visible: () => boolean) {
+export function useCrop(
+  view: CanvasView,
+  visible: () => boolean,
+  dialogOpen: () => boolean,
+) {
   const frame = shallowRef<Rect | null>(null)
   // The sides at the moment the lock was turned on.
   const ratio = shallowRef<Size | null>(null)
@@ -125,6 +129,8 @@ export function useCrop(view: CanvasView, visible: () => boolean) {
   }
 
   watch([activeDialog, activeDocument, visible], cancel, { flush: 'sync' })
+  // Only when one opens: the menu starts cropping while it closes.
+  watch(dialogOpen, (open) => open && cancel(), { flush: 'sync' })
 
   return {
     frame: frame as Readonly<Ref<Rect | null>>,

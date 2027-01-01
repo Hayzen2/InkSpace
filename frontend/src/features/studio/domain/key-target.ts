@@ -13,3 +13,7 @@ export function keyTarget(
   )
   return writes || (target.closest('input') && !chooses) ? 'text' : 'control'
 }
+
+// Whether the focused element does something of its own with Enter.
+export const usesEnter = (target: EventTarget | null) =>
+  target instanceof Element && !!target.closest('button,summary,a')

@@ -4,7 +4,7 @@ import type { useCanvasInput } from './use-canvas-input'
 import { ROTATION_STEP, type CanvasView } from './use-canvas-view'
 import type { Crop } from './use-crop'
 import { arrowShare } from '../domain/arrow-pan'
-import { keyTarget } from '../domain/key-target'
+import { keyTarget, usesEnter } from '../domain/key-target'
 import { moveThroughHistory } from '../move-through-history'
 import { useToolSettings, type Tool } from '../stores/tool-settings-store'
 
@@ -66,8 +66,7 @@ export function useKeyboardShortcuts(
         if (!combined) crop.start()
         break
       case 'enter':
-        // A button that has the focus is pressed instead.
-        if (!(event.target instanceof HTMLButtonElement)) crop.confirm()
+        if (!combined && !usesEnter(event.target)) crop.confirm()
         break
       case 'f':
         // The crop bar would be hidden.
@@ -80,7 +79,7 @@ export function useKeyboardShortcuts(
         view.fit()
         break
       case '1':
-        view.actualSize()
+        if (!combined) view.actualSize()
         break
       case '+':
       case '=':

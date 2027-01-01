@@ -16,8 +16,9 @@ const edit = (side: keyof Rect, event: Event) =>
   props.crop.type(side, (event.target as HTMLInputElement).valueAsNumber)
 // An empty field, or a value that left the frame as it was, still shows the typed text.
 function showFrame(side: keyof Rect, event: Event) {
-  const input = event.target as HTMLInputElement
-  input.value = String(props.crop.frame.value![side])
+  const frame = props.crop.frame.value
+  // Cancelling removes the fields, and some browsers report a change even then.
+  if (frame) (event.target as HTMLInputElement).value = String(frame[side])
 }
 </script>
 

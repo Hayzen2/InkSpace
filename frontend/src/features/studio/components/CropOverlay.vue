@@ -4,6 +4,7 @@ import { shownAngle } from '../../../editor/viewport/view-transform'
 import { activeDocument } from '../../../session/studio-session'
 import type { CanvasView } from '../composables/use-canvas-view'
 import type { Crop } from '../composables/use-crop'
+import { UNDO_ENDS } from '../domain/canvas-resize'
 import { handlesOf, resizeCursor } from '../domain/crop-frame'
 
 const props = defineProps<{ crop: Crop; view: CanvasView; panning: boolean }>()
@@ -53,9 +54,10 @@ function key(event: KeyboardEvent) {
 
 // Arrow keys go on moving the frame after it was dragged.
 const takeFocus = () => frameElement.value?.focus({ preventScroll: true })
-// After a dialog has given the focus back.
+// After a dialog has given the focus back, and the bars hidden by canvas mode are shown.
 onMounted(async () => {
   await nextTick()
+  props.view.locate()
   // WebKit ignores the focus until the page is laid out without the dialog.
   frameElement.value?.getBoundingClientRect()
   takeFocus()
@@ -94,7 +96,6 @@ onMounted(async () => {
     </g>
   </svg>
   <p id="crop-hint" class="crop-hint">
-    Pixels outside the frame are removed. Undo brings them back while the step
-    is among the last 12 and this document stays open.
+    Pixels outside the frame are removed. {{ UNDO_ENDS }}
   </p>
 </template>

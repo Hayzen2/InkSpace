@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { keyTarget } from '../key-target'
+import { keyTarget, usesEnter } from '../key-target'
 
 // Just enough of an element to be found by simple selectors.
 class FakeElement {
@@ -57,4 +57,15 @@ it('sorts every kind of focused element', () => {
         each,
         kind,
       ])
+})
+
+it('leaves Enter to the elements that react to it', () => {
+  const summary = target(['summary'])
+  for (const each of [target(['button']), target(['a']), summary])
+    expect(usesEnter(each)).toBe(true)
+  // An icon inside a button.
+  expect(usesEnter(target(['svg'], summary as never))).toBe(true)
+  for (const each of [null, target(['body']), input('range')])
+    expect(usesEnter(each)).toBe(false)
+  expect(usesEnter(target(['[role=group]']))).toBe(false)
 })

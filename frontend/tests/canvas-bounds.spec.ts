@@ -5,6 +5,7 @@ import {
   gap,
   matrixOf,
   middleOf,
+  nextFrames,
   openArtwork,
   paintedSince,
   placeOf,
@@ -22,6 +23,7 @@ import {
   newCanvas,
   openProjects,
   switchTo,
+  unsavedQuestion,
 } from './test-support/open-documents'
 import {
   holdProjectChanges,
@@ -322,7 +324,7 @@ test.describe('the resize dialog', () => {
     await side(p, 'Width').fill('1200')
     await anchorAt(p, 'Left').check()
     await expect(change(p)).toContainText(
-      'Removes 80 px on the right. Undo brings them back while the step is among the last 12 and this document stays open.',
+      'Removes 80 px on the right. Undo brings them back for 12 steps, until you delete or merge a layer or close the document.',
     )
   })
 
@@ -1067,6 +1069,103 @@ test.describe('cropping', () => {
       await hasSize(p, 160, 120)
     })
 
+  test('a question about unsaved work ends cropping and keeps the keys away', async ({
+    page: p,
+    context,
+  }) => {
+    await openProjects(p, context, ['A'], { autosave: false })
+    await draw(p)
+    const before = await pixels(p)
+    await startCropping(p)
+    await field(p, 'Width').fill('3')
+    await closeTab(p, 'A')
+    await expect(unsavedQuestion(p, 'A')).toBeVisible()
+    await expect(frame(p)).toHaveCount(0)
+    const view = await matrixOf(p)
+    // The focus is on no button then, so a key could reach the studio.
+    await p.evaluate(() => (document.activeElement as HTMLElement).blur())
+    for (const key of ['r', 'm', '1', 'c', 'Enter']) await p.keyboard.press(key)
+    expect(await matrixOf(p)).toEqual(view)
+    await expect(frame(p)).toHaveCount(0)
+    expect(await pixels(p)).toBe(before)
+  })
+
+  test('Enter opens a section of the inspector and does not crop', async ({
+    page: p,
+  }) => {
+    await openArtwork(p, scene)
+    await startCropping(p)
+    await typeFrame(p, [40, 30, 80, 60])
+    const section = p.locator('summary').filter({ hasText: 'Navigator' })
+    const isOpen = () =>
+      section.evaluate((s) => (s.parentElement as HTMLDetailsElement).open)
+    const before = await isOpen()
+    await section.focus()
+    await p.keyboard.press('Enter')
+    await expect.poll(isOpen).toBe(!before)
+    await hasSize(p, 160, 120)
+    expect(await frameOf(p)).toEqual([40, 30, 80, 60])
+  })
+
+  test('the pointer shows the handle under it before the first press', async ({
+    page: p,
+  }) => {
+    await openArtwork(p, scene)
+    const cursorAt = async (point: Point) => {
+      const { x, y } = await placeOf(p, point)
+      await p.mouse.move(x, y)
+      return p
+        .locator('svg.crop')
+        .evaluate((element) => getComputedStyle(element).cursor)
+    }
+    const corner = { x: 160, y: 120 }
+    await p.keyboard.press('f')
+    await startCropping(p)
+    expect(await cursorAt(corner)).toBe('nwse-resize')
+    await p.keyboard.press('Escape')
+    // The bars come back and move the canvas after a press in canvas mode.
+    await p.keyboard.press('f')
+    const middle = await middleOf(p)
+    await p.mouse.click(middle.x, middle.y)
+    await startCropping(p)
+    await expect(title(p, 'Exit canvas mode')).toHaveCount(0)
+    expect(await cursorAt(corner)).toBe('nwse-resize')
+  })
+
+  test('Escape in a field with a new value only cancels', async ({
+    page: p,
+  }) => {
+    await openArtwork(p, scene)
+    await startCropping(p)
+    // Typed like a user: only then a browser reports the change as the field goes away.
+    await field(p, 'Width').click()
+    await p.keyboard.press('ControlOrMeta+a')
+    await p.keyboard.type('90')
+    await p.keyboard.press('Escape')
+    await expect(frame(p)).toHaveCount(0)
+    await nextFrames(p)
+    // Read once, because a message goes away by itself.
+    expect(await p.getByText(/null|undefined/).count()).toBe(0)
+    await hasSize(p, 160, 120)
+  })
+
+  test('deleting or merging a layer says that canvas changes cannot be undone', async ({
+    page: p,
+  }) => {
+    await openArtwork(p, { ...scene, layers: [{}, {}] })
+    const asked: string[] = []
+    p.on('dialog', (question) => {
+      asked.push(question.message())
+      void question.dismiss()
+    })
+    await title(p, 'Delete layer').click()
+    await title(p, 'Merge down').click()
+    expect(asked).toEqual([
+      'Delete this layer? This clears all undo steps, so resizing and cropping cannot be undone.',
+      'Merge down? This clears all undo steps, so resizing and cropping cannot be undone.',
+    ])
+  })
+
   test('replacing the document ends cropping', async ({ page: p, context }) => {
     const tool = await openProjects(p, context, ['One'])
     await viewport(p).focus()
@@ -1118,7 +1217,7 @@ test.describe('cropping', () => {
     await startCropping(p)
     await expect(
       p.getByText(
-        'Pixels outside the frame are removed. Undo brings them back while the step is among the last 12 and this document stays open.',
+        'Pixels outside the frame are removed. Undo brings them back for 12 steps, until you delete or merge a layer or close the document.',
       ),
     ).toBeVisible()
   })

@@ -65,7 +65,7 @@ function amounts(
 }
 
 export const UNDO_ENDS =
-  'Undo brings them back while the step is among the last 12 and this document stays open.'
+  'Undo brings them back for 12 steps, until you delete or merge a layer or close the document.'
 
 // What the change does to the edges of the canvas, in words.
 export function changeText(changes: SideChanges): string {

@@ -43,8 +43,9 @@ export function useCanvasView(
   })
   const inverse = computed(() => matrix.value && invert(matrix.value))
 
-  // Reads the layout, so it runs when a gesture starts and not for each movement. The
-  // viewport can move without changing its size, as when the inspector changes sides.
+  // Reads the layout, so it never runs for a movement of the pointer. The viewport can
+  // move without changing its size, as when the inspector changes sides, so gestures
+  // start with it.
   function locate() {
     const element = viewport.value
     if (!element) return
@@ -104,6 +105,7 @@ export function useCanvasView(
   const observer = new ResizeObserver(([entry]) => {
     const { width, height } = entry.contentRect
     size.value = { width, height }
+    locate()
     fitOnce()
   })
   onMounted(() => observer.observe(viewport.value!))

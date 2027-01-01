@@ -50,7 +50,7 @@ import { moveThroughHistory } from '../move-through-history'
 import { startEngine, stopEngine } from '../start-engine'
 import { useToolSettings } from '../stores/tool-settings-store'
 
-const props = defineProps<{ visible: boolean }>()
+const props = defineProps<{ visible: boolean; dialogOpen: boolean }>()
 const emit = defineEmits<{
   activate: [document: WorkspaceDocument]
   close: [document: WorkspaceDocument]
@@ -80,7 +80,11 @@ const view = useCanvasView(viewport, () => {
   // On narrow screens it would hide the new document.
   if (narrow.value) inspectorOpen.value = false
 })
-const crop = useCrop(view, () => props.visible)
+const crop = useCrop(
+  view,
+  () => props.visible,
+  () => props.dialogOpen,
+)
 const cropping = computed(() => !!crop.frame.value)
 const input = useCanvasInput(viewport, view, crop)
 const shortcuts = useKeyboardShortcuts(input, view, crop, canvasMode, () =>
@@ -150,7 +154,7 @@ function onKeydown(event: KeyboardEvent) {
   if (!props.visible) return
   if (event.key === 'Escape' && cropping.value) return crop.cancel()
   if (event.key === 'Escape' && narrow.value) inspectorOpen.value = false
-  shortcuts.down(event)
+  if (!props.dialogOpen) shortcuts.down(event)
 }
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)

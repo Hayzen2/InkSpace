@@ -302,6 +302,7 @@ function signOut() {
     ref="studio"
     v-show="page === 'Studio'"
     :visible="page === 'Studio'"
+    :dialog-open="dialogOpen"
     @activate="documents.activate"
     @close="closing.close"
     @export="activeDocument && exporting.downloadProject(activeDocument)"
