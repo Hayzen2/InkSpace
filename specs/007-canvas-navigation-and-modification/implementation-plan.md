@@ -10,7 +10,7 @@
 
 **Spec:** [spec.md](spec.md) · **Design:** [design.md](design.md)
 
-**Status:** Approved (G1) and authorized for implementation (G2) on 2026-12-30. T01 to T17 are done, with results in `verification-log.md`. T18 needs G4 and G5.
+**Status:** Approved (G1) and authorized for implementation (G2) on 2026-12-30. T01 to T17 are done, with results in `verification-log.md`. G3 was accepted on 2027-01-02. In T18 the review is done and G4 is approved. Merging needs G5.
 
 ## Global constraints
 
@@ -534,7 +534,7 @@ export function useCrop(view: ReturnType<typeof useCanvasView>): { frame: Ref<Re
 - **Files:** `verification-log.md`, `docs/tasks.md`, this plan.
 - **Requirements:** NFR-09.
 
-- [ ] Review the whole change against the review focus. Fix confirmed findings with a failing test first.
+- [x] Review the whole change against the review focus. Fix confirmed findings with a failing test first.
 - [ ] After G4: check authors and trailers, push, open a pull request if authorized, dispatch CI with the full-stack job and read the results.
 - [ ] After G5: merge, check CI on `main`, then mark F007 complete in `docs/tasks.md`.
 

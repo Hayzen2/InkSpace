@@ -529,7 +529,7 @@ Files, database, other tabs and earlier builds are not affected: a changed docum
 | `editor/rendering/__tests__/renderer.test.ts` | New tests for the prepared display; the old ones stay |
 | `editor/engine/__tests__/drawing-engine.strokes.test.ts`, `…undo.test.ts`, `editor/test-support/engine-test-kit.ts` | The mapping is passed in; steps have a kind; the engine gets a container instead of a canvas |
 
-A test outside this list that needs a change is reported before it is changed.
+A test outside this list that needs a change is reported before it is changed. The tests that turned out to need one, and why, are in `verification-log.md` under *Changed tests that the specification does not list*.
 
 ## 12. Acceptance criteria
 

@@ -14,6 +14,8 @@ G1 and G2 were given on 2026-12-30. G2 covers the implementation and local commi
 
 On 2026-12-31 one performance exception was approved for C6: in Firefox, making a large canvas smaller may take longer than before. Skipping workloads was not approved, so all were measured.
 
+G3 was accepted on 2027-01-02, with a list of final checks. G4 (push, pull request and CI) was approved for the time when these checks are complete and nothing blocks. Merging (G5) needs its own approval.
+
 ## T01 — Baseline (2026-12-30, application code of `0ca9fff`, the same as `main`)
 
 The branch was clean and one commit ahead of `main`. That commit adds only the documents of this feature.
@@ -777,7 +779,7 @@ This feature changes neither the database version nor the project file: the boun
 | `backend` | 78 unit and 27 integration tests pass with Java 25 |
 | `stack` | All services healthy, readiness `UP`. 7 passed with the real Rust brush |
 
-**Review.** This was a self-review by the author, not a second pair of eyes. It covered the engine, renderer, history, crop, view and input code, names, comments and folders. No defects were found.
+**Review.** This was a self-review by the author, not a second pair of eyes. The independent review came later and did find defects, see *Final verification before G4*. It covered the engine, renderer, history, crop, view and input code, names, comments and folders. No defects were found.
 
 - There is no import cycle among 162 files. The engine imports nothing from Vue, `features/`, `session/` or `services/`.
 - No id of a requirement or task is in a comment. The one hit of the search is a path in a drawing in `BrushPanel.vue`.
@@ -786,3 +788,133 @@ This feature changes neither the database version nor the project file: the boun
 - All commits have the configured author and no trailers.
 
 **Resources.** The containers, servers and temporary builds of this work are gone, and Docker Desktop was stopped again. Two small volumes of the stack run, `inkspace-verify_pg_data` and `inkspace-verify_minio_data`, were left, because volumes are never deleted in a cleanup. They hold only test data. Images and build caches were kept.
+
+## Final verification before G4 (2027-01-02)
+
+Two commits came out of these checks: `ec37eb1` makes two tests stricter, and `1e5d4f2` fixes what the independent review found. All runs below use the code of `1e5d4f2`. Only documents and raw results changed after it.
+
+### 1. The Rust brush
+
+The three failures of T16 were one test in three browsers, "without the WASM build, a wide dab has one alpha value inside". It checks the Canvas 2D brush and demands that the status bar says "Canvas 2D", so it can only run on a build without the Rust module. Its counterpart is "a wide default-brush dab shows the brush grain inside it" in `tests/stack/wasm.spec.ts`. No assertion was changed.
+
+| Build | Tests, three browsers | Result |
+|---|---|---|
+| Without the module | The fallback test, as part of the full suite | 3 passed |
+| With the module | `tests/stack/wasm.spec.ts`, for the Rust brush itself | 18 passed |
+| With the module | `canvas-bounds`, `canvas-properties`, `navigation`, `engine`, `studio`, `workspace`, without the fallback test | 641 passed, 1 failed |
+
+*The one failure,* in Firefox: `engine` "drawing and export work offline without a backend". It did not fail in T16.
+
+- *Evidence:* the trace shows that the test switched the network off 0.33 s after it had asked for the page. The Rust module was still on its way, so its request was cancelled. The app used Canvas 2D instead, and drawing, saving and the PNG download worked. Only the check that no request failed did not hold.
+- *Proof:* when the module is delayed by 1.5 s, the test fails 9 of 9 times, with this version and with the version before this feature. When it waits for the module first, it passes 9 of 9 times with both. The unchanged test passes 60 of 60 repeats with the module.
+- *Classification:* a race in an older test that was written for the build without the module. CI runs it only there, where nothing is left to load. It was not changed. To run this test with the module regularly, it should wait for the module before it goes offline.
+
+### 2. The tolerance of 1 px in the crop test
+
+It came from the test, not from the app. Playwright's mouse in Firefox and WebKit cuts positions to whole pixels of the screen: 660.57 was sent and 660 arrived. Chromium passes fractions on.
+
+The test now reads the positions that the browser reports and demands exactly the edges that belong to them. **The tolerance is gone.** 9 of 9 runs pass in three browsers. When the app is changed to cut edges down instead of rounding them, the test fails in all three. The pixels were compared byte for byte all the time, and still are.
+
+### 3. Speed of moving the view
+
+The measurements of T16 were made before the fixes, and `1e5d4f2` changes the view and its keys. So they were not taken over but repeated: V1 to V5 on W1, W2 and WA, this build against the build of `0ca9fff`, five rounds in each browser. The builds took turns, and their order changed from round to round. One worker, nothing beside it. Raw results: `perf/navigation-final`.
+
+| | Chromium | Firefox | WebKit |
+|---|---|---|---|
+| V1 and V2, medians, old → new | 16.7 → 16.7 | 11.1 → 11.1 | Largest change: pan on W2, 20 → 21 ms (+5 %, *N* 12 %) |
+| V1 and V2, p95, old → new | 16.7 or 16.8 → the same | 11.1 → 11.1 | Largest change: pan on W2, 27 → 28 ms (+4 %, *N* 10 %) |
+| V3, V4 and V5, highest median p95 (limit 33.4) | 16.8 | 22.2 | 31 |
+| V3, V4 and V5, highest p95 of a single round | 16.8 | 33.3 | 32 |
+
+**NFR-04 and NFR-12 are met,** in every single round too. While the view moves, no pixel is composited, nothing is encoded and nothing is written, in three browsers.
+
+*Repeated rounds:* in round 5 only about 0.5 GB of memory was free. Both builds then needed about 70 ms for a frame in WebKit, and the guard skipped some of the large workloads. These rounds were repeated with more than 4 GB free. The slow ones are kept in `navigation-final/low-memory`, the records of the skipped ones beside the results. The guard was not changed.
+
+The times for changing the canvas size (NFR-06) were not repeated: the files that do this work are the same as when they were measured.
+
+### 4. The four additional criteria
+
+The first draft of the specification had 65 criteria. The approval of G1 came with final clarifications, and four criteria were added for them before the approved version was committed (`0ca9fff`). None was added during the implementation.
+
+| Criterion | Why |
+|---|---|
+| AC-66 | The renderer owns its canvas and exchanges it. The criterion checks that the whole app still works after 1 and 25 exchanges |
+| AC-67 | Counted bytes and the memory that a browser really uses are different things, so there is a rule for each |
+| AC-68 | Undo can be refused for lack of memory. The message must be right in all three cases |
+| AC-69 | Painted areas that had to be widened must count at the next check of the memory |
+
+**All 69 criteria lead to tests that pass.** The table in T16 was compared with the results below by a script: 147 of its 164 entries match test titles word for word, and none of these tests failed. The other 17 shorten or group titles, or point to measurements, and were matched by hand. AC-47, AC-48 and AC-67 are checked by measurements, and AC-49 by the full suites. AC-48 is met except for the approved exception.
+
+### 5. Changed tests that the specification does not list
+
+Each was compared with the version before this feature, by the author and by the independent reviewer. None checks less than before.
+
+| Test | Change | Why |
+|---|---|---|
+| `session/…/workspace.test.ts` | Three more values in the expected view | The view now has an angle and two mirrorings |
+| `tests/controls.spec.ts` | 14 instead of 12 menu buttons | *Canvas properties* and *Crop canvas* are new |
+| `tests/workspace.spec.ts` "the values of a refused resize …" | Asks for 1400 × 1000 instead of 1200 × 800 | A resize in place needs less memory than a copy, so the old size fits now. The assertions are the same |
+| `renderer.test.ts` (listed) | Setup | The renderer creates its canvas itself |
+| `canvas-draft.test.ts`, `canvas-dimensions.test.ts` | Import paths | The rules moved to `shared/` |
+| `open-studio.ts`, `project-session.ts` | The helpers pass on what changed in a document | Same as in the app |
+| `pixel-canvas.ts` (helper) | A fully transparent pixel has no color | Like a real canvas. This makes comparisons stricter |
+| `geometry.test.ts` (listed) | Tests of the removed `clientToDocument` are gone | `view-transform.test.ts` and `tests/navigation.spec.ts` check the new mapping, also turned and mirrored |
+
+### 6. Independent review
+
+A reviewer with no knowledge of the work read all changes from `29a165d2` to `ec4f349`, without changing anything. **Critical: none. Important: 1. Minor: 6.**
+
+| | Finding | Result |
+|---|---|---|
+| I1 | Resize and crop said that undo brings pixels back for 12 steps. Deleting or merging a layer ends that, and nothing said so | Fixed in both texts and in both questions |
+| M1 | Cropping and its keys stayed active behind the questions about unsaved work and large projects | Fixed: a dialog ends cropping and switches the keys off |
+| M2 | Enter on the title of a panel section also cropped | Fixed |
+| M3 | Before the first press, the pointer over a handle could have the wrong shape | Fixed |
+| M4 | In Chromium, Escape in an edited field of the crop bar showed a technical message | Fixed |
+| M5 | Alt+1 changed the zoom and Alt+Enter cropped | Fixed |
+| M6 | A refused crop can advise fewer or smaller layers when closing another document would be enough | **Left, known limitation.** It needs a nearly full budget and another large document. Only the advice is wrong: nothing changes and nothing is lost |
+
+Each fix has a test that failed first. The reviewer also noticed that the random test compared the document but not the picture on the screen. It compares both now, and passes.
+
+No defects were found in pixels and painted areas, atomic changes and going back, undo and redo, counted memory and release, exchange of the canvas, gestures, stored projects, and boundaries between folders. There is no import cycle. The reviewer did not judge speed, GPUs, Safari and real tablets.
+
+### 7. Impeccable doctor
+
+- *Folder of the repository:* no findings.
+- *`frontend/`:* one finding, `product-schema-legacy`. `PRODUCT.md` has no version mark and lacks the sections Positioning, Operating Context, Evidence on Hand, and Product Principles.
+
+This has nothing to do with this feature, and the doctor says not to fill the sections by guessing. They need answers from the owner of the product, through `/impeccable init`. Nothing was changed.
+
+### 8. Tests that failed now and then
+
+No retry and no longer timeout was added for any of them. Details are in T16, under *The failures in Firefox, looked at again*.
+
+| Where | Failure | What is known | What is not known |
+|---|---|---|---|
+| Firefox, first run | `canvas` "the whole flow works from the keyboard", `foundation` "readiness degraded …" | Most likely too little memory: same signature as the next row | Not proven. The evidence was overwritten |
+| Firefox, second run | Three tests in `controls` and `dropdown` | 1 to 134 MB of memory were free, and Windows moved memory to the disk | – |
+| Firefox, second run | `navigation` "moving the pointer reads no layout" | Caused by the trace recorder. It fails only with page snapshots | – |
+| WebKit, first run | `project-storage` "a start reads no project file …" | The test allows 5 s and had little to spare on a slow machine. Same time before this feature. 10 of 10 repeats pass | It can fail again on a slow machine |
+| Firefox with the Rust module | `engine` "… offline without a backend" | A race in the test, see 1 | – |
+
+The full runs after the restart of the computer and the one below have no failure.
+
+### Checks of the final code
+
+| Check | Result |
+|---|---|
+| Full suite, three browsers in one run, two workers, no retries | **1,536 passed, 2 skipped, none failed.** Chromium 522, Firefox 507, WebKit 507. The two skipped ones are the scan that runs in Chromium only |
+| Unit tests | 993 passed |
+| Job `frontend`, from a clean export in a container | Install, lint, format, build and 993 unit tests pass |
+| Job `e2e`, from the same export, in the image that CI uses | 522 passed in Chromium, with the Linux screenshots. No screenshot changed |
+| Job `stack`, from a clean export | All services healthy, readiness `UP`. 7 passed with the real Rust brush |
+
+Backend, Rust and workflow files are the same as in the runs of T17.
+
+### Known limitations
+
+- Firefox needs longer to make a large canvas smaller. This is the approved exception.
+- M6: the advice for a refused crop.
+- Undo of a resize can be refused for lack of memory (spec §8.3). The step is kept, and the message says why.
+- Not tested: Safari itself, real tablets and pens, and graphics cards other than the one of this machine.
+- `drawing-engine.ts` is long. Splitting it is separate work.
