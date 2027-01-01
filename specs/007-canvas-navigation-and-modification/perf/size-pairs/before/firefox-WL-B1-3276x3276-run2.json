@@ -1,0 +1,25 @@
+{
+  "env": {
+    "harness": 1,
+    "run": "2",
+    "browser": "firefox",
+    "when": "2027-01-01T06:22:18.686Z",
+    "platform": "win32 10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1260P",
+    "cores": 16,
+    "totalMemGiB": 15.62,
+    "freeMemGiBAtWrite": 2.16
+  },
+  "workload": {
+    "name": "WL-B1-3276x3276",
+    "width": 4096,
+    "height": 4096,
+    "layers": 4,
+    "fillBelow": true
+  },
+  "mode": "timing",
+  "flag": "off",
+  "operationMs": 178,
+  "longestGapMs": 139,
+  "encodeMs": 312
+}

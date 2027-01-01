@@ -1,0 +1,24 @@
+{
+  "env": {
+    "harness": 1,
+    "run": "4",
+    "browser": "chromium",
+    "when": "2027-01-01T06:38:15.010Z",
+    "platform": "win32 10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1260P",
+    "cores": 16,
+    "totalMemGiB": 15.62,
+    "freeMemGiBAtWrite": 2.33
+  },
+  "workload": {
+    "name": "WA-B1-1984x2806-redo",
+    "width": 2480,
+    "height": 3508,
+    "layers": 5,
+    "fillBelow": true
+  },
+  "mode": "timing",
+  "flag": "off",
+  "operationMs": 142.10000000149012,
+  "longestGapMs": 123.60000000149012
+}

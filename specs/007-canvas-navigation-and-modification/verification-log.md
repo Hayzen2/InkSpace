@@ -575,15 +575,17 @@ Three browsers, exact:
 
 ### Memory over 50 rounds of crop and undo (NFR-07, AC-67)
 
-2560 × 1440 with 4 layers, cropped to 2048 × 1152.
+2560 × 1440 with 4 layers, cropped to 2048 × 1152. Measured with the final build. Raw results: `perf/rounds-final`.
 
 | | Chromium | Firefox | WebKit |
 |---|---|---|---|
 | Counted bytes after opening | 74.22 MiB | 74.22 MiB | 74.22 MiB |
 | After each crop, always the same value | 64.09 MiB | 64.09 MiB | 64.09 MiB |
 | Highest, measured = calculated | 134.41 MiB | 134.41 MiB | 134.41 MiB |
-| Memory of the browser processes, median of rounds 11–20 → last 10 | 191 → 188 MiB | see below | 1112 → 1032 MiB |
-| Verdict | pass | pass, after 200 rounds | pass |
+| Memory of the browser processes, median of rounds 11–20 → last 10 | 197 → 193 MiB | 491 → 465 MiB | 1117 → 1116 MiB |
+| Verdict | pass | pass | pass |
+
+An earlier run in Firefox, before the optimizations, needed 200 rounds to judge. Its process memory rose and fell between 462 and 1,457 MiB, and was at 462 MiB after about 120 rounds. So nothing was lost there either; Firefox gives the memory of released canvases back late.
 
 ### Pictures
 
@@ -615,65 +617,146 @@ Old and new build in turns, one worker. The raw results are in `perf/final-befor
 - *Noisy rounds of Firefox and WebKit:* the navigator on W2 had a p95 of 44 ms in Firefox, and two fingers on W2 had 34 ms in WebKit. So V1 to V5 were repeated five times in both, on W1, W2 and WA, with enough free memory. The table shows these.
 - *Single rounds:* Firefox never needed more than 22.2 ms. WebKit had one round of 145 ms (two fingers, W1), while the other four had 25 to 29.
 
-**Changing the canvas size** (NFR-06, first rule): *Resize copy* of the old build against the resize in place, from the button to the first frame.
+**Changing the canvas size** (NFR-06): *Resize copy* of the old build against the resize in place, from the button to the frame after the new size is shown. The final build was measured again completely, after two optimizations (below), in five pairs for each workload and browser. Each pair ran back to back, the order changed from pair to pair, one worker, nothing beside it. The runs of WX had to wait for free memory until 2027-01-02, so one WebKit run of this build lies some hours before its partner. Raw results: `perf/size-pairs`. *Scatter* is the coefficient of variation. WL and WX are information (spec §7) and judge nothing. Undo and redo are times the change; the limit is 2.
 
-| Workload | Chromium | Firefox | WebKit |
-|---|---|---|---|
-| W1 → 1024 × 640 | 34 → 34 ms | 23 → 23 | 40 → 44.5 (+11 %, *N* 33 %), 10 pairs |
-| W1 → 1600 × 1000 | 37 → 51 (+38 %, *N* 40 %) | 33 → 23 | 47 → 45, 10 pairs |
-| W2 → 2048 × 1152 | 64 → 85 (+34 %, *N* 110 %), 8 pairs | **45 → 66.5 (+48 %, *N* 63 %)**, 8 pairs | 156 → 170 (+9 %, *N* 31 %) |
-| W2 → 3200 × 1800 | 99 → 118 (+19 %, *N* 103 %), 8 pairs | 88.5 → 100 (+13 %, *N* 22 %), 8 pairs | 335 → 294 |
-| WA → 1984 × 2806 | 158 → 173 (+9 %), 4 and 2 rounds | **111 → 177 (+60 %, *N* 20 %), 3 pairs: not met** | 587 → 476, 3 and 4 rounds |
-| WA → 2896 × 4096 | 225 → 227, 2 and 1 rounds | skipped | 752 → 656, 1 and 3 rounds |
-| WM → 2480 × 3508 | 164 → 160 | 123 → 162 (+32 %), 2 and 2 rounds: **over the limit, few rounds** | 457 → 528 (+16 %, *N* 24 %), 3 and 4 rounds |
-| WG → 4096 × 4096 | 189 → 194, 3 and 2 rounds | skipped | 647 → 608, 1 and 4 rounds |
-| WL, information | 173 → 253, 2 and 2 rounds | skipped | – → 995, 1 round |
-| WX, information | – → 466, 1 round | skipped | skipped |
+| Workload | Browser | Old → new, median | Difference | *N* | Scatter old / new | Verdict | Undo / redo |
+|---|---|---|---|---|---|---|---|
+| W1 → 1024 × 640 | Chromium | 34 → 34 ms | +0 ms, +0 % | 10 % | 2 / 2 % | met | 0.66 / 0.98 |
+| W1 → 1024 × 640 | Firefox | 23 → 22 ms | -1 ms, -4 % | 37 % | 19 / 2 % | met | 1.00 / 1.00 |
+| W1 → 1024 × 640 | WebKit | 42 → 44 ms | +2 ms, +5 % | 21 % | 10 / 15 % | met | 1.14 / 0.91 |
+| W1 → 1600 × 1000 | Chromium | 33 → 33 ms | +1 ms, +2 % | 10 % | 2 / 1 % | met | 1.00 / 1.00 |
+| W1 → 1600 × 1000 | Firefox | 23 → 23 ms | 0 ms, 0 % | 42 % | 21 / 21 % | met | 0.96 / 0.96 |
+| W1 → 1600 × 1000 | WebKit | 66 → 63 ms | -3 ms, -5 % | 10 % | 1 / 1 % | met | 0.78 / 0.89 |
+| W2 → 2048 × 1152 | Chromium | 46 → 56 ms | +10 ms, +21 % | 33 % | 17 / 3 % | met | 1.18 / 0.90 |
+| W2 → 2048 × 1152 | Firefox | 56 → 67 ms | +11 ms, +20 % | 10 % | 2 / 1 % | **over** | 0.94 / 0.82 |
+| W2 → 2048 × 1152 | WebKit | 145 → 126 ms | -19 ms, -13 % | 15 % | 8 / 9 % | met | 1.70 / 1.12 |
+| W2 → 3200 × 1800 | Chromium | 88 → 96 ms | +8 ms, +9 % | 10 % | 1 / 3 % | met | 0.65 / 0.95 |
+| W2 → 3200 × 1800 | Firefox | 100 → 89 ms | -11 ms, -11 % | 10 % | 1 / 7 % | met | 0.72 / 1.00 |
+| W2 → 3200 × 1800 | WebKit | 268 → 262 ms | -6 ms, -2 % | 10 % | 2 / 1 % | met | 0.59 / 1.21 |
+| WA → 1984 × 2806 | Chromium | 201 → 138 ms | -63 ms, -32 % | 32 % | 16 / 6 % | met | 1.24 / 1.03 |
+| WA → 1984 × 2806 | Firefox | 122 → 166 ms | +44 ms, +36 % | 10 % | 1 / 5 % | **over** | 1.07 / 0.87 |
+| WA → 1984 × 2806 | WebKit | 607 → 301 ms | -306 ms, -50 % | 10 % | 3 / 2 % | met | 1.84 / 1.04 |
+| WA → 2896 × 4096 | Chromium | 337 → 211 ms | -126 ms, -37 % | 10 % | 2 / 2 % | met | 0.74 / 1.00 |
+| WA → 2896 × 4096 | Firefox | 234 → 211 ms | -23 ms, -10 % | 10 % | 4 / 3 % | met | 0.74 / 1.00 |
+| WA → 2896 × 4096 | WebKit | 818 → 601 ms | -217 ms, -27 % | 14 % | 7 / 3 % | met | 0.52 / 1.30 |
+| WM → 2480 × 3508 | Chromium | 200 → 160 ms | -39 ms, -20 % | 16 % | 8 / 3 % | met | 0.93 / 0.99 |
+| WM → 2480 × 3508 | Firefox | 166 → 188 ms | +22 ms, +13 % | 10 % | 3 / 4 % | **over** | 0.75 / 0.83 |
+| WM → 2480 × 3508 | WebKit | 448 → 434 ms | -14 ms, -3 % | 10 % | 1 / 7 % | met | 1.08 / 1.00 |
+| WG → 4096 × 4096 | Chromium | 271 → 215 ms | -56 ms, -21 % | 15 % | 8 / 3 % | met | 0.54 / 0.96 |
+| WG → 4096 × 4096 | Firefox | 245 → 223 ms | -22 ms, -9 % | 10 % | 0 / 7 % | met | 0.48 / 0.95 |
+| WG → 4096 × 4096 | WebKit | 584 → 584 ms | 0 ms, 0 % | 10 % | 5 / 5 % | met | 0.47 / 1.09 |
+| WL → 3276 × 3276 | Chromium | 236 → 217 ms | -18 ms, -8 % | 10 % | 5 / 5 % | met | 1.21 / 0.97 |
+| WL → 3276 × 3276 | Firefox | 179 → 233 ms | +54 ms, +30 % | 16 % | 8 / 4 % | **over** | 1.06 / 0.95 |
+| WL → 3276 × 3276 | WebKit | 1041 → 455 ms | -586 ms, -56 % | 10 % | 3 / 2 % | met | 1.82 / 1.01 |
+| WX → 3276 × 3276 | Chromium | 431 → 309 ms | -122 ms, -28 % | 66 % | 33 / 6 % | met | 1.24 / 1.00 |
+| WX → 3276 × 3276 | Firefox | 288 → 389 ms | +101 ms, +35 % | 10 % | 3 / 5 % | **over** | 1.04 / 0.94 |
+| WX → 3276 × 3276 | WebKit | 1936 → 718 ms | -1218 ms, -63 % | 11 % | 5 / 1 % | met | 1.97 / 0.98 |
 
-Undo and redo take 0.4 to 1.34 times as long as the change. The limit is 2 (NFR-06, second rule): **met** wherever it could be measured.
+- **Undo and redo:** met everywhere.
+- **The change:** met in Chromium and WebKit. **Over the limit in Firefox when a large canvas shrinks:** W2, WA and WM, by 11, 44 and 22 ms. This is the exception that was approved on 2026-12-31. WL and WX would be over it too, by 54 and 101 ms (+30 and +35 %), but they are information. Growing is faster than before in Firefox as well.
+- **Chromium, W2 → 2048 × 1152** passes, but partly because the old build scatters. So 15 more pairs were taken. All 20 together: 45 → 54 ms, +20 %, *N* 26 %: met. About half of the difference comes from the way of measuring: the button is pressed inside a frame. This build shows the new size in the same frame, but the measurement starts to look in the next one. With the same end for both builds (trial, 8 rounds), it is 43 → 47 ms. The way of measuring was not changed, so that all numbers stay comparable.
+- **Single values are not p95:** each run gives one time. The highest of the five runs is in the raw results; frame times while moving the view have a p95, above.
 
-**The first rule of NFR-06 is not met in Firefox when a large canvas shrinks.** Some other cells pass only because the reference scatters a lot. Resizes that cut pixels are probably slower in Chromium too, by about 20 ms on W2.
+*Cause in Firefox,* from a profile that timed each canvas call (five layers, 1754 × 2480 → 1403 × 1984, medians of 6 rounds):
 
-- *Cause:* Firefox needs about 0.5 ms for each MiB of memory that is touched for the first time. In a probe, keeping the cut pixels took about 38 ms, and releasing the old layers at once about 14 ms. The old *Resize copy* did neither: it could not be undone, and it left the first document open.
-- The copy of one layer is faster than before (15 → 11 ms in the probe).
-- *What was considered:* faster copying, releasing later, or keeping the whole old layers. None reaches the limit without breaking the rules for memory (FR-MEM).
+| | Old build | This build, before the optimizations |
+|---|---|---|
+| Making and filling the new layers and the display | 72 ms | 67 ms |
+| Keeping the cut pixels for undo | – | 23 ms |
+| Releasing the old canvases at once | – | 12 ms |
+| The whole operation | 95 ms | 123 ms |
 
-### Memory of the browser in Firefox
+*Optimizations,* each with a test that failed first. Neither changes the result, the memory rules or the order of the steps (design §5.3):
 
-50 rounds were not enough to judge, so the test made 200, as NFR-07 says. The counted bytes had one value in all of them. The memory of the processes rises and falls between 462 and 1,457 MiB. After about 120 rounds it was at 462 MiB, less than after the first round (518). So nothing is lost, but Firefox gives the memory of released canvases back late.
+1. Only the painted part of a layer is copied, and an empty layer not at all. The whole operation above: 123 → 106 ms.
+2. When the new canvas lies inside the old one, its picture is copied from the screen instead of drawing all layers again. WebKit gains the most: WA 407 → 301 ms.
 
-### Skipped by the memory guard
+*Tried and dropped:* using the picture on the screen also when the canvas grows, and drawing only the added strips. WebKit reads the whole source for each partial copy, so WG took 709 instead of 566 ms.
 
-The guard was never loosened. It asks for twice the needed memory to be free. Repeated attempts over the day found 0.3 to 4 GiB free.
+*What remains* is keeping the cut pixels and releasing the old canvases, which the old build did not do. It could not undo a resize, and it left the first document open. Leaving either out would break FR-HIS-04 or FR-MEM-08.
 
-| Workload | Memory it needs | Must be free | Not measured |
-|---|---|---|---|
-| WA → 1984 × 2806 | 0.74 GiB | 1.5 GiB | Some of five rounds; three pairs in Firefox |
-| WM | 0.78 GiB | 1.6 GiB | Three of five rounds in Firefox, one or two in WebKit |
-| WG | 0.94 GiB | 1.9 GiB | Firefox. Some rounds elsewhere |
-| WA → 2896 × 4096 | 1.07 GiB | 2.1 GiB | Firefox. Some rounds elsewhere |
-| WL | 1.23 GiB | 2.5 GiB | Firefox, and the old build in WebKit |
-| WX | 1.84 GiB | 3.7 GiB | Firefox, WebKit, and the old build in Chromium |
+### Memory of each change
 
-They would have shown the times of changes with large documents. That these changes are *correct* does not depend on them: counted bytes, refusals and pixels are tested with small budgets.
+Five runs for each workload, browser and build, apart from the runs for speed. Canvas bytes are counted in the page, from all canvases that exist, without asking the app. **Before / highest / after** the change in MiB. They are the same in every run and every browser, and equal the formula of spec §8.2. For the browsers: **peak / retained** private memory of all their processes in MiB, read about every 20 ms; medians. Raw results: `perf/size-memory`.
+
+| Workload | Counted, old build | Counted, this build | Chromium, old · new | Firefox, old · new | WebKit, old · new |
+|---|---|---|---|---|---|
+| W1 → 1024 × 640 | 12 / 14 / 13 | 12 / 17 / 9 | 124 / 124 · 126 / 123 | 551 / 529 · 543 / 525 | 1099 / 1093 · 1101 / 1098 |
+| W1 → 1600 × 1000 | 12 / 20 / 20 | 12 / 24 / 16 | 131 / 131 · 129 / 129 | 549 / 528 · 545 / 526 | 1097 / 1094 · 1098 / 1092 |
+| W2 → 2048 × 1152 | 74 / 110 / 105 | 74 / 134 / 64 | 273 / 272 · 289 / 233 | 532 / 525 · 531 / 520 | 1133 / 1117 · 1133 / 1117 |
+| W2 → 3200 × 1800 | 74 / 170 / 170 | 74 / 184 / 114 | 336 / 294 · 355 / 242 | 535 / 530 · 530 / 513 | 1145 / 1115 · 1142 / 1117 |
+| WA → 1984 × 2806 | 203 / 309 / 297 | 203 / 378 / 179 | 440 / 430 · 509 / 310 | 534 / 527 · 537 / 526 | 1252 / 1163 · 1200 / 1159 |
+| WA → 2896 × 4096 | 203 / 441 / 441 | 203 / 475 / 275 | 573 / 570 · 606 / 406 | 538 / 522 · 538 / 525 | 1278 / 1160 · 1212 / 1139 |
+| WM → 2480 × 3508 | 170 / 303 / 303 | 170 / 365 / 199 | 428 / 427 · 495 / 329 | 542 / 528 · 537 / 524 | 1216 / 1177 · 1177 / 1140 |
+| WG → 4096 × 4096 | 84 / 388 / 388 | 84 / 404 / 324 | 515 / 515 · 529 / 449 | 537 / 527 · 529 / 516 | 1194 / 1122 · 1189 / 1120 |
+| WL → 3276 × 3276 | 324 / 488 / 465 | 324 / 598 / 278 | 623 / 598 · 733 / 411 | 534 / 523 · 534 / 516 | 1267 / 1218 · 1226 / 1091 |
+| WX → 3276 × 3276 | 516 / 802 / 779 | 516 / 982 / 470 | 951 / 924 · 1133 / 616 | 515 / 499 · 521 / 492 | 1446 / 1213 · 1219 / 1081 |
+
+- For a moment this build needs more than the old one, because of the cut pixels: up to 179 MiB for WX.
+- Afterwards it keeps less everywhere: the old build left the first document open beside the copy.
+- Firefox and WebKit keep a pool of memory of their own, so their processes hardly change.
+
+### The memory guard
+
+The guard was never loosened. It asks for twice the needed memory to be free, up to 3.7 GiB for WX. In the first days most runs of the large workloads were skipped. They were repeated whenever enough memory was free, the last ones on 2027-01-02. **Nothing is missing any more.** The skipped records of the first attempts are still in `perf/final-before` and `final-after`.
 
 ### Full suites
 
+With the final build, two workers, no retries:
+
 | Run | Result |
 |---|---|
-| Chromium in the image of CI, clean copy, `npm ci`, new build | 517 passed |
-| Chromium, Firefox and WebKit on Windows | 1,519 passed, 2 skipped (accessibility scan of the new canvas dialog, Chromium only), 2 failed |
-| The two failures, both in Firefox: `canvas` "the whole flow works from the keyboard" and `foundation` "readiness degraded …" | They ran within five tests of each other, and in both the page or its storage gave no answer for over 5 s. Repeated ten times each: 20 passed |
-| `compat` with the build of T01, three browsers | 6 passed |
-| `earlier-builds` with the build of T01 | Does not apply: 3 failed |
-| `earlier-builds` with `dae1373`, three browsers | 3 passed |
-| This build and that of T01 with one database, a trial test in three browsers | 3 passed |
+| Firefox | 502 passed, 1 skipped |
+| WebKit | 502 passed, 1 skipped, in the second run. In the first, one test failed, see below |
+| Chromium | 517 passed |
+| The Rust brush in three browsers: `canvas-bounds`, `canvas-properties`, `navigation`, `engine`, `studio` | 411 passed. 3 failed: the test "without the WASM build …", which cannot apply here. It passes with the normal build |
+| Unit tests | 992 passed |
 
-`earlier-builds` tests how projects move out of the store that versions before the present database used. The build of T01 uses the present database already, so there is nothing to move, and the test stops there. The plan was wrong to name it. Instead the test ran with `dae1373`, a build it was written for, and a trial test showed that a canvas that this build resized opens in the build of T01 with the same size and pixels. This feature changes no file in `persistence/`.
+### The failures in Firefox, looked at again
+
+*First run (before C6):* `canvas` "the whole flow works from the keyboard" and `foundation` "readiness degraded …" failed. Only the text log is left. Later runs had overwritten the screenshots, and no traces had been recorded.
+
+*Second run,* with traces and with the memory and disk of the machine recorded each second: 498 passed, 1 skipped, 4 failed.
+
+*Third run,* of the final build after a restart of the computer, with two workers and the same recording: **502 passed, 1 skipped, none failed.** No test was retried, and no timeout was changed.
+
+| Failure | Evidence | Classification |
+|---|---|---|
+| Second run: `controls` "interaction states light 768", `dropdown` "themed dropdown interactions 390", `controls` "interaction states dark 390". A text that follows a read or write of the database is not shown within 5 s | All between 18:12 and 18:14, when 1 to 134 MB of memory were free and up to 97,000 memory pages were moved per second. The processor was at 14 to 19 %, so everything waited for the disk. The first two started within 2 s of each other in separate browsers. One browser needed 17.5 s only to close. At night the system had 1.5 of 54 GB virtual memory left. After the restart all pass | The machine was out of memory |
+| First run: the two tests above | The same signature: two neighbouring tests, a text that depends on the database, 5 s. 20 of 20 repeats and the third run pass. Nothing recorded the memory at that time | Most likely the same. Not proven, because the original evidence is gone |
+| Second run: `navigation` "moving the pointer reads no layout" | It counts reads of `scrollTop` and `scrollLeft`, and the page snapshots of Playwright's trace recorder read them. 5 of 5 pass without a trace, 2 of 2 fail with one. The third run recorded traces without snapshots | Caused by the recording |
+
+One more failure came up in Chromium while the final build was checked: `canvas-bounds` "fits every width and passes axe", about 1 in 30 runs. The studio opens the inspector when the window gets wider than 1050 px, as it always did, but shortly after the page has the new size. The test measured the viewport before that. It now waits until the inspector is there. The assertion is the same, and 80 of 80 repeats pass. **Synchronization of the test.**
+
+In the first full WebKit run, `project-storage` "a start reads no project file and writes nothing …" showed 15 of 20 projects after 5 s. The trace shows that the projects were still being moved out of the older database, one by one. 500 MB were free and the disk was idle, but all of WebKit was slow in that quarter of an hour: other tests needed 30 to 42 s. The build of T01 and the final build need the same time for this test, 5.9 to 6.4 s, and each passes 10 of 10. The second full run passes. **Slow machine, with a test that has little time to spare.** This feature does not touch it, so the test was left as it is.
+
+*The two skipped tests* are one test, the accessibility scan of the new canvas dialog, in Firefox and in WebKit. It runs in Chromium only, because the scan reads the same page structure in every browser. It was so before this feature.
+
+### Compatibility
+
+Three different things are checked. Each needs another kind of earlier build.
+
+| Question | Test | Earlier build | Result |
+|---|---|---|---|
+| **Older database schema:** are projects moved out of the store that earlier versions used? | `earlier-builds` | `dae1373`, which still writes to the older store | 3 passed, one in each browser |
+| **Project files:** can this build and the one before it read each other's `.inkproj` files? | `compat` | The build of T01, directly before this feature | 6 passed, two in each browser |
+| **Existing documents:** does a canvas that this build resized open in the build before it, from the same database, with the same size and pixels? | A trial test of both builds on one database | The build of T01 | 3 passed, one in each browser |
+
+*Why `earlier-builds` needs an older version:* the test creates a project with the earlier build, then expects this build to move it from the store `projects` to the store `files`. The build of T01 already writes to `files`. With it there is nothing to move, so the first step of the test finds no project in the older store and stops: 3 failed. That is not an incompatibility; the test has no meaning for that build. The plan was wrong to name it.
+
+This feature changes neither the database version nor the project file: the bounds, the DPI and the background use fields that existed before, and no file in `persistence/` changed.
 
 ### Result
 
-All criteria are met, with these exceptions, which need a decision at C6:
+**C6 is passed, with the one performance exception that was approved on 2026-12-31.**
 
-1. **AC-48:** shrinking a large canvas in Firefox takes longer than NFR-06 allows.
-2. **AC-47, AC-48:** the workloads that the memory guard skipped.
+| Checked | Result |
+|---|---|
+| Criteria | All 69 (AC-01 to AC-69) have tests that pass. AC-48 is met except for the exception |
+| Exception | NFR-06, first rule: a large canvas that shrinks takes longer in Firefox than *Resize copy* did. W2 +11 ms (20 %), WA +44 ms (36 %), WM +22 ms (13 %). When it was approved, WA was at +66 ms (60 %) |
+| Workloads | Ten targets, three browsers, five pairs each, for speed and for memory. None is missing |
+| Both brushes, three browsers | Pass |
+| Regression | Full suites pass in three browsers |
+| Pixels, atomic changes, going back after a failure | Byte for byte equal in the unit tests, and in the built app in three browsers |
+| Counted memory and release | Equal the formulas in every run; constant over 50 rounds |
+| Storage and compatibility | Pass, see above |

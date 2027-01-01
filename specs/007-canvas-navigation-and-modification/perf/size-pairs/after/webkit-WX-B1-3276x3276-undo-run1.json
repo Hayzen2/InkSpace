@@ -1,0 +1,24 @@
+{
+  "env": {
+    "harness": 1,
+    "run": "1",
+    "browser": "webkit",
+    "when": "2027-01-01T08:33:19.853Z",
+    "platform": "win32 10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1260P",
+    "cores": 16,
+    "totalMemGiB": 15.62,
+    "freeMemGiBAtWrite": 3.14
+  },
+  "workload": {
+    "name": "WX-B1-3276x3276-undo",
+    "width": 4096,
+    "height": 4096,
+    "layers": 7,
+    "fillBelow": true
+  },
+  "mode": "timing",
+  "flag": "off",
+  "operationMs": 1411,
+  "longestGapMs": 1395
+}

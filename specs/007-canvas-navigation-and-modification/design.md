@@ -364,12 +364,12 @@ interface CutPixels {
 cutPixels(rasters: RasterFactory, layers: readonly Layer[], strips: readonly Rect[]): CutPixels
 
 // bounds-change.ts
-interface PreparedBounds { size: Size; layers: Map<string, { raster: RasterSurface; painted: Rect | null }>; cut: CutPixels; display: PreparedDisplay; release(): void }
+interface PreparedBounds { size: Size; layers: Map<string, { raster: RasterSurface; painted: Rect | null }>; cut: CutPixels; display: RasterSurface; release(): void }
 prepareBounds(deps, document: DocumentState, bounds: Rect, back?: BoundsStep): PreparedBounds
 
 // renderer.ts
-prepare(size: Size, layers: readonly Layer[], background: Background): PreparedDisplay  // drawn, not on screen
-swap(prepared: PreparedDisplay): () => void                       // returns the way back
+prepare(bounds: Rect, layers: readonly Layer[], background: Background): RasterSurface  // drawn, not on screen
+swap(prepared: RasterSurface): { goBack(): void; finish(): void }
 // The constructors of renderer and engine take the container instead of a canvas.
 type DisplayContainer = Pick<HTMLElement, 'append'>
 
@@ -406,6 +406,11 @@ flowchart LR
 **No waiting inside.** There is no `await` from step 1 to 6. So no save, preview, switch, paint or input can run in between: they see the document before step 1 or after step 4. The memory report is already delayed to the end of the current step. If C1 chose `ImageBitmap`, taking strips would be asynchronous. Step 2 would then need the `restoring` state and a check that nothing newer started, as stroke undo has.
 
 **The second canvas.** It is made by the raster factory, so it is counted and tested like any raster. `handOver()` on the raster ends its counting there when the renderer starts to count it as the display. After the exchange, a waiting partial redraw is dropped, since the new display is complete.
+
+**Copying less.** Added after measuring (verification log, T16). Neither changes the result, the memory rules or the order of the steps.
+
+- *Layers:* only the painted part of a layer is copied. The rest is transparent in the new raster already. An empty layer is not copied at all.
+- *Display:* when the new canvas lies inside the present one, its picture is one copy from the screen, instead of drawing every layer again. If a redraw is waiting, or the browser says that the canvas on the screen lost its content, the layers are drawn as before. They are also drawn when the canvas grows: WebKit reads the whole source for each partial copy, so drawing only the added strips took longer than drawing everything once.
 
 **Who owns what.** The sheet is the stable part and belongs to Vue: its place, matrix, outline, cursor, `role="img"` and the name "Artwork". It has no children in the template, so Vue never looks for one. The canvases belong to the renderer from the first to the last:
 
