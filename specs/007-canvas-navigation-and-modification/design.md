@@ -2,7 +2,7 @@
 
 How the rules in [spec.md](spec.md) are built. Order of work: [implementation-plan.md](implementation-plan.md).
 
-**Status:** Approved (G1) on 2026-12-30. Implementation authorized (G2) on 2026-12-30, not started. The storage of cut pixels (§6) is decided at checkpoint C1 of the plan, not here.
+**Status:** Approved (G1) on 2026-12-30. Implemented on the branch (G2 on 2026-12-30). Checkpoint C1 chose canvases for the cut pixels (§6).
 
 Pseudocode shows order and conditions, not final code.
 
@@ -145,7 +145,7 @@ Device pixels appear nowhere. The browser scales CSS pixels itself, for the canv
 
 - Origin of the viewport in the window = `getBoundingClientRect()` left and top **plus** `clientLeft` and `clientTop`, the border. The element has no padding and does not scroll.
 - The canvas lies in one new element, the **sheet**: `position: absolute; left: 0; top: 0`, no border, no padding, no margin. The matrix is on the sheet. Vue makes the sheet and nothing in it; the canvas inside belongs to the renderer (§5.3). It is `display: block`, so no line height moves it.
-- The line around the canvas is an `outline`, which takes no space.
+- The line around the canvas is a `box-shadow` of 1 px divided by the zoom, which takes no space. Browsers round the width of an `outline` up to a whole pixel, which would be 6 px on the screen at 600 %.
 - Pointer events and boxes both refer to the visible window, so a scrolled or browser-zoomed page needs no correction.
 
 **How it is tested:** the test puts empty elements into the sheet at known document positions and asks the browser where they are. It also looks for single colored document pixels in a screenshot. So the expected value never comes from the formulas below.
@@ -351,21 +351,21 @@ changeProperties(next: { dpi?: number; background?: Background }): boolean
 interface Layer { …; readonly painted: Rect | null }              // null: nothing painted
 replaceCanvas(size: Size, layers: ReadonlyMap<string, { raster: RasterSurface; painted: Rect | null }>): RasterSurface[]
 
-// memory-budget.ts: `cut` for this direction, `cutBack` for its undo
-| { kind: 'bounds'; layers: number; current: Size; next: Size; cut: number; cutBack: number; otherDisplay: number }
+// memory-budget.ts: `cut` for this direction, `cutBack` for its undo (only for a new step)
+| { kind: 'bounds'; layers: number; current: Size; next: Size; cut: number; cutBack?: number; otherDisplay: number }
 
 // cut-pixels.ts
 interface CutPixels {
   readonly bytes: number
   // `at` is the place of the old canvas in the target.
-  restore(layerId: string, target: RasterSurface, at: Point): void
+  restore(layerId: string, target: RasterSurface): void
   release(): void
 }
 cutPixels(rasters: RasterFactory, layers: readonly Layer[], strips: readonly Rect[]): CutPixels
 
 // bounds-change.ts
 interface PreparedBounds { size: Size; layers: Map<string, { raster: RasterSurface; painted: Rect | null }>; cut: CutPixels; display: RasterSurface; release(): void }
-prepareBounds(deps, document: DocumentState, bounds: Rect, back?: BoundsStep): PreparedBounds
+prepareBounds(rasters, renderer, document: DocumentState, bounds: Rect, returning?): PreparedBounds
 
 // renderer.ts
 prepare(bounds: Rect, layers: readonly Layer[], background: Background): RasterSurface  // drawn, not on screen

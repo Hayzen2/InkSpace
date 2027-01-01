@@ -10,7 +10,7 @@
 
 **Spec:** [spec.md](spec.md) · **Design:** [design.md](design.md)
 
-**Status:** Approved (G1) and authorized for implementation (G2) on 2026-12-30. No task has started; the next one is T01.
+**Status:** Approved (G1) and authorized for implementation (G2) on 2026-12-30. T01 to T17 are done, with results in `verification-log.md`. T18 needs G4 and G5.
 
 ## Global constraints
 
@@ -100,15 +100,15 @@ Situations that the documents imply and that are easy to miss. Each has a named 
 
 **Approach:** The workloads run against the unchanged application, through its interface, so the same file measures old and new builds. Method, sizes and comparisons are those of design §11.1. Here: `V1` (hand tool, 300 moves), `V2` (wheel, 300 events of 10 px in and out), `B1` (*Resize copy* to each size of the table; the old build always anchors top left), and undo of one stroke, reported alone. Reuse `importWorkload`, `counters`, `guardHost` and `record` of `engine.spec.ts`; move them to `frontend/tests/perf/workloads.ts` instead of copying them.
 
-- [ ] Check branch, clean tree and distance to `main`. Record free memory, disk space and used ports.
-- [ ] Run all suites once and log counts: `npm test`; `npx playwright test --workers=2`; `cargo test --manifest-path rust/ink-brush/Cargo.toml`.
-- [ ] Write the workloads with the quiet start and the warm-up pass. Prove the quiet start: 0 encodes, previews and writes during V1 and V2.
-- [ ] Give `summarize.mjs` the allowance for slow frames of NFR-04, with a unit check: reference 0 and 3 frames pass, 4 fail.
-- [ ] Check that each target size of the table can be entered and is not refused; a refused one is taken out and logged. Run five times for each browser: `PERF=1 PERF_RUN=<1-5> PERF_OUT=../specs/007-canvas-navigation-and-modification/perf/baseline npx playwright test tests/perf/navigation.spec.ts --workers=1`. Expected: W1, W2 and WA run; the others run or are recorded as skipped with the memory they would need.
-- [ ] Write median, p95, spread and *N* for each value into the log.
-- [ ] Go through spec §11.2 in the code. Report every difference.
-- [ ] Keep this build outside the repository for T08 and T16.
-- [ ] Commit: `test(frontend): measure navigation and resizing`
+- [x] Check branch, clean tree and distance to `main`. Record free memory, disk space and used ports.
+- [x] Run all suites once and log counts: `npm test`; `npx playwright test --workers=2`; `cargo test --manifest-path rust/ink-brush/Cargo.toml`.
+- [x] Write the workloads with the quiet start and the warm-up pass. Prove the quiet start: 0 encodes, previews and writes during V1 and V2.
+- [x] Give `summarize.mjs` the allowance for slow frames of NFR-04, with a unit check: reference 0 and 3 frames pass, 4 fail.
+- [x] Check that each target size of the table can be entered and is not refused; a refused one is taken out and logged. Run five times for each browser: `PERF=1 PERF_RUN=<1-5> PERF_OUT=../specs/007-canvas-navigation-and-modification/perf/baseline npx playwright test tests/perf/navigation.spec.ts --workers=1`. Expected: W1, W2 and WA run; the others run or are recorded as skipped with the memory they would need.
+- [x] Write median, p95, spread and *N* for each value into the log.
+- [x] Go through spec §11.2 in the code. Report every difference.
+- [x] Keep this build outside the repository for T08 and T16.
+- [x] Commit: `test(frontend): measure navigation and resizing`
 
 **Acceptance:** baseline complete for W1, W2 and WA in three browsers, skipped workloads listed, list of tests confirmed.
 
@@ -119,14 +119,14 @@ Situations that the documents imply and that are easy to miss. Each has a named 
 - **Files:** `frontend/tests/perf/cut-pixels.spec.ts` (new, opt-in), `perf/cut-pixels/` in this folder.
 - **Requirements:** FR-MEM-08; NFR-03, NFR-06, NFR-07; D2.
 
-- [ ] Write the comparison of design §6.2 for `canvas`, `imageData`, `bitmap` and `png`, with the same strips for all: exact rounds (1, 12, 50) with all 256 opacities and seeded colors at 401 × 303 and 64 × 1; calculated and counted bytes; take, restore and whole operation; longest block; 1,920 small canvases made and released.
-- [ ] Add real brush pixels: open a transparent document with one layer in the app, draw with hard, soft, low-opacity and eraser strokes, and use the canvas on screen as the source. Once with the Canvas 2D brush, once with the Rust brush (build as in `docs/development.md`). Log which brush the status bar names.
-- [ ] Measure the memory of the browser processes before, during, after, and after release, with `browserProcessBytes` of the harness. Keep it in its own column, apart from calculated bytes. Then run 50 rounds, log both figures for each round, and apply the rule of NFR-07. Report memory that the browser keeps for reuse; it is no reason to reject a candidate.
-- [ ] Prove that the comparison can fail: change one byte of a restored strip and see 1 difference; skip one release and see the counted bytes stay up and the 50 rounds fail.
-- [ ] Run five times for each browser, headless, and Chromium also with `--headed`: `PERF=1 PERF_RUN=<1-5> npx playwright test tests/perf/cut-pixels.spec.ts --workers=1`. Log the renderer the browser reports; without a report, write "unknown".
-- [ ] Fill in the table of design §6.2: verified values, spread, what was not run.
-- [ ] Apply the rule of design §6.2. Write the comparison and the choice into the log and into design §6.
-- [ ] Commit: `test(frontend): compare ways to keep cut pixels`
+- [x] Write the comparison of design §6.2 for `canvas`, `imageData`, `bitmap` and `png`, with the same strips for all: exact rounds (1, 12, 50) with all 256 opacities and seeded colors at 401 × 303 and 64 × 1; calculated and counted bytes; take, restore and whole operation; longest block; 1,920 small canvases made and released.
+- [x] Add real brush pixels: open a transparent document with one layer in the app, draw with hard, soft, low-opacity and eraser strokes, and use the canvas on screen as the source. Once with the Canvas 2D brush, once with the Rust brush (build as in `docs/development.md`). Log which brush the status bar names.
+- [x] Measure the memory of the browser processes before, during, after, and after release, with `browserProcessBytes` of the harness. Keep it in its own column, apart from calculated bytes. Then run 50 rounds, log both figures for each round, and apply the rule of NFR-07. Report memory that the browser keeps for reuse; it is no reason to reject a candidate.
+- [x] Prove that the comparison can fail: change one byte of a restored strip and see 1 difference; skip one release and see the counted bytes stay up and the 50 rounds fail.
+- [x] Run five times for each browser, headless, and Chromium also with `--headed`: `PERF=1 PERF_RUN=<1-5> npx playwright test tests/perf/cut-pixels.spec.ts --workers=1`. Log the renderer the browser reports; without a report, write "unknown".
+- [x] Fill in the table of design §6.2: verified values, spread, what was not run.
+- [x] Apply the rule of design §6.2. Write the comparison and the choice into the log and into design §6.
+- [x] Commit: `test(frontend): compare ways to keep cut pixels`
 
 **Acceptance:** C1 is "go" with an argued choice, or work on T09, T12, T14 and T15 stops and you have the results.
 
@@ -160,7 +160,7 @@ export function shownAngle(view: ViewState): number                  // as seen 
 export function wheelFactor(event: { deltaY: number; deltaMode: number; ctrlKey: boolean }, viewportHeight: number): number
 ```
 
-- [ ] Write the failing tests, with a seeded generator (`editor/test-support/seeded-random.ts`) and 1,000 views:
+- [x] Write the failing tests, with a seeded generator (`editor/test-support/seeded-random.ts`) and 1,000 views:
   - `maps to the screen and back within 0.000001 px`
   - `keeps the point under the pointer when zooming, turning and mirroring`
   - `ends exactly at 5 and 600 percent` — `zoomAt({zoom: 599}, 2, …).zoom === 600`
@@ -173,9 +173,9 @@ export function wheelFactor(event: { deltaY: number; deltaMode: number; ctrlKey:
   - `keeps every kept pixel in place after a bounds change`
   - `sees whether any part of a turned canvas is visible` — also corners that overlap only as boxes
   - `zooms 10 percent for 100 px, by lines and pages, and at most by 1.25`
-- [ ] Run `npx vitest run src/editor/viewport`. Expected: fails, module missing.
-- [ ] Implement by the formulas of design §3.3 to §3.5. Run again. Expected: all pass.
-- [ ] Commit: `feat(frontend): add the mathematics of a rotated and mirrored view`
+- [x] Run `npx vitest run src/editor/viewport`. Expected: fails, module missing.
+- [x] Implement by the formulas of design §3.3 to §3.5. Run again. Expected: all pass.
+- [x] Commit: `feat(frontend): add the mathematics of a rotated and mirrored view`
 
 **Acceptance:** AC-01; unit parts of AC-06, 08, 09, 11, 12, 44, 65.
 
@@ -206,13 +206,13 @@ export function useCanvasView(viewport: Ref<HTMLElement | undefined>): {
 }
 ```
 
-- [ ] Write the failing engine test `takes positions from the given mapping only` (its canvas throws on `getBoundingClientRect`).
-- [ ] Write the failing browser tests, which set the view with zoom, the hand tool and the keys `R`, `Shift+R`, `M` and `Shift+M`: `a dot is under the pointer after every kind of view change`, `elements in the sheet are where the mapping says, at pixel ratio 1, 1.5 and 2` (marker elements, 0.05 px), `a colored pixel is found in the screenshot at the mapped place`, `a border around the viewport does not shift strokes` (the test adds one of 3 px), `the eyedropper reads the color under the pointer`, `moving the inspector to the other side keeps strokes under the pointer`, `moving the pointer reads no layout`.
-- [ ] Implement design §3.6 and §3.7. Remove `clientToDocument`. Put the canvas into the sheet, which carries matrix, outline, cursor and the name "Artwork". Vue still makes the canvas until T10. Replace the centring grid. Divide outline and checkerboard by the scale. Add the four keys.
-- [ ] Run standard checks, then `npx playwright test tests/navigation.spec.ts tests/engine.spec.ts tests/studio.spec.ts tests/recovery.spec.ts tests/workspace.spec.ts --workers=2`. Expected: all pass in three browsers.
-- [ ] Run `npx playwright test tests/visual.spec.ts --project=chromium --workers=2`. Expected: equal. If an image differs only by how the browser scales, report it with the images before updating.
-- [ ] Run the dot tests once with the Rust brush (build as in `docs/development.md`).
-- [ ] Commit: `feat(frontend): turn and mirror the view with one matrix`
+- [x] Write the failing engine test `takes positions from the given mapping only` (its canvas throws on `getBoundingClientRect`).
+- [x] Write the failing browser tests, which set the view with zoom, the hand tool and the keys `R`, `Shift+R`, `M` and `Shift+M`: `a dot is under the pointer after every kind of view change`, `elements in the sheet are where the mapping says, at pixel ratio 1, 1.5 and 2` (marker elements, 0.05 px), `a colored pixel is found in the screenshot at the mapped place`, `a border around the viewport does not shift strokes` (the test adds one of 3 px), `the eyedropper reads the color under the pointer`, `moving the inspector to the other side keeps strokes under the pointer`, `moving the pointer reads no layout`.
+- [x] Implement design §3.6 and §3.7. Remove `clientToDocument`. Put the canvas into the sheet, which carries matrix, outline, cursor and the name "Artwork". Vue still makes the canvas until T10. Replace the centring grid. Divide outline and checkerboard by the scale. Add the four keys.
+- [x] Run standard checks, then `npx playwright test tests/navigation.spec.ts tests/engine.spec.ts tests/studio.spec.ts tests/recovery.spec.ts tests/workspace.spec.ts --workers=2`. Expected: all pass in three browsers.
+- [x] Run `npx playwright test tests/visual.spec.ts --project=chromium --workers=2`. Expected: equal. If an image differs only by how the browser scales, report it with the images before updating.
+- [x] Run the dot tests once with the Rust brush (build as in `docs/development.md`).
+- [x] Commit: `feat(frontend): turn and mirror the view with one matrix`
 
 **Acceptance:** AC-02 to AC-05, AC-13, AC-15. **C2.**
 
@@ -225,18 +225,18 @@ export function useCanvasView(viewport: Ref<HTMLElement | undefined>): {
 
 **Consumes:** `zoomAt`, `wheelFactor`, `useCanvasView`. **Produces:** `useCanvasInput(...)` with `spaceHeld: Ref<boolean>` and `panBy(share: Point)`; `keyTarget(target: EventTarget | null): 'canvas' | 'control' | 'text'`, the three groups of rows of spec §6.2.
 
-- [ ] Write the failing unit test `sorts every kind of focused element` for `keyTarget`: viewport, body, button, tab, checkbox, radio button, slider, text, number, color, dropdown, list, crop frame.
-- [ ] Write the failing browser tests:
+- [x] Write the failing unit test `sorts every kind of focused element` for `keyTarget`: viewport, body, button, tab, checkbox, radio button, slider, text, number, color, dropdown, list, crop frame.
+- [x] Write the failing browser tests:
   - `the wheel keeps the point under the pointer, also at the limits`; `Ctrl and wheel zoom the canvas, not the page`; `the Zoom tool zooms at the selected point`
   - `Space, the middle button and the hand tool pan by the pointer's way`; `releasing Space during a pan does not end it`; `the middle button starts no scrolling`
   - `Space and Enter press a focused button`, after a click and after Tab alike; `Space held on a button and a drag on the canvas pans and does not press it`; `Space types in a text field`
   - `arrow keys pan with the focus on the canvas, and stay with sliders, tabs, radio buttons and the inspector edge`
   - `the canvas can be reached with Tab and shows its focus`; `choosing a tool keeps the focus on its button`
   - one test for every other row of spec §6.3 that needs no two fingers and no cropping
-- [ ] Run them on Chromium. Expected: they fail for the missing behaviour.
-- [ ] Implement design §4.1. Keep `finish()` as the one way to end everything on blur, dialogs, switching and size changes.
-- [ ] Run standard checks and `npx playwright test tests/navigation.spec.ts tests/recovery.spec.ts tests/studio.spec.ts tests/keyboard-focus.spec.ts tests/engine.spec.ts --workers=2`. Expected: all pass in three browsers, `keyboard-focus` without changes.
-- [ ] Commit: `feat(frontend): zoom at the pointer and pan with Space or the middle button`
+- [x] Run them on Chromium. Expected: they fail for the missing behaviour.
+- [x] Implement design §4.1. Keep `finish()` as the one way to end everything on blur, dialogs, switching and size changes.
+- [x] Run standard checks and `npx playwright test tests/navigation.spec.ts tests/recovery.spec.ts tests/studio.spec.ts tests/keyboard-focus.spec.ts tests/engine.spec.ts --workers=2`. Expected: all pass in three browsers, `keyboard-focus` without changes.
+- [x] Commit: `feat(frontend): zoom at the pointer and pan with Space or the middle button`
 
 **Acceptance:** AC-06, 08, 16, 19, 63; parts of AC-17 and AC-18.
 
@@ -259,11 +259,11 @@ export function startTwoFingers(view: ViewState, fingers: readonly [Point, Point
 export function moveTwoFingers(start: TwoFingerStart, fingers: readonly [Point, Point]): { view: ViewState; start: TwoFingerStart }
 ```
 
-- [ ] Write the failing unit tests: `a slow pinch ends where a fast one does`; `the point under the middle stays there`, at 5 and 600 percent too; `fingers that start 0, 1 and 23 px apart give finite views and no jump`; `coming back from beyond a limit changes the zoom again where it was reached`; `turning the fingers changes nothing`; `from 3 percent, opening to 4 and closing returns to 3 and not lower`; `from 3 percent, opening to 5 or 8 and closing stops at 5`, with no step larger than the fingers' change; `a new gesture after that starts with the limit of 5`; `10,000 random gestures never give a value that is not finite or outside the limits`.
-- [ ] Write the failing browser tests: `the remaining finger does nothing after a pinch`; `a third finger is ignored`; `a cancelled finger and lost capture end the gesture`; `resizing the window ends the gesture`; `the wheel during a pinch continues from the new view`; `with touch drawing ignored, one finger never draws or picks`, `… two fingers zoom and move`, `… one finger pans with the hand tool and zooms with the Zoom tool as with the setting off`, `a pinch from a fitted 3 percent keeps to 5 once it was there`, `… the stylus draws and touches during its stroke do nothing`; `no gesture leaves a stroke or an undo step`.
-- [ ] Implement design §4.1.
-- [ ] Run standard checks and `tests/navigation.spec.ts`, `tests/recovery.spec.ts`, `tests/studio.spec.ts` in three browsers. Expected: all pass.
-- [ ] Commit: `feat(frontend): zoom exactly between two fingers, also when touch drawing is ignored`
+- [x] Write the failing unit tests: `a slow pinch ends where a fast one does`; `the point under the middle stays there`, at 5 and 600 percent too; `fingers that start 0, 1 and 23 px apart give finite views and no jump`; `coming back from beyond a limit changes the zoom again where it was reached`; `turning the fingers changes nothing`; `from 3 percent, opening to 4 and closing returns to 3 and not lower`; `from 3 percent, opening to 5 or 8 and closing stops at 5`, with no step larger than the fingers' change; `a new gesture after that starts with the limit of 5`; `10,000 random gestures never give a value that is not finite or outside the limits`.
+- [x] Write the failing browser tests: `the remaining finger does nothing after a pinch`; `a third finger is ignored`; `a cancelled finger and lost capture end the gesture`; `resizing the window ends the gesture`; `the wheel during a pinch continues from the new view`; `with touch drawing ignored, one finger never draws or picks`, `… two fingers zoom and move`, `… one finger pans with the hand tool and zooms with the Zoom tool as with the setting off`, `a pinch from a fitted 3 percent keeps to 5 once it was there`, `… the stylus draws and touches during its stroke do nothing`; `no gesture leaves a stroke or an undo step`.
+- [x] Implement design §4.1.
+- [x] Run standard checks and `tests/navigation.spec.ts`, `tests/recovery.spec.ts`, `tests/studio.spec.ts` in three browsers. Expected: all pass.
+- [x] Commit: `feat(frontend): zoom exactly between two fingers, also when touch drawing is ignored`
 
 **Acceptance:** AC-07, AC-61, AC-62 without cropping; AC-18 except cropping.
 
@@ -276,11 +276,11 @@ export function moveTwoFingers(start: TwoFingerStart, fingers: readonly [Point, 
 
 **Produces:** `useCanvasView` also returns `actualSize()`, `setAngle(degrees)`, `reset()`.
 
-- [ ] Invoke `impeccable` for the row of controls and the status text.
-- [ ] Write the failing tests: `fit, actual size and reset`; `buttons and R turn in the shown direction, also when mirrored`; `M and Shift+M mirror the screen at 30 degrees`; `a typed angle outside the range is brought into it`; `the status bar names a turned view and resets it without moving other controls`; `view controls are off during a stroke`; `200 view changes leave artwork, steps, storage and export unchanged` (counts composites, encodes, pixel reads and writes).
-- [ ] Implement. Names: *Fit canvas*, *Actual size*, *Rotate left*, *Angle*, *Rotate right*, *Mirror horizontally*, *Mirror vertically*, *Reset view*.
-- [ ] Run standard checks, `tests/navigation.spec.ts`, `tests/controls.spec.ts` in three browsers, and the full suite on Chromium. Expected: all pass; visual differences only in inspector, status bar and shortcuts.
-- [ ] Commit: `feat(frontend): add controls for the canvas view`
+- [x] Invoke `impeccable` for the row of controls and the status text.
+- [x] Write the failing tests: `fit, actual size and reset`; `buttons and R turn in the shown direction, also when mirrored`; `M and Shift+M mirror the screen at 30 degrees`; `a typed angle outside the range is brought into it`; `the status bar names a turned view and resets it without moving other controls`; `view controls are off during a stroke`; `200 view changes leave artwork, steps, storage and export unchanged` (counts composites, encodes, pixel reads and writes).
+- [x] Implement. Names: *Fit canvas*, *Actual size*, *Rotate left*, *Angle*, *Rotate right*, *Mirror horizontally*, *Mirror vertically*, *Reset view*.
+- [x] Run standard checks, `tests/navigation.spec.ts`, `tests/controls.spec.ts` in three browsers, and the full suite on Chromium. Expected: all pass; visual differences only in inspector, status bar and shortcuts.
+- [x] Commit: `feat(frontend): add controls for the canvas view`
 
 **Acceptance:** AC-09 to AC-12, AC-14, AC-17 (except `C`), AC-45.
 
@@ -293,12 +293,12 @@ export function moveTwoFingers(start: TwoFingerStart, fingers: readonly [Point, 
 
 **Consumes:** `visibleCorners`, `centreOn`, `useCanvasView`.
 
-- [ ] Write the failing tests: `the outline has the corners of the viewport in every view`; `outline and canvas change in the same frame`; `selecting a point centres it, dragging moves the view, both stop at the edge`; `pressing inside the outline does not jump`; `arrow keys move the view`; `view changes make no preview, one stroke makes one`; axe on the inspector.
-- [ ] Implement design §4.2 with the existing `engine.preview()`.
-- [ ] Add the workloads `V3` (the path of V1 at 30° and mirrored), `V4` (dragging in the navigator), `V5` (two fingers, 300 moves) and strokes at 30° to the performance file.
-- [ ] Measure five runs in each browser against the build of T01, in turns, on the same day. Compare V1 and V2 by NFR-04, V3 to V5 by NFR-12, and stroke counters by NFR-05. Report V3 beside V1 as information. Measure V2 also without the styles that depend on zoom.
-- [ ] Only if NFR-04 or NFR-12 is missed: try `will-change: transform` on the sheet during a gesture, measure again with memory, and keep it only if it brings the workload under the limit.
-- [ ] Commit: `feat(frontend): navigate with the navigator`
+- [x] Write the failing tests: `the outline has the corners of the viewport in every view`; `outline and canvas change in the same frame`; `selecting a point centres it, dragging moves the view, both stop at the edge`; `pressing inside the outline does not jump`; `arrow keys move the view`; `view changes make no preview, one stroke makes one`; axe on the inspector.
+- [x] Implement design §4.2 with the existing `engine.preview()`.
+- [x] Add the workloads `V3` (the path of V1 at 30° and mirrored), `V4` (dragging in the navigator), `V5` (two fingers, 300 moves) and strokes at 30° to the performance file.
+- [x] Measure five runs in each browser against the build of T01, in turns, on the same day. Compare V1 and V2 by NFR-04, V3 to V5 by NFR-12, and stroke counters by NFR-05. Report V3 beside V1 as information. Measure V2 also without the styles that depend on zoom.
+- [x] Only if NFR-04 or NFR-12 is missed: try `will-change: transform` on the sheet during a gesture, measure again with memory, and keep it only if it brings the workload under the limit.
+- [x] Commit: `feat(frontend): navigate with the navigator`
 
 **Acceptance:** AC-20 to AC-23, AC-47. **C3.**
 
@@ -322,14 +322,14 @@ export function movedArea(painted: Rect | null, canvas: Size, bounds: Rect): Rec
 export function cutBytes(layers: readonly { painted: Rect | null }[], canvas: Size, bounds: Rect): number
 ```
 
-- [ ] Write the failing tests for bounds: `strips and kept area cover the canvas exactly once` (seeded, all kinds of overlap); `the reverse of the reverse is the same`; `refuses fractions, 0, 4097 and areas beside the canvas`; `keeps nothing when only growing`.
-- [ ] Write the failing tests for painted areas: one for each row of the table in design §5.5 that belongs to `DocumentState`; `without a stated area the whole canvas counts`, for `replaceRaster` and `insertLayer`; `never reads pixels` (the fake throws on `getImageData`).
-- [ ] Write the failing tests for strips: `restores strips at their place in every layer`; `copies nothing outside the painted area`; `releases everything when the n-th strip fails`.
-- [ ] Write the failing tests for memory, with the values of spec §8 in MiB: `growing 8 layers from 2048 to 4096 needs 720, and so does its undo`; `with 8 layers painted in the added area, undo needs 1104`; `a mixed change of 12 layers, 4096 × 2048 to 2048 × 4096, needs 1024` and 13 are refused; `cropping A4 fits 14 layers and not 15`, `4096 × 4096 fits 7 and not 8`; `growing A4 to 4096 × 4096 fits 9 and not 10`; `undo of a crop beside a larger document needs more than the crop`; `existing steps and other documents count`; `an area widened after growing counts at the next check`: undo of 8 layers needs 1104 instead of 720 and is refused at 1024; `layers marked as a whole before growing need 720 both ways`; `layers marked as a whole before a crop count every cut pixel`.
-- [ ] Run `npx vitest run src/editor`. Expected: the new tests fail.
-- [ ] Implement. The request kind `resize` stays until T14 removes the copy that uses it.
-- [ ] Run the standard checks. Expected: all pass.
-- [ ] Commit: `feat(frontend): add rules for changing the canvas bounds`
+- [x] Write the failing tests for bounds: `strips and kept area cover the canvas exactly once` (seeded, all kinds of overlap); `the reverse of the reverse is the same`; `refuses fractions, 0, 4097 and areas beside the canvas`; `keeps nothing when only growing`.
+- [x] Write the failing tests for painted areas: one for each row of the table in design §5.5 that belongs to `DocumentState`; `without a stated area the whole canvas counts`, for `replaceRaster` and `insertLayer`; `never reads pixels` (the fake throws on `getImageData`).
+- [x] Write the failing tests for strips: `restores strips at their place in every layer`; `copies nothing outside the painted area`; `releases everything when the n-th strip fails`.
+- [x] Write the failing tests for memory, with the values of spec §8 in MiB: `growing 8 layers from 2048 to 4096 needs 720, and so does its undo`; `with 8 layers painted in the added area, undo needs 1104`; `a mixed change of 12 layers, 4096 × 2048 to 2048 × 4096, needs 1024` and 13 are refused; `cropping A4 fits 14 layers and not 15`, `4096 × 4096 fits 7 and not 8`; `growing A4 to 4096 × 4096 fits 9 and not 10`; `undo of a crop beside a larger document needs more than the crop`; `existing steps and other documents count`; `an area widened after growing counts at the next check`: undo of 8 layers needs 1104 instead of 720 and is refused at 1024; `layers marked as a whole before growing need 720 both ways`; `layers marked as a whole before a crop count every cut pixel`.
+- [x] Run `npx vitest run src/editor`. Expected: the new tests fail.
+- [x] Implement. The request kind `resize` stays until T14 removes the copy that uses it.
+- [x] Run the standard checks. Expected: all pass.
+- [x] Commit: `feat(frontend): add rules for changing the canvas bounds`
 
 **Acceptance:** AC-69; unit parts of AC-25, 29, 40, 41, 56, 57.
 
@@ -342,14 +342,14 @@ export function cutBytes(layers: readonly { painted: Rect | null }[], canvas: Si
 
 **Produces:** `DisplayContainer`, `prepare` and `swap` of design §5.2, `RasterSurface.handOver(): { canvas; ctx }`.
 
-- [ ] Write the failing unit tests for ownership: `makes one canvas in its container`; `without a 2D context starting fails and leaves the container empty`; `disposing removes and frees the canvas`; `a second engine in the same container after disposing works, and the first one does nothing any more`.
-- [ ] Give the canvas to the renderer. Run the standard checks and the full suite on Chromium, with unchanged tests. Commit: `refactor(frontend): let the renderer own its display canvas`
-- [ ] Write the failing unit tests for exchanging: `prepares without touching the canvas on screen`; `the prepared picture equals a full drawing`; `swapping and going back allocates nothing and shows the earlier canvas`; `a waiting redraw is dropped by the swap`; `the prepared display is counted until it is shown or released, never twice`; `keeps the checkerboard`; `after 25 exchanges one canvas is left, all others have no pixels, and switching, closing and opening documents draw on the present one`; `the eyedropper reads the present canvas`.
-- [ ] Run the exchange in a throwaway page with recorded frames, in three browsers, and log that no empty frame appears. This shows only what browsers do. It is **not** the proof for the app: that is AC-66 in T14, when something exchanges.
-- [ ] Implement. Do not change `attach`.
-- [ ] **If** the exchange cannot keep the guarantee of design §5.3 without larger changes to the renderer, stop here and present limits and alternatives.
-- [ ] Run the standard checks, `tests/engine.spec.ts` and `tests/workspace.spec.ts` in three browsers. Expected: all pass.
-- [ ] Commit: `feat(frontend): prepare a display before it is shown`
+- [x] Write the failing unit tests for ownership: `makes one canvas in its container`; `without a 2D context starting fails and leaves the container empty`; `disposing removes and frees the canvas`; `a second engine in the same container after disposing works, and the first one does nothing any more`.
+- [x] Give the canvas to the renderer. Run the standard checks and the full suite on Chromium, with unchanged tests. Commit: `refactor(frontend): let the renderer own its display canvas`
+- [x] Write the failing unit tests for exchanging: `prepares without touching the canvas on screen`; `the prepared picture equals a full drawing`; `swapping and going back allocates nothing and shows the earlier canvas`; `a waiting redraw is dropped by the swap`; `the prepared display is counted until it is shown or released, never twice`; `keeps the checkerboard`; `after 25 exchanges one canvas is left, all others have no pixels, and switching, closing and opening documents draw on the present one`; `the eyedropper reads the present canvas`.
+- [x] Run the exchange in a throwaway page with recorded frames, in three browsers, and log that no empty frame appears. This shows only what browsers do. It is **not** the proof for the app: that is AC-66 in T14, when something exchanges.
+- [x] Implement. Do not change `attach`.
+- [x] **If** the exchange cannot keep the guarantee of design §5.3 without larger changes to the renderer, stop here and present limits and alternatives.
+- [x] Run the standard checks, `tests/engine.spec.ts` and `tests/workspace.spec.ts` in three browsers. Expected: all pass.
+- [x] Commit: `feat(frontend): prepare a display before it is shown`
 
 **Acceptance:** display parts of AC-27, AC-41, AC-59, AC-66 at unit level.
 
@@ -362,8 +362,8 @@ export function cutBytes(layers: readonly { painted: Rect | null }[], canvas: Si
 
 **Produces:** `changeProperties` of design §5.2, and `steps(): ({ kind: 'stroke'; layer?: string } | { kind: 'resize' | 'crop'; to: Size } | { kind: 'properties'; dpi?: number; background?: Background })[]`, replacing `strokes()`.
 
-- [ ] Commit the rename alone, with unchanged behaviour: `refactor(frontend): let the edit history hold several kinds of steps`
-- [ ] Write the failing tests:
+- [x] Commit the rename alone, with unchanged behaviour: `refactor(frontend): let the edit history hold several kinds of steps`
+- [x] Write the failing tests:
   - `changes DPI without a redraw, preview, encode or raster`; `changes the background with one redraw and one preview`
   - `every layer keeps its canvas, version and encoded PNG`
   - `does nothing for equal values, also with another letter case`
@@ -373,10 +373,10 @@ export function cutBytes(layers: readonly { painted: Rect | null }[], canvas: Si
   - `layer changes between steps follow the table`, one case for each row of FR-HIS-07 without bounds
   - `is refused while drawing, opening and restoring`; `refuses invalid values and changes nothing`
   - `a listener that throws leaves a complete change and tells the others`
-- [ ] Run `npx vitest run src/editor/engine`. Expected: the new tests fail.
-- [ ] Implement design §5.4 for strokes and properties, and §5.6.
-- [ ] Run the standard checks. Expected: all pass.
-- [ ] Commit: `feat(frontend): change DPI and background with undo`
+- [x] Run `npx vitest run src/editor/engine`. Expected: the new tests fail.
+- [x] Implement design §5.4 for strokes and properties, and §5.6.
+- [x] Run the standard checks. Expected: all pass.
+- [x] Commit: `feat(frontend): change DPI and background with undo`
 
 **Acceptance:** AC-53, AC-54; unit parts of AC-36, AC-50, AC-52.
 
@@ -389,21 +389,21 @@ export function cutBytes(layers: readonly { painted: Rect | null }[], canvas: Si
 
 **Consumes:** T09, T10, T11. **Produces:** `changeBounds`, `estimateBounds`, `prepareBounds`, `replaceCanvas` and the `bounds` change of design §5.2.
 
-- [ ] Write the failing tests for the result: `changes all layers, also hidden and locked ones, and keeps their properties`; `equals the expected picture for grown, shrunk and mixed bounds`; `does nothing for unchanged bounds`; `is refused while drawing, opening and restoring`; `draws the whole canvas once for each bounds change`; `stays exact over 50 rounds`.
-- [ ] Write the failing tests for failures (design §11). Each runs for the change, its undo and its redo, compares everything named in AC-27, and checks that going back allocated nothing:
+- [x] Write the failing tests for the result: `changes all layers, also hidden and locked ones, and keeps their properties`; `equals the expected picture for grown, shrunk and mixed bounds`; `does nothing for unchanged bounds`; `is refused while drawing, opening and restoring`; `draws the whole canvas once for each bounds change`; `stays exact over 50 rounds`.
+- [x] Write the failing tests for failures (design §11). Each runs for the change, its undo and its redo, compares everything named in AC-27, and checks that going back allocated nothing:
   - `a failure at every allocation and copy leaves no trace` — repeats with `failAllocation(n)` and a failing copy *n* = 1, 2, … until it succeeds
   - `a failure while drawing the prepared display leaves no trace`
   - `a failure in each action of the commit goes back` — exchange, `replaceCanvas`, move in the history
   - `a listener that throws leaves a complete change and tells the others`
   - `a save, preview, export or memory report that is due sees only whole documents`
-- [ ] Write the failing tests for memory: `the highest counted bytes are the calculated ones`, for crop, growth, mixed, undo and redo, alone and beside another document; `growing eight layers and undoing it fits the same budget`; `a copy with pixels in the added area makes undo need more`: refused with its step kept, successful after closing another document, and redo returns the pixels; `new steps after a refused undo leave it in its place`; `a brush that fails while writing marks the whole layer until its pixels are back`; `every accepted random change can be undone at once`.
-- [ ] Write the failing tests for history: `undoes and redoes strokes, bounds and property changes in order`; `a duplicate made between undo and redo keeps all pixels`; `the thirteenth step, a new step, deleting, merging and closing release cut pixels`; `redo stays after a refused or failed change`.
-- [ ] Write the reference model of design §5.4 and the test `a random sequence equals the reference model`: 200 seeded sequences of 40 operations of all kinds, layer operations included. After each: pixels, size, DPI, background, order, steps, and transparent pixels outside each painted area.
-- [ ] Run `npx vitest run src/editor/engine`. Expected: the new tests fail.
-- [ ] Implement in the order of design §5.3. Extend the leak check by the kept rasters.
-- [ ] Bring the chosen way in `tests/perf/cut-pixels.spec.ts` in line with the final order of copying, and run it again in three browsers. Expected: 0 differing bytes after 1, 12 and 50 rounds. The test through the interface follows in T14.
-- [ ] Put one fault in on purpose for each: skip a release, swap two strips, leave out the way back of the display, make a painted area one pixel too small, keep the area small for an operation without a region. Expected: a test fails each time. Take them out and log it.
-- [ ] Commit: `feat(frontend): resize and crop the open document with undo`
+- [x] Write the failing tests for memory: `the highest counted bytes are the calculated ones`, for crop, growth, mixed, undo and redo, alone and beside another document; `growing eight layers and undoing it fits the same budget`; `a copy with pixels in the added area makes undo need more`: refused with its step kept, successful after closing another document, and redo returns the pixels; `new steps after a refused undo leave it in its place`; `a brush that fails while writing marks the whole layer until its pixels are back`; `every accepted random change can be undone at once`.
+- [x] Write the failing tests for history: `undoes and redoes strokes, bounds and property changes in order`; `a duplicate made between undo and redo keeps all pixels`; `the thirteenth step, a new step, deleting, merging and closing release cut pixels`; `redo stays after a refused or failed change`.
+- [x] Write the reference model of design §5.4 and the test `a random sequence equals the reference model`: 200 seeded sequences of 40 operations of all kinds, layer operations included. After each: pixels, size, DPI, background, order, steps, and transparent pixels outside each painted area.
+- [x] Run `npx vitest run src/editor/engine`. Expected: the new tests fail.
+- [x] Implement in the order of design §5.3. Extend the leak check by the kept rasters.
+- [x] Bring the chosen way in `tests/perf/cut-pixels.spec.ts` in line with the final order of copying, and run it again in three browsers. Expected: 0 differing bytes after 1, 12 and 50 rounds. The test through the interface follows in T14.
+- [x] Put one fault in on purpose for each: skip a release, swap two strips, leave out the way back of the display, make a painted area one pixel too small, keep the area small for an operation without a region. Expected: a test fails each time. Take them out and log it.
+- [x] Commit: `feat(frontend): resize and crop the open document with undo`
 
 **Acceptance:** unit parts of AC-24 to AC-29, AC-36 to AC-42, AC-56 to AC-60, AC-67 and AC-69. **C4.** Review the size of `drawing-engine.ts`; if the order of steps is hard to follow there, propose a split before T14.
 
@@ -416,19 +416,19 @@ export function cutBytes(layers: readonly { painted: Rect | null }[], canvas: Si
 
 **Produces:** `printSizeText(size: Size, dpi: number): string` and `dpiError(dpi: number): string` in `shared/canvas-dimensions.ts`, used by both dialogs; the form emits `submit: [{ dpi?: number; background?: Background }]`.
 
-- [ ] Move the rules and take out the two fields, with unchanged behaviour. Run `tests/canvas.spec.ts` and `tests/presets.spec.ts` in three browsers without changing them. Commit: `refactor(frontend): share the resolution and background fields`
-- [ ] Invoke `impeccable` for the dialog.
-- [ ] Write the failing unit test `gives the print size and the error for each limit` — 2480 × 3508 at 300 → "209.97 × 297.01 mm"; 1 and 2400 pass; 0, 0.5, 2401, empty and nine decimals fail.
-- [ ] Write the failing browser tests:
+- [x] Move the rules and take out the two fields, with unchanged behaviour. Run `tests/canvas.spec.ts` and `tests/presets.spec.ts` in three browsers without changing them. Commit: `refactor(frontend): share the resolution and background fields`
+- [x] Invoke `impeccable` for the dialog.
+- [x] Write the failing unit test `gives the print size and the error for each limit` — 2480 × 3508 at 300 → "209.97 × 297.01 mm"; 1 and 2400 pass; 0, 0.5, 2401, empty and nine decimals fail.
+- [x] Write the failing browser tests:
   - `changing the DPI keeps pixels and shows the new print size`; `a wrong DPI is explained and Apply is off`; `a document with 5000 DPI keeps it when only the background changes`
   - `the background shows on canvas, navigator, library picture and export` for white → transparent → `#336699`, with every layer byte for byte unchanged
   - `DPI and background survive saving, reopening, duplicating, saving as a copy and a project file`
   - `the exported PNG holds the changed DPI` for 72, 72.05, 300 and 2400, read from `pHYs`; expected 2835, 2837, 11811 and 94488
   - `undo and redo return both`; `Apply without a difference is off and saves nothing`; `a DPI change makes no picture and encodes nothing, also in the next save`
   - keyboard, axe, widths from 360 px
-- [ ] Implement design §5.6.
-- [ ] Run standard checks; `tests/canvas-properties.spec.ts`, `tests/canvas.spec.ts`, `tests/project-files.spec.ts`, `tests/library.spec.ts` and `tests/controls.spec.ts` in three browsers; full suite on Chromium. Expected: all pass.
-- [ ] Commit: `feat(frontend): change DPI and background of the open canvas`
+- [x] Implement design §5.6.
+- [x] Run standard checks; `tests/canvas-properties.spec.ts`, `tests/canvas.spec.ts`, `tests/project-files.spec.ts`, `tests/library.spec.ts` and `tests/controls.spec.ts` in three browsers; full suite on Chromium. Expected: all pass.
+- [x] Commit: `feat(frontend): change DPI and background of the open canvas`
 
 **Acceptance:** AC-50 to AC-52, AC-55; AC-43 for properties. New area with the changed background (AC-52) follows in T14.
 
@@ -451,12 +451,12 @@ export function sideChanges(canvas: Size, bounds: Rect): { left: number; top: nu
 export function documentChanged(change: DocumentChange, editor: EngineDocument): void
 ```
 
-- [ ] Invoke `impeccable` for the dialog.
-- [ ] Write the failing unit tests: `anchors all nine positions` with differences of ±1, ±2, ±3; `growing and shrinking by the same amount cancel out`; `the locked ratio does not drift over 100 changes`; `the other side is at least 1`; `a bounds change moves the view of its document only`.
-- [ ] Write the failing browser tests in `canvas-bounds.spec.ts`: anchors with real pixels; lock, sizes, texts, errors, keyboard, axe; `undo and redo of a cut change no byte` for opaque, translucent and transparent layers after 1, 12 and 50 rounds; `the kept artwork stays in place on the screen`; `a canvas that would be completely outside is centred with the same zoom and angle`; `new area shows the present background`; `the studio works after 1 and 25 exchanged canvases`, with all situations of AC-66: switching, reopening, library, stopping and starting the app; `a crop during a running save is stored completely by the next one`; save, close and open again; exported size and unchanged DPI; print size in the dialog; history texts; refusal with a small budget; `a refused undo says whether closing documents helps`, for all three cases of FR-MEM-04, with the step still there.
-- [ ] Implement. Remove `openResizedCopy`, the request kind `resize` and the acceptance of layers of another size when opening. Change the tests of spec §11.2.
-- [ ] Run standard checks; `npx playwright test tests/canvas-bounds.spec.ts tests/engine.spec.ts tests/workspace.spec.ts tests/workspace-storage.spec.ts tests/project-files.spec.ts tests/project-storage.spec.ts --workers=2`; full suite on Chromium. Expected: all pass.
-- [ ] Commit: `feat(frontend): resize the open canvas in place`
+- [x] Invoke `impeccable` for the dialog.
+- [x] Write the failing unit tests: `anchors all nine positions` with differences of ±1, ±2, ±3; `growing and shrinking by the same amount cancel out`; `the locked ratio does not drift over 100 changes`; `the other side is at least 1`; `a bounds change moves the view of its document only`.
+- [x] Write the failing browser tests in `canvas-bounds.spec.ts`: anchors with real pixels; lock, sizes, texts, errors, keyboard, axe; `undo and redo of a cut change no byte` for opaque, translucent and transparent layers after 1, 12 and 50 rounds; `the kept artwork stays in place on the screen`; `a canvas that would be completely outside is centred with the same zoom and angle`; `new area shows the present background`; `the studio works after 1 and 25 exchanged canvases`, with all situations of AC-66: switching, reopening, library, stopping and starting the app; `a crop during a running save is stored completely by the next one`; save, close and open again; exported size and unchanged DPI; print size in the dialog; history texts; refusal with a small budget; `a refused undo says whether closing documents helps`, for all three cases of FR-MEM-04, with the step still there.
+- [x] Implement. Remove `openResizedCopy`, the request kind `resize` and the acceptance of layers of another size when opening. Change the tests of spec §11.2.
+- [x] Run standard checks; `npx playwright test tests/canvas-bounds.spec.ts tests/engine.spec.ts tests/workspace.spec.ts tests/workspace-storage.spec.ts tests/project-files.spec.ts tests/project-storage.spec.ts --workers=2`; full suite on Chromium. Expected: all pass.
+- [x] Commit: `feat(frontend): resize the open canvas in place`
 
 **Acceptance:** AC-24 to AC-26, 30, 31, 38, 43, 44 and 65 for resizing; AC-42 and AC-60 in the browser; AC-52, AC-66 and AC-68 complete.
 
@@ -482,12 +482,12 @@ export function typedFrame(frame: Rect, field: 'x' | 'y' | 'width' | 'height', v
 export function useCrop(view: ReturnType<typeof useCanvasView>): { frame: Ref<Rect | null>; start(): void; confirm(): void; cancel(): void }
 ```
 
-- [ ] Invoke `impeccable` for overlay and bar.
-- [ ] Write the failing unit tests: `edges stay whole, inside and at least 1 px apart` (seeded, all handles, with and without ratio); `a handle dragged past the other side stops`; `moving stops at the edge without changing the size`; `with the lock, corners keep the opposite corner and sides grow evenly from the middle`, also at the edge of the canvas and for 1 px; `the locked ratio does not drift over 100 changes`: each size equals the one from a single change, and the side that follows is within half a pixel of the original ratio unless it would be under 1 px, for 3 : 2, 1601 × 997 and 4096 × 1; `every point around a frame has one target` (sides of 0, 40, 87, 88, 131, 132 and 600 px, turned and mirrored, both reaches); `arrow keys follow the screen in turned and mirrored views`, at exactly 45° too.
-- [ ] Write the failing browser tests: `each handle crops exactly the chosen pixels in a turned and mirrored view`; `typing and arrow keys set the frame`; `left, top, width and height can be typed at 360 px`; `a frame of 1 px can be moved and enlarged with a finger`; `two fingers during a frame change keep the frame and move the view`; `navigation works and drawing, eyedropper, undo and redo do not`; `Crop is off for the whole canvas`; `Escape cancels cropping first`; one test for each reason of FR-CRP-06, with `replacing the document ends cropping`; `a refused crop keeps its frame`; the rows of spec §6.3 about cropping; axe; widths from 360 to 1920 px.
-- [ ] Implement design §5.8. Check the bar at 360 px in all three browsers; if it does not fit, use the second row described there.
-- [ ] Run standard checks; `tests/canvas-bounds.spec.ts` and `tests/navigation.spec.ts` in three browsers; full suite on Chromium. Expected: all pass.
-- [ ] Commit: `feat(frontend): crop the canvas`
+- [x] Invoke `impeccable` for overlay and bar.
+- [x] Write the failing unit tests: `edges stay whole, inside and at least 1 px apart` (seeded, all handles, with and without ratio); `a handle dragged past the other side stops`; `moving stops at the edge without changing the size`; `with the lock, corners keep the opposite corner and sides grow evenly from the middle`, also at the edge of the canvas and for 1 px; `the locked ratio does not drift over 100 changes`: each size equals the one from a single change, and the side that follows is within half a pixel of the original ratio unless it would be under 1 px, for 3 : 2, 1601 × 997 and 4096 × 1; `every point around a frame has one target` (sides of 0, 40, 87, 88, 131, 132 and 600 px, turned and mirrored, both reaches); `arrow keys follow the screen in turned and mirrored views`, at exactly 45° too.
+- [x] Write the failing browser tests: `each handle crops exactly the chosen pixels in a turned and mirrored view`; `typing and arrow keys set the frame`; `left, top, width and height can be typed at 360 px`; `a frame of 1 px can be moved and enlarged with a finger`; `two fingers during a frame change keep the frame and move the view`; `navigation works and drawing, eyedropper, undo and redo do not`; `Crop is off for the whole canvas`; `Escape cancels cropping first`; one test for each reason of FR-CRP-06, with `replacing the document ends cropping`; `a refused crop keeps its frame`; the rows of spec §6.3 about cropping; axe; widths from 360 to 1920 px.
+- [x] Implement design §5.8. Check the bar at 360 px in all three browsers; if it does not fit, use the second row described there.
+- [x] Run standard checks; `tests/canvas-bounds.spec.ts` and `tests/navigation.spec.ts` in three browsers; full suite on Chromium. Expected: all pass.
+- [x] Commit: `feat(frontend): crop the canvas`
 
 **Acceptance:** AC-17, AC-18 complete; AC-32 to AC-35; AC-44, AC-46, AC-62, AC-64, AC-65. **C5.**
 
@@ -498,16 +498,16 @@ export function useCrop(view: ReturnType<typeof useCanvasView>): { frame: Ref<Re
 - **Files:** `tests/navigation.spec.ts`, `tests/canvas-bounds.spec.ts`, `tests/canvas-properties.spec.ts`, `tests/visual.spec.ts`, `tests/baselines/` and `linux/`, `tests/perf/navigation.spec.ts`, `verification-log.md`.
 - **Requirements:** all; NFR-04 to 09, 11 to 13.
 
-- [ ] Make a table of AC-01 to AC-69 with test names in the log. Close every gap.
-- [ ] Browser test `strokes, crops, resizes, property and layer changes undo in order` with real pixels (AC-36, AC-39). It compares each step with what the browser held before that step, so the PNG limit of WebKit for strokes stays apart (NFR-03).
-- [ ] Browser test `outside its painted area a layer is transparent` with real strokes of both brushes (AC-56).
-- [ ] Run the three new specs with the Rust brush, in three browsers.
-- [ ] Measure five runs each against the build of T01: all comparisons of design §11.1 on W1, W2, WA, WM and WG, and WL and WX if the guard allows. Record counted bytes before, at the highest point and after; the encoding of the next save on its own; the level of process memory as information. Judge by NFR-04, 06, 07, 12 and 13 only.
-- [ ] Run 50 rounds of crop and undo through the app in each browser and apply the rule of NFR-07 (AC-67).
-- [ ] If the guard skips a workload, record it as skipped, with the memory it needs and what it would have shown. Never switch the guard off. At C6, list each gap and ask for its approval, or for a repeat with other programs closed. Do not close them yourself.
-- [ ] Update the visual baselines, Windows locally and Linux in the image named in `ci.yml`. List each changed image. Look at each one.
-- [ ] Run the full suite in three browsers: `npx playwright test --workers=2`. Then the opt-in runs `compat` and `earlier-builds` against the build of T01. Expected: all pass.
-- [ ] Commit: `test(frontend): cover navigation and canvas changes`
+- [x] Make a table of AC-01 to AC-69 with test names in the log. Close every gap.
+- [x] Browser test `strokes, crops, resizes, property and layer changes undo in order` with real pixels (AC-36, AC-39). It compares each step with what the browser held before that step, so the PNG limit of WebKit for strokes stays apart (NFR-03).
+- [x] Browser test `outside its painted area a layer is transparent` with real strokes of both brushes (AC-56).
+- [x] Run the three new specs with the Rust brush, in three browsers.
+- [x] Measure five runs each against the build of T01: all comparisons of design §11.1 on W1, W2, WA, WM and WG, and WL and WX if the guard allows. Record counted bytes before, at the highest point and after; the encoding of the next save on its own; the level of process memory as information. Judge by NFR-04, 06, 07, 12 and 13 only.
+- [x] Run 50 rounds of crop and undo through the app in each browser and apply the rule of NFR-07 (AC-67).
+- [x] If the guard skips a workload, record it as skipped, with the memory it needs and what it would have shown. Never switch the guard off. At C6, list each gap and ask for its approval, or for a repeat with other programs closed. Do not close them yourself.
+- [x] Update the visual baselines, Windows locally and Linux in the image named in `ci.yml`. List each changed image. Look at each one.
+- [x] Run the full suite in three browsers: `npx playwright test --workers=2`. Then the opt-in runs `compat` and `earlier-builds` against the build of T01. Expected: all pass.
+- [x] Commit: `test(frontend): cover navigation and canvas changes`
 
 **Acceptance:** AC-01 to AC-69. **C6.**
 
@@ -518,12 +518,12 @@ export function useCrop(view: ReturnType<typeof useCanvasView>): { frame: Ref<Re
 - **Files:** those of design §12, `verification-log.md`.
 - **Requirements:** NFR-09, NFR-10.
 
-- [ ] Update texts and diagrams; render them with `render.mjs` and look at them.
-- [ ] Note in the F002, F003 and F006 specifications, next to the rules of spec §11.1, that F007 replaces or delivers them. Not earlier, because until then the old rules describe the app.
-- [ ] Review names, comments, file sizes, folders and imports against `CLAUDE.md`. Search comments for ids: `grep -rnE "(FR|NFR|AC)-[0-9]|\bT[0-9]{2}\b|F007" frontend/src`. Expected: no hit in a comment.
-- [ ] Run every job of `ci.yml` from a clean state, one after the other, including the full stack with the real Rust brush.
-- [ ] Stop what this work started, remove its temporary builds, keep volumes and useful caches. Record resources.
-- [ ] Commit: `docs(docs): describe canvas navigation, resizing and cropping`
+- [x] Update texts and diagrams; render them with `render.mjs` and look at them.
+- [x] Note in the F002, F003 and F006 specifications, next to the rules of spec §11.1, that F007 replaces or delivers them. Not earlier, because until then the old rules describe the app.
+- [x] Review names, comments, file sizes, folders and imports against `CLAUDE.md`. Search comments for ids: `grep -rnE "(FR|NFR|AC)-[0-9]|\bT[0-9]{2}\b|F007" frontend/src`. Expected: no hit in a comment.
+- [x] Run every job of `ci.yml` from a clean state, one after the other, including the full stack with the real Rust brush.
+- [x] Stop what this work started, remove its temporary builds, keep volumes and useful caches. Record resources.
+- [x] Commit: `docs(docs): describe canvas navigation, resizing and cropping`
 
 **Acceptance:** AC-49. **G3.**
 

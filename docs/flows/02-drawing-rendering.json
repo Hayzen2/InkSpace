@@ -32,7 +32,7 @@
       "lane": "step1",
       "col": 0,
       "type": "external",
-      "label": "Pen or mouse",
+      "label": "Pen, mouse or finger",
       "sublabel": "Wacom · XP-Pen · Huion"
     },
     {
@@ -49,7 +49,7 @@
       "col": 2,
       "type": "frontend",
       "label": "Normalize input",
-      "sublabel": "Document coordinates",
+      "sublabel": "Inverse view matrix",
       "icon": "active"
     },
     {

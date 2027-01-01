@@ -6,7 +6,7 @@
 | Backlog source | [`docs/tasks.md`](../../docs/tasks.md) |
 | Companion documents | [design.md](design.md) · [implementation-plan.md](implementation-plan.md) |
 | Branch | `feat/f007-canvas-navigation-modification` |
-| Status | **Approved (G1) on 2026-12-30**, including E9 to E14, Q5 and the final clarifications (§13). Implementation authorized (G2) on 2026-12-30, not started |
+| Status | **Approved (G1) on 2026-12-30**, including E9 to E14, Q5 and the final clarifications (§13). Implemented on the branch (G2 on 2026-12-30), with results in [verification-log.md](verification-log.md). Not merged |
 | Audit | 2026-12-30, `main` at `29a165d` (F006 merged, clean tree) |
 
 "F002" or "F006" with a requirement number means the specification of that feature. Those rules stay in force, unless §11 says that one changes.
@@ -353,6 +353,7 @@ Sizes are on the screen, so they do not depend on zoom.
 - **NFR-06 Time of bounds changes.** Two rules, each only for workloads where both sides succeed:
   - From pressing the button to the first frame with the new size, a resize is not slower than *Resize copy* in the build before F007, by the rule of NFR-04, for the same document, target size and top left anchor.
   - Undo and redo of a bounds change take at most twice the time of the change itself on the same document. They move the same kept pixels and also put the cut ones back.
+  - **Approved exception (2026-12-31).** In Firefox, making a large canvas smaller may take longer than the first rule allows. Measured with the final build: W2 +20 %, WA +36 %, WM +13 %. In return the change is atomic and can be undone. The rule itself is unchanged, and no other browser or change is excepted.
 - **NFR-13 Work of property changes.** A DPI change: 0 rasters, 0 composited pixels, 0 previews, 0 encodes. A background change: 0 layer rasters, one redraw of the canvas, one navigator picture, 0 layer encodes. The following save encodes no layer.
 - **NFR-07 Memory.** Counted bytes at the highest point and after an operation equal the formulas of §8.2. After closing the document they are as before it was opened. Over 50 rounds of the same change and undo, the counted bytes return to the same value each time, and the memory of the browser processes is bounded: the median of the last 10 rounds is above that of rounds 11 to 20 by at most 10 % or the calculated highest point of one operation, whichever is more. If it is above, 200 rounds decide: memory that levels off passes, memory that keeps growing fails.
 - **NFR-08 Browsers.** Chromium, Firefox and WebKit as run by Playwright. Both brushes. Real Safari and real tablets are not covered.

@@ -23,9 +23,10 @@ frontend/
     services/             Service contracts, mock/ adapters (selected) and http/ adapters
     editor/               Drawing engine, independent of Vue
       document/           Project format and the state of the open document
-      engine/             The engine's public class, its documents, stroke history, document conversion
-      raster/             Pixel buffers, memory budget, layer images
-      rendering/          Compositing, redraws, previews
+      engine/             The engine's public class, its documents, undo steps, changes of the canvas size, document conversion
+      raster/             Pixel buffers, memory budget, layer images, pixels cut off by a smaller canvas
+      rendering/          The canvas on screen, compositing, redraws, previews
+      viewport/           Zoom, position, rotation and mirroring as one matrix
       brush/              Canvas 2D brush and the Rust / WASM adapter
     shared/               Dropdown, modal, sizes and units, resolution and background fields, preferences, downloads
     styles/               Theme, base elements, page frame, dialogs, small screens; app.css sets the order of all global styles
@@ -75,7 +76,11 @@ Frontend paths are relative to `frontend/src/`.
 | How the library finds and orders projects | `features/library/domain/library-view.ts`, `features/library/composables/use-library.ts` |
 | Renaming, duplicating or deleting a project | `app/composables/use-project-actions.ts`, `session/project-changes/` |
 | Strokes, undo or layers | `editor/engine/drawing-engine.ts` |
-| Pen, touch and zoom behaviour | `features/studio/composables/use-canvas-input.ts` |
+| Resizing or cropping the open canvas | `editor/engine/bounds-change.ts`, `features/studio/components/ResizeCanvasForm.vue`, `features/studio/composables/use-crop.ts` |
+| Whether a change fits into memory | `editor/raster/memory-budget.ts` |
+| How the canvas is placed on the screen | `editor/viewport/view-transform.ts`, `features/studio/composables/use-canvas-view.ts` |
+| Pen, touch and wheel behaviour | `features/studio/composables/use-canvas-input.ts` |
+| Keyboard shortcuts of the studio | `features/studio/composables/use-keyboard-shortcuts.ts` |
 
 ## Tests
 

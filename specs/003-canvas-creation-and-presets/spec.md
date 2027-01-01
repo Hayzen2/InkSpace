@@ -76,7 +76,7 @@ Checked and not a defect: typing decimals such as `1.05` works in all three brow
 | Canvas sides above 4096 px, budget calibration, tiled storage | F029 |
 | Project format or project storage changes, preset files | F004 |
 | Keeping several documents in memory; releasing the open document when returning to the library | F006 |
-| Resizing or cropping, changing DPI or background of an existing document | F007 |
+| Resizing or cropping, changing DPI or background of an existing document | F007 (done there) |
 | Trim, bleed, safe areas, multi-page comics | F026 |
 | Print production, PDF, CMYK | F028 |
 | Synchronizing presets to an account | F022, F024 |
@@ -139,7 +139,7 @@ No backend, PostgreSQL, dependency, Rust, Docker or CI change.
 - **FR-DPI-02.** With px selected, changing DPI keeps the pixels and changes the print size. With mm, cm or in selected, it keeps the print size and changes the pixels. A visible hint says which applies.
 - **FR-DPI-03.** The dialog shows pixel dimensions and print size together. With px selected, print size is calculated from the raster size; with a physical unit selected, it is the authored size.
 - **FR-DPI-04.** DPI is document metadata: stored in the project, restored on open and written to PNG exports. It never depends on, or affects, device pixel ratio, zoom or on-screen size.
-- **FR-DPI-05.** The 1 to 2400 range applies to creation only. Existing projects with any DPI accepted today still open.
+- **FR-DPI-05.** The 1 to 2400 range applies to creation only. Existing projects with any DPI accepted today still open. *(Since F007, the range also applies when the DPI of an open document is edited.)*
 
 ### 5.5 Orientation and ratio (FR-ORI)
 

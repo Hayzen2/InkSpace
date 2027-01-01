@@ -40,17 +40,19 @@ const sheets = {
     ports:{'wasm-fallback':[4.8,4]},
     via:{'wasm-fallback':[[4.8,0.5],[4,0.5]],'control-module':[[4,0.38],[3,0.38]],'rust-pixels':[[5,2]]},
     labels:{'wasm-fallback':[4.5,0.5]},
-    note:'Tablet brands are compatibility targets. If the WASM module is missing or its compute step fails, the TypeScript brush paints that segment with Canvas 2D.'
+    note:'Changing the view changes one matrix and draws no pixel. Tablet brands are compatibility targets. Without a working WASM step, the TypeScript brush paints the segment.'
   },
   '03': {
-    rows:['pen','layers','history'],
+    rows:['pen','layers','history','canvas'],
     ports:{'visible-lock':[2.2,2.83],'lock-paint':[3.15,3.15],'update-mix':[1.18,4.83],'mix-refresh':[5.14,5.14]},
     via:{
       'visible-lock':[[2.2,0.5],[2.83,0.5]],'update-mix':[[1.18,1.42],[4.83,1.42]],
       'update-commands':[[1,1.56],[4,1.56]],'commands-mix':[[4.5,2],[4.5,1]],
-      'before-mix':[[1,2.4],[5.49,2.4],[5.49,1]],'after-mix':[[3,2.4],[5.49,2.4],[5.49,1]]
+      'before-mix':[[1,2.4],[5.49,2.4],[5.49,1]],'after-mix':[[3,2.4],[5.49,2.4],[5.49,1]],
+      'fits-refuse':[[1,3.42],[5,3.42]]
     },
-    note:'Undo and redo prepare the pixels in a temporary layer and swap it in only when complete. Opacity and visibility edits bypass stroke history.'
+    labels:{'fits-refuse':[3,3.42]},
+    note:'Undo, redo and canvas changes are prepared beside the document and swapped in only when complete. Opacity and visibility edits are not steps.'
   },
   '04': {
     rows:['disk','store','history','folder'],
@@ -87,7 +89,7 @@ const sheets = {
 const esc = t => t.replaceAll('&','&amp;').replaceAll('<','&lt;')
 const pick = (n,pattern) => pattern.test(n.id+' '+n.label+' '+(n.sublabel||''))
 function symbol(n){
- const custom={open:'vue',doc:'file',rust:'rust',draw:'pen',before:'history',after:'history',again:'history',control:'engine',module:'engine',end:'pen',normalize:'pointer',confirm:'disk',done:'cloud',retry:'sync',timer:'disk',grant:'lock',issue:'lock',save:'store',refresh:'canvas',overwrite:'sync',error:'cloud',tool:'pen'}
+ const custom={open:'vue',doc:'file',rust:'rust',draw:'pen',before:'history',after:'history',again:'history',control:'engine',module:'engine',end:'pen',normalize:'pointer',confirm:'disk',done:'cloud',retry:'sync',timer:'disk',grant:'lock',issue:'lock',save:'store',refresh:'canvas',resize:'canvas',cut:'history',overwrite:'sync',error:'cloud',tool:'pen'}
  if(custom[n.id])return custom[n.id]
  if(pick(n,/PostgreSQL/))return 'postgresql'
  if(pick(n,/MinIO/))return 'box'
@@ -158,7 +160,7 @@ function render(name){
  for(const n of nodes){
    const [col,row]=sheet.positions?.[n.id]||[n.col,lanes.findIndex(l=>l.id===n.lane)]
    n.x=X(col);n.y=Y(row);n.ask=n.icon==='decision'
-   n.color=['deny','reject','missing','invalid','blocked','failed','error'].includes(n.id)?red:
+   n.color=['deny','reject','refuse','missing','invalid','blocked','failed','error'].includes(n.id)?red:
      n.icon==='active'?purple:({database:teal,frontend:blue,external:blue,backend:orange,security:orange,cloud:orange})[n.type]
    map[n.id]=n
  }

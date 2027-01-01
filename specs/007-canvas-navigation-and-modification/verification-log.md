@@ -12,6 +12,8 @@ The Rust tests and the WASM build run in Docker (`rust:1-bookworm`), because thi
 
 G1 and G2 were given on 2026-12-30. G2 covers the implementation and local commits on `feat/f007-canvas-navigation-modification`. Pushing the implementation, a pull request and merging are excluded until G4 and G5.
 
+On 2026-12-31 one performance exception was approved for C6: in Firefox, making a large canvas smaller may take longer than before. Skipping workloads was not approved, so all were measured.
+
 ## T01 — Baseline (2026-12-30, application code of `0ca9fff`, the same as `main`)
 
 The branch was clean and one commit ahead of `main`. That commit adds only the documents of this feature.
@@ -760,3 +762,27 @@ This feature changes neither the database version nor the project file: the boun
 | Pixels, atomic changes, going back after a failure | Byte for byte equal in the unit tests, and in the built app in three browsers |
 | Counted memory and release | Equal the formulas in every run; constant over 50 rounds |
 | Storage and compatibility | Pass, see above |
+
+## T17 — Documentation and local checks (2027-01-02)
+
+**Documents.** Updated: `codebase-map.md`, `limits-and-security.md`, flows 02 and 03 (rendered and looked at), one line of the README, the table of specs in `CLAUDE.md`, and notes in F002, F003 and F006 where F007 replaces or delivers a rule. The specification and design of F007 now describe what was built, with the approved exception at NFR-06.
+
+**The jobs of `ci.yml`**, each from an export of `f8cee47` without any earlier build output, in containers. Only documents changed after that commit.
+
+| Job | Result |
+|---|---|
+| `frontend` | `npm ci`, lint, format, build and unit tests pass. The run of the same code on Windows counted 992 tests |
+| `e2e`, in the image that CI uses | 517 passed in Chromium, with the Linux screenshots |
+| `rust` | 5 passed. `wasm-pack` 0.15.0 builds the module |
+| `backend` | 78 unit and 27 integration tests pass with Java 25 |
+| `stack` | All services healthy, readiness `UP`. 7 passed with the real Rust brush |
+
+**Review.** This was a self-review by the author, not a second pair of eyes. It covered the engine, renderer, history, crop, view and input code, names, comments and folders. No defects were found.
+
+- There is no import cycle among 162 files. The engine imports nothing from Vue, `features/`, `session/` or `services/`.
+- No id of a requirement or task is in a comment. The one hit of the search is a path in a drawing in `BrushPanel.vue`.
+- No dependency was added. Backend, Rust and workflow files are unchanged.
+- `drawing-engine.ts` has grown to about 1,200 lines. Splitting it would be a refactoring of its own, so it is only suggested.
+- All commits have the configured author and no trailers.
+
+**Resources.** The containers, servers and temporary builds of this work are gone, and Docker Desktop was stopped again. Two small volumes of the stack run, `inkspace-verify_pg_data` and `inkspace-verify_minio_data`, were left, because volumes are never deleted in a cleanup. They hold only test data. Images and build caches were kept.

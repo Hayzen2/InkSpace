@@ -130,7 +130,7 @@ Words used below:
 - **FR-DOC-02.** Each tab has a key of its own that stays for as long as the tab exists. Each document opened in it has a session identity of its own that is never used twice (§5.7).
 - **FR-DOC-03.** A project is open at most once in a browser tab. Opening it again activates its document. Projects with equal names and different ids are independent.
 - **FR-DOC-04.** At most one document is active. In the studio one always is. In the library the active document stays as it is, without work.
-- **FR-DOC-05.** A new canvas, a sample, an imported file, a resized copy and a project opened as a copy each become a new open document with its own project id. A project from the library, including a recovered one, keeps its id.
+- **FR-DOC-05.** A new canvas, a sample, an imported file, a resized copy and a project opened as a copy each become a new open document with its own project id. A project from the library, including a recovered one, keeps its id. *(Since F007, resizing changes the open document in place. There is no resized copy.)*
 - **FR-DOC-06.** Opening or creating a document leaves all others open and unchanged. It neither waits for their saves nor asks about them.
 - **FR-DOC-07.** The app starts without open documents. There is no fixed limit for their number; memory sets it.
 
@@ -183,7 +183,7 @@ Canvas rotation and an automatic fitting mode do not exist yet (F007). The full 
 
 ### 5.6 Undo and redo (FR-HIS)
 
-- **FR-HIS-01.** Each document has its own undo and redo steps with today's limit of 12 strokes and today's clearing rules. Undo and redo act on the active document only.
+- **FR-HIS-01.** Each document has its own undo and redo steps with today's limit of 12 strokes and today's clearing rules. Undo and redo act on the active document only. *(Since F007, the 12 steps are strokes, changes of the canvas, and changes of DPI and background.)*
 - **FR-HIS-02.** They survive switching, visits to the library, saves, renames, *Save as a copy*, and changes made elsewhere.
 - **FR-HIS-03.** Nothing done in one document adds, removes or clears a step of another. Steps are never removed to save memory.
 - **FR-HIS-04.** Steps end only when the user closes the document, confirms *Open the newer version*, or leaves the page.
@@ -259,10 +259,10 @@ A tab can keep its place while the document in it, or the project behind it, cha
 
 F002 FR-MEM-01 to 07 stay, with the same provisional ceiling of 1 GiB and the same reduction by device memory, and with the exact meaning below.
 
-- **FR-RAM-01.** There is one configurable budget for the whole workspace, not one per document. It covers the layers of all open documents, the display canvas, temporary rasters such as previews, exports and resized layers, rasters of an opening that is not finished, and the decoded image that an operation needs.
+- **FR-RAM-01.** There is one configurable budget for the whole workspace, not one per document. It covers the layers of all open documents, the display canvas, temporary rasters such as previews, exports and resized layers, rasters of an opening that is not finished, and the decoded image that an operation needs. *(Since F007, it also covers the pixels that a smaller canvas cut off and that are kept for undo.)*
 - **FR-RAM-02.** Every open document stays completely in memory until it is closed. Nothing is compressed, released or reloaded because of memory, time or inactivity.
 - **FR-RAM-03.** Estimates use everything in use now plus the highest need of the operation. The display counts with the size of the largest open document. So switching to it later never exceeds what was already checked.
-- **FR-RAM-04.** New canvas, resized copy, new layer, duplicate and merge are refused if they do not fit, before anything is allocated (F002 FR-MEM-03). There is no way around this.
+- **FR-RAM-04.** New canvas, resized copy, new layer, duplicate and merge are refused if they do not fit, before anything is allocated (F002 FR-MEM-03). There is no way around this. *(Since F007, resizing and cropping in place take the place of the resized copy, with the same check.)*
 - **FR-RAM-05.** Opening an existing project that does not fit **next to other open documents** is refused as well. F002's question (FR-MEM-04) appears only if **no other document is open**, so that a project that is too large by itself can still be opened. So at most one document can be in memory over the budget, and only alone.
 - **FR-RAM-06.** A confirmation counts for this one opening. It switches off no check: allocations of the opening itself and every later one are still checked. While a document is open over the budget, nothing further can be opened or created, and no layer can be added. Drawing, undo, saving, export and closing stay possible (F002 FR-MEM-05).
 - **FR-RAM-07.** *Open the newer version* counts both versions until the older one is released. It follows FR-RAM-05; the document it replaces does not count as another one. The question says that the document here is kept if opening fails.
@@ -440,7 +440,7 @@ Raster bytes are width × height × 4 for each layer. *b* is one layer of the do
 | Open an existing project | layers × b + display + one decoded image | Refused; alone: question |
 | Open the newer version | The same, next to the version it replaces | Refused; alone: question |
 | New canvas | layer + display + b | Refused |
-| Resized copy | F002 value; the original stays open | Refused |
+| Resized copy | F002 value; the original stays open | Refused *(Since F007: the document itself is resized, or refused if old and new layers do not fit together.)* |
 | Add, duplicate, merge | F002 values | Refused |
 | Undo, PNG export | F002 values, one at a time | Allowed as in F002; a failed allocation changes nothing |
 

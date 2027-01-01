@@ -2,8 +2,8 @@
   "schema_version": 2,
   "diagram_type": "workflow",
   "meta": {
-    "title": "Layer editing and history",
-    "subtitle": "Visibility and lock gate painting. Adding, removing, reordering and merging wait while a stroke or undo runs. Each open document keeps its last 12 strokes.",
+    "title": "Layers, canvas changes and history",
+    "subtitle": "Visibility and lock gate painting. Layer changes wait while a stroke or undo runs. Undo covers strokes, canvas size, DPI and background, up to 12 steps.",
     "locale": "en",
     "quality_profile": "showcase",
     "output": "03-layer-editing.html"
@@ -20,6 +20,10 @@
     {
       "id": "step3",
       "label": "History"
+    },
+    {
+      "id": "step4",
+      "label": "Canvas change"
     }
   ],
   "nodes": [
@@ -127,7 +131,7 @@
       "lane": "step3",
       "col": 0,
       "type": "external",
-      "label": "Undo stroke"
+      "label": "Undo step"
     },
     {
       "id": "before",
@@ -135,14 +139,14 @@
       "col": 1,
       "type": "frontend",
       "label": "Restore before",
-      "sublabel": "Temp raster, then swap"
+      "sublabel": "Prepare, then swap"
     },
     {
       "id": "redo",
       "lane": "step3",
       "col": 2,
       "type": "external",
-      "label": "Redo stroke"
+      "label": "Redo step"
     },
     {
       "id": "after",
@@ -150,15 +154,15 @@
       "col": 3,
       "type": "frontend",
       "label": "Restore after",
-      "sublabel": "Temp raster, then swap"
+      "sublabel": "Prepare, then swap"
     },
     {
       "id": "commands",
       "lane": "step3",
       "col": 4,
       "type": "frontend",
-      "label": "Property history",
-      "sublabel": "Unified commands",
+      "label": "Layer history",
+      "sublabel": "Layer edits as steps",
       "tag": "Planned"
     },
     {
@@ -168,6 +172,56 @@
       "type": "frontend",
       "label": "Refresh canvas",
       "sublabel": "Canvas 2D"
+    },
+    {
+      "id": "resize",
+      "lane": "step4",
+      "col": 0,
+      "type": "external",
+      "label": "Resize or crop",
+      "sublabel": "All layers at once"
+    },
+    {
+      "id": "fits",
+      "lane": "step4",
+      "col": 1,
+      "type": "frontend",
+      "label": "Fits in memory?",
+      "icon": "decision"
+    },
+    {
+      "id": "prepare",
+      "lane": "step4",
+      "col": 2,
+      "type": "frontend",
+      "label": "Prepare layers",
+      "sublabel": "Copies and new display",
+      "icon": "active"
+    },
+    {
+      "id": "exchange",
+      "lane": "step4",
+      "col": 3,
+      "type": "frontend",
+      "label": "Swap everything",
+      "sublabel": "Or go back completely",
+      "icon": "active"
+    },
+    {
+      "id": "cut",
+      "lane": "step4",
+      "col": 4,
+      "type": "frontend",
+      "label": "Record step",
+      "sublabel": "Keeps the cut pixels"
+    },
+    {
+      "id": "refuse",
+      "lane": "step4",
+      "col": 5,
+      "type": "frontend",
+      "label": "Refuse change",
+      "sublabel": "Nothing has changed"
     }
   ],
   "edges": [
@@ -288,6 +342,38 @@
       "to": "lock",
       "variant": "emphasis",
       "label": "Yes"
+    },
+    {
+      "id": "resize-fits",
+      "from": "resize",
+      "to": "fits",
+      "variant": "emphasis"
+    },
+    {
+      "id": "fits-prepare",
+      "from": "fits",
+      "to": "prepare",
+      "variant": "emphasis",
+      "label": "Yes"
+    },
+    {
+      "id": "prepare-exchange",
+      "from": "prepare",
+      "to": "exchange",
+      "variant": "emphasis"
+    },
+    {
+      "id": "exchange-cut",
+      "from": "exchange",
+      "to": "cut",
+      "variant": "emphasis"
+    },
+    {
+      "id": "fits-refuse",
+      "from": "fits",
+      "to": "refuse",
+      "variant": "dashed",
+      "label": "No"
     }
   ]
 }

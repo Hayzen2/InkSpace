@@ -2,7 +2,7 @@
 
 A drawing app that runs in the browser and saves your work locally. No account or server is needed.
 
-- Pressure-sensitive brush and eraser, layers, undo/redo and zoom
+- Pressure-sensitive brush and eraser, layers, undo/redo, zoom and rotation, resizing and cropping
 - Several open documents, and a library of your projects
 - Autosave in the browser, `.inkproj` project files and PNG export
 
