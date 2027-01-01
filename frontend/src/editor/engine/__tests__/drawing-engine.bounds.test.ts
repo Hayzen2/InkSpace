@@ -105,6 +105,24 @@ describe('changing the canvas bounds', () => {
     }
   })
 
+  it('copies only the painted part of each layer', async () => {
+    const t = await open(['#ff0000', '', ''])
+    const doc = content(t)
+    const area = rect(1, 2, 3, 2)
+    doc.markPixels(doc.layers[2].id, area)
+    t.engine.changeBounds(GROWN, 'resize')
+    const copies = doc.layers.map(({ raster }) =>
+      (raster.canvas as unknown as PixelCanvas).ctx.calls.filter((call) =>
+        call.startsWith('drawImage'),
+      ),
+    )
+    expect(copies).toEqual([
+      [`drawImage 0,0,${W},${H} 2,1,${W},${H}`],
+      [],
+      ['drawImage 1,2,3,2 3,3,3,2'],
+    ])
+  })
+
   it('does nothing for unchanged bounds', async () => {
     const t = await open()
     const allocated = t.rasters.fake.count()
@@ -152,22 +170,18 @@ describe('changing the canvas bounds', () => {
     expect(t.engine.changeBounds(CROPPED, 'crop')).toBe(true)
   })
 
-  it('draws the whole canvas once for each bounds change', async () => {
+  it('draws the layers once when the canvas grows, and not when it shrinks', async () => {
     const t = await open()
     const drawn = async (act: () => unknown) => {
-      const before = t.engine.stats()
+      const before = t.engine.stats().compositedPixels
       await act()
       t.scheduler.run()
-      const after = t.engine.stats()
-      const { width, height } = content(t).meta
-      expect(after.frames - before.frames).toBe(1)
-      expect(after.compositedPixels - before.compositedPixels).toBe(
-        width * height * 3,
-      )
+      return t.engine.stats().compositedPixels - before
     }
-    await drawn(() => t.engine.changeBounds(GROWN, 'resize'))
-    await drawn(() => undo(t))
-    await drawn(() => redo(t))
+    const all = 3 * GROWN.width * GROWN.height
+    expect(await drawn(() => t.engine.changeBounds(GROWN, 'resize'))).toBe(all)
+    expect(await drawn(() => undo(t))).toBe(0)
+    expect(await drawn(() => redo(t))).toBe(all)
   })
 
   it('tells of the change once it is complete', async () => {

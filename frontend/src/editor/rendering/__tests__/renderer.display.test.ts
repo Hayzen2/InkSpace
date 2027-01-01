@@ -122,19 +122,22 @@ describe('the display', () => {
 })
 
 describe('exchanging the display', () => {
-  const next = { width: 7, height: 5 }
-  function shown(background?: Background) {
+  // Cuts at the left and the top, adds at the right and the bottom.
+  const next = { x: 3, y: 2, width: 11, height: 10 }
+  function shown(background?: Background, bounds = next) {
     const kit = setup()
     const renderer = kit.start()
     const document = documentOf(kit.factory, background)
     renderer.attach(document)
-    // The same picture in another size.
-    const other = kit.factory.create(next.width, next.height)
-    other.ctx.fillStyle = '#2244ee'
-    other.ctx.fillRect(1, 1, 3, 2)
-    const layers = document.layers.map((layer) => ({ ...layer, raster: other }))
+    // The layer after the change, with something in the added area.
+    const moved = kit.factory.create(bounds.width, bounds.height)
+    moved.ctx.fillStyle = '#cc2233'
+    moved.ctx.fillRect(2 - bounds.x, 3 - bounds.y, 5, 4)
+    moved.ctx.fillStyle = '#2244ee'
+    moved.ctx.fillRect(size.width - bounds.x, 0, 1, 2)
+    const layers = document.layers.map((layer) => ({ ...layer, raster: moved }))
     const prepare = () =>
-      renderer.prepare(next, layers, document.meta.background)
+      renderer.prepare(bounds, layers, document.meta.background)
     return { ...kit, renderer, document, layers, prepare }
   }
 
@@ -149,16 +152,54 @@ describe('exchanging the display', () => {
     expect(canvas.data).toEqual(before)
   })
 
+  function fullDrawing({ layers, document }: ReturnType<typeof shown>) {
+    const { width, height } = layers[0].raster
+    const canvas = pixelCanvas(width, height)
+    const area = { x: 0, y: 0, width, height }
+    const { background } = document.meta
+    compositeRegion(asContext(canvas.ctx), layers, background, area)
+    return canvas.data
+  }
+  const pictureOf = ({ prepare }: ReturnType<typeof shown>) =>
+    (prepare().canvas as unknown as PixelCanvas).data
+
   it('the prepared picture equals a full drawing', () => {
-    const { layers, prepare } = shown()
-    const prepared = prepare().canvas as unknown as PixelCanvas
-    const expected = pixelCanvas(next.width, next.height)
-    compositeRegion(asContext(expected.ctx), layers, '#ffffff', {
-      x: 0,
-      y: 0,
-      ...next,
-    })
-    expect(prepared.data).toEqual(expected.data)
+    for (const background of ['#ffffff', 'transparent'] as const)
+      for (const bounds of [
+        next,
+        { x: 2, y: 1, width: 6, height: 7 },
+        { x: -2, y: -3, width: 17, height: 15 },
+      ]) {
+        const kit = shown(background, bounds)
+        expect(pictureOf(kit)).toEqual(fullDrawing(kit))
+      }
+  })
+
+  it('draws no layer when the new canvas shows only a part of the screen', () => {
+    const drawnFor = (bounds: typeof next) => {
+      const { renderer, prepare } = shown('#ffffff', bounds)
+      const before = renderer.counters().compositedPixels
+      prepare()
+      return renderer.counters().compositedPixels - before
+    }
+    expect(drawnFor({ x: 2, y: 1, width: 6, height: 7 })).toBe(0)
+    expect(drawnFor(next)).toBe(11 * 10)
+  })
+
+  it('draws the layers when the screen is not up to date', () => {
+    const inside = { x: 2, y: 1, width: 6, height: 7 }
+    const waiting = shown('#ffffff', inside)
+    const { ctx } = waiting.layers[0].raster
+    ctx.fillStyle = '#00ff00'
+    ctx.fillRect(1, 1, 2, 2)
+    waiting.renderer.invalidate({ x: 4, y: 3, width: 2, height: 2 })
+    expect(pictureOf(waiting)).toEqual(fullDrawing(waiting))
+
+    const lost = shown('#ffffff', inside)
+    const [canvas] = lost.container.children
+    canvas.data.fill(0)
+    Object.assign(canvas.ctx, { isContextLost: () => true })
+    expect(pictureOf(lost)).toEqual(fullDrawing(lost))
   })
 
   it('swapping and going back allocates nothing and shows the earlier canvas', () => {

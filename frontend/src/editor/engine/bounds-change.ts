@@ -1,4 +1,4 @@
-import { cutStrips, keptArea, movedArea } from '../document/canvas-bounds'
+import { cutStrips, movedArea } from '../document/canvas-bounds'
 import type { DocumentState } from '../document/document-state'
 import { unionRect, type Rect, type Size } from '../geometry'
 import { copyPixels, cutPixels, type CutPixels } from '../raster/cut-pixels'
@@ -41,24 +41,28 @@ export function prepareBounds(
     const strips = cutStrips(document.meta, bounds)
     const cut = cutPixels(rasters, document.layers, strips)
     made.push(cut)
-    const kept = keptArea(document.meta, bounds)
-    const place = { x: kept.x - bounds.x, y: kept.y - bounds.y }
     const layers: PreparedBounds['layers'] = new Map()
     for (const { id, raster: source, painted: area } of document.layers) {
       const raster = rasters.create(size.width, size.height)
       made.push(raster)
-      copyPixels(source, kept, raster, place)
+      // The rest of the layer is transparent. Not copying it saves time, and the memory
+      // that some browsers only use for canvases once they are written to.
+      const moved = movedArea(area, document.meta, bounds)
+      if (moved) {
+        const { x, y } = moved
+        const from = { ...moved, x: x + bounds.x, y: y + bounds.y }
+        copyPixels(source, from, raster, { x, y })
+      }
       returning?.cut.restore(id, raster)
       // Both areas together: the layer may have been painted since in a way that no
       // step describes.
-      const moved = movedArea(area, document.meta, bounds)
       const earlier = returning?.painted.get(id) ?? null
       const painted = moved ? unionRect(earlier, moved) : earlier
       if (!painted) markLayerEncoded(raster, '')
       layers.set(id, { raster, painted })
     }
     const display = renderer.prepare(
-      size,
+      bounds,
       document.layers.map((layer) => ({ ...layer, ...layers.get(layer.id)! })),
       background,
     )

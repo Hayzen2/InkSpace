@@ -6,7 +6,7 @@ import type { RasterFactory, RasterSurface } from './raster-factory'
 // Copies pixels exactly: whole-number positions, no scaling and nothing to blend with.
 // The target must be empty there.
 export function copyPixels(
-  source: RasterSurface,
+  source: Pick<RasterSurface, 'canvas'>,
   area: Rect,
   target: RasterSurface,
   at: Point,

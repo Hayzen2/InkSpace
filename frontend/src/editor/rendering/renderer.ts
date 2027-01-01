@@ -1,9 +1,11 @@
 import { clipRect, unionRect, type Rect, type Size } from '../geometry'
+import { keptArea } from '../document/canvas-bounds'
 import type {
   Background,
   DocumentState,
   Layer,
 } from '../document/document-state'
+import { copyPixels } from '../raster/cut-pixels'
 import { rasterBytes } from '../raster/memory-budget'
 import {
   freeCanvas,
@@ -177,26 +179,39 @@ export class Renderer {
     }
   }
 
-  // A second display with the complete picture, not on the screen yet. The caller
-  // releases it, unless an exchange with it was finished.
+  // A second display with the complete picture for these bounds of the present canvas,
+  // not on the screen yet. The caller releases it, unless an exchange with it was
+  // finished.
   prepare(
-    size: Size,
+    bounds: Rect,
     layers: readonly Layer[],
     background: Background,
   ): RasterSurface {
-    const prepared = this.options.factory.create(
-      size.width,
-      size.height,
-      'display',
-    )
+    const { width, height } = bounds
+    const prepared = this.options.factory.create(width, height, 'display')
     try {
       this.showBackground(prepared, background)
-      this.composite(prepared.ctx, layers, background, whole(size))
+      if (this.isOnScreen(bounds))
+        copyPixels(this.display, bounds, prepared, { x: 0, y: 0 })
+      else this.composite(prepared.ctx, layers, background, whole(bounds))
       return prepared
     } catch (error) {
       prepared.release()
       throw error
     }
+  }
+
+  // Whether the screen shows the whole picture for these bounds, with all changes up to
+  // now. Copying it is faster than drawing all layers again.
+  private isOnScreen(bounds: Rect) {
+    const { canvas, ctx } = this.display
+    const { width, height } = keptArea(canvas, bounds)
+    return (
+      width === bounds.width &&
+      height === bounds.height &&
+      !this.pending &&
+      !ctx.isContextLost?.()
+    )
   }
 
   swap(prepared: RasterSurface): Exchange {
