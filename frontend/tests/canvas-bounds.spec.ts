@@ -676,6 +676,29 @@ async function dragTo(p: Page, from: Point, to: Point) {
   await p.mouse.move(to.x, to.y)
   await p.mouse.up()
 }
+// Drags like a user and returns how far the browser says the pointer went, in document
+// pixels. Firefox and WebKit cut the positions of a test to whole pixels of the screen.
+async function dragAndMeasure(p: Page, from: Point, to: Point): Promise<Point> {
+  await p.evaluate(() => {
+    const reported: Record<string, { x: number; y: number }> = {}
+    Object.assign(window, { reported })
+    for (const type of ['pointerdown', 'pointermove'] as const)
+      addEventListener(
+        type,
+        ({ buttons, clientX: x, clientY: y }) => {
+          if (buttons) reported[type] = { x, y }
+        },
+        true,
+      )
+  })
+  await dragTo(p, from, to)
+  const { pointerdown, pointermove } = await p.evaluate(
+    () => (window as unknown as { reported: Record<string, Point> }).reported,
+  )
+  const start = await documentAt(p, pointerdown)
+  const end = await documentAt(p, pointermove)
+  return { x: end.x - start.x, y: end.y - start.y }
+}
 // The bytes of a part of the canvas.
 const partOf = (p: Page, part: number[]) =>
   canvas(p).evaluate(
@@ -726,22 +749,17 @@ test.describe('cropping', () => {
         p,
         [from, to].map(([x, y]) => ({ x, y })),
       )
-      await dragTo(p, start, end)
-      const x = from[0] === 0 ? to[0] : 0
-      const y = from[1] === 0 ? to[1] : 0
-      const aim = [
+      const way = await dragAndMeasure(p, start, end)
+      const edge = { x: from[0] + way.x, y: from[1] + way.y }
+      const x = from[0] === 0 ? Math.round(edge.x) : 0
+      const y = from[1] === 0 ? Math.round(edge.y) : 0
+      const chosen = await frameOf(p)
+      expect(chosen).toEqual([
         x,
         y,
-        (from[0] === 160 ? to[0] : 160) - x,
-        (from[1] === 120 ? to[1] : 120) - y,
-      ]
-      const chosen = await frameOf(p)
-      // Firefox and WebKit round the mouse to whole pixels of the screen, so a dragged
-      // edge can be one pixel off. The other edges stay exactly where they were.
-      for (const [i, value] of chosen.entries())
-        expect(Math.abs(value - aim[i])).toBeLessThanOrEqual(
-          aim[i] === [0, 0, 160, 120][i] ? 0 : 1,
-        )
+        (from[0] === 160 ? Math.round(edge.x) : 160) - x,
+        (from[1] === 120 ? Math.round(edge.y) : 120) - y,
+      ])
       const wanted = await partOf(p, chosen)
       await cropButton(p).click()
       await hasSize(p, chosen[2], chosen[3])

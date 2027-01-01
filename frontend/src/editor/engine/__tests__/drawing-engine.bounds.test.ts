@@ -3,6 +3,7 @@ import { reversed } from '../../document/canvas-bounds'
 import { BLEND_MODES, MAX_LAYERS } from '../../document/drawing-document'
 import type { Rect } from '../../geometry'
 import { rasterBytes, RasterBudgetError } from '../../raster/memory-budget'
+import { compositeRegion } from '../../rendering/compositor'
 import {
   brush,
   H,
@@ -19,7 +20,11 @@ import {
   ReferenceDocument,
   stateOfDocument,
 } from '../../test-support/reference-document'
-import type { PixelCanvas } from '../../test-support/pixel-canvas'
+import {
+  asContext,
+  pixelCanvas,
+  type PixelCanvas,
+} from '../../test-support/pixel-canvas'
 import { seeded } from '../../test-support/seeded-random'
 import { BUSY_MESSAGE } from '../drawing-engine'
 
@@ -545,6 +550,17 @@ describe('against the reference model', () => {
     }
   }
 
+  const samePicture = (t: EngineSetup) => {
+    t.scheduler.run()
+    const { meta, layers } = content(t)
+    const whole = rect(0, 0, meta.width, meta.height)
+    const expected = pixelCanvas(meta.width, meta.height)
+    compositeRegion(asContext(expected.ctx), layers, meta.background, whole)
+    expect(
+      Buffer.compare(Buffer.from(t.display.data), Buffer.from(expected.data)),
+    ).toBe(0)
+  }
+
   async function run(seed: number, operations: number) {
     const random = seeded(seed)
     const whole = (low: number, high: number) =>
@@ -552,6 +568,9 @@ describe('against the reference model', () => {
     const pick = <T>(from: readonly T[]) => from[whole(0, from.length - 1)]
     const t = await open(['#ff0000', ''])
     const { engine } = t
+    // The pixels were set behind its back, so the screen is drawn again.
+    for (const visible of [false, true])
+      engine.setVisibility(engine.list()[0].id, visible)
     const reference = new ReferenceDocument(state(t))
     const active = () =>
       engine.list().find((l) => l.id === engine.activeLayerId())!
@@ -675,6 +694,8 @@ describe('against the reference model', () => {
       try {
         await operation[name]()
         same(t, reference)
+        // Not after each step, because a change can also come before the redraw.
+        if (i % 2) samePicture(t)
       } catch (error) {
         throw new Error(`Sequence ${seed}: ${taken.join(', ')}`, {
           cause: error,
