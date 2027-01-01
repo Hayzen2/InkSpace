@@ -1,15 +1,21 @@
-// Whether cropping and undoing it many times gives all memory back. Canvas bytes are
-// counted in the page, from the canvases that exist, and not taken from the app.
+// The memory of one change of the canvas size, and whether cropping and undoing it many
+// times gives all memory back. Canvas bytes are counted in the page, from the canvases that exist, and not taken from the app.
 import { expect, test, type Page } from '@playwright/test'
 import { button, dialog, menu, title } from '../test-support/studio-actions'
 import {
+  askForSize,
+  changeBytes,
   docBytes,
   guardHost,
   importWorkload,
   isBounded,
+  openQuietly,
   openStudio,
   processMemoryReader,
   record,
+  TARGETS,
+  watchProcessMemory,
+  WORKLOADS,
   type ProcessBytes,
 } from './workloads'
 
@@ -144,4 +150,48 @@ test('memory over 50 rounds', async ({ page, browserName }) => {
   } finally {
     memory.close()
   }
+})
+
+// The process memory is sampled, so a short peak can be higher than what is recorded.
+test.describe('memory of one change', () => {
+  for (const [name, workload] of Object.entries(WORKLOADS))
+    for (const size of TARGETS[name as keyof typeof WORKLOADS]) {
+      const id = `${name}-B1-${size.width}x${size.height}-memory`
+      test(id, async ({ page, browserName }) => {
+        test.setTimeout(5 * 60000)
+        guardHost(id, browserName, changeBytes(workload, size))
+        await countCanvases(page)
+        await openQuietly(page, workload)
+        await askForSize(page, size)
+        const memory = await watchProcessMemory()
+        const aSecond = () =>
+          page.evaluate(() => new Promise<void>((r) => setTimeout(r, 1000)))
+        try {
+          await aSecond()
+          const before = memory.stop()
+          const opened = await canvasesOf(page)
+          await page.locator('dialog button.primary').click()
+          await expect(page.locator('.viewport canvas')).toHaveAttribute(
+            'width',
+            String(size.width),
+          )
+          const changed = await canvasesOf(page)
+          await aSecond()
+          const during = memory.stop()
+          await aSecond()
+          const after = memory.stop()
+          record(id, browserName, {
+            workload: { name: id, ...workload },
+            canvasBytes: {
+              before: opened.bytes,
+              highest: changed.highest,
+              after: changed.bytes,
+            },
+            processBytes: { before, during, after },
+          })
+        } finally {
+          memory.close()
+        }
+      })
+    }
 })

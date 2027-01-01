@@ -1113,6 +1113,10 @@ test.describe('cropping', () => {
       await openArtwork(p, scene)
       for (const width of [360, 390, 430, 768, 1024, 1280, 1920]) {
         await p.setViewportSize({ width, height: 760 })
+        // It opens and closes with the width, shortly after the page has changed.
+        await expect(p.getByLabel('Inspector', { exact: true })).toHaveCount(
+          width > 1050 ? 1 : 0,
+        )
         await viewport(p).focus()
         const place = await viewport(p).boundingBox()
         await startCropping(p)

@@ -5,6 +5,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { button, dialog, isSaved, menu } from '../test-support/studio-actions'
 
 const OUT = process.env.PERF_OUT || 'test-results/perf'
 const RUN = process.env.PERF_RUN || '1'
@@ -18,6 +19,43 @@ export type Workload = {
   layers: number
   // Fill every layer below the top one, so compositing has real work.
   fillBelow: boolean
+}
+
+export type Size = { width: number; height: number }
+
+const filled = (width: number, height: number, layers: number): Workload => ({
+  width,
+  height,
+  layers,
+  fillBelow: true,
+})
+export const WORKLOADS = {
+  W1: filled(1280, 800, 1),
+  W2: filled(2560, 1440, 4),
+  WA: filled(2480, 3508, 5),
+  WM: filled(3508, 2480, 4),
+  WG: filled(2048, 2048, 4),
+  WL: filled(4096, 4096, 4),
+  WX: filled(4096, 4096, 7),
+}
+// What each of them is resized to.
+export const TARGETS: Record<keyof typeof WORKLOADS, Size[]> = {
+  W1: [
+    { width: 1024, height: 640 },
+    { width: 1600, height: 1000 },
+  ],
+  W2: [
+    { width: 2048, height: 1152 },
+    { width: 3200, height: 1800 },
+  ],
+  WA: [
+    { width: 1984, height: 2806 },
+    { width: 2896, height: 4096 },
+  ],
+  WM: [{ width: 2480, height: 3508 }],
+  WG: [{ width: 4096, height: 4096 }],
+  WL: [{ width: 3276, height: 3276 }],
+  WX: [{ width: 3276, height: 3276 }],
 }
 
 export function record(name: string, browser: string, data: object) {
@@ -57,6 +95,13 @@ export const docBytes = (w: {
   height: number
   layers: number
 }) => w.width * w.height * 4 * (w.layers + 1)
+export const layerBytes = ({ width, height }: Size) => width * height * 4
+// The old and the new canvas exist side by side, with one layer to spare each.
+export const changeBytes = (workload: Workload, size: Size) =>
+  docBytes(workload) +
+  docBytes({ ...workload, ...size }) +
+  layerBytes(workload) +
+  layerBytes(size)
 
 export async function counters(page: Page, mode: Mode, flag?: string) {
   await page.addInitScript(
@@ -190,6 +235,45 @@ export async function importWorkload(page: Page, w: Workload) {
   await expect(page.getByText('Saved locally')).toBeVisible({ timeout: 60000 })
 }
 
+// The document is saved, its pictures are made and nothing is waiting, so what follows
+// is only the work that is measured.
+export async function openQuietly(page: Page, workload: Workload) {
+  await openStudio(page)
+  await importWorkload(page, workload)
+  await expect(page.getByAltText('Canvas preview')).toBeVisible()
+  await menu(page, 'Preferences')
+  await page.getByLabel('Autosave locally').uncheck()
+  await page.keyboard.press('Escape')
+  await isSaved(page)
+  await button(page, 'Close inspector').click()
+  await expect(page.getByLabel('Inspector', { exact: true })).toHaveCount(0)
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        let quietSince = performance.now()
+        let last = quietSince
+        const check = (now: number) => {
+          if (now - last > 34) quietSince = now
+          last = now
+          if (now - quietSince > 500) done()
+          else requestAnimationFrame(check)
+        }
+        requestAnimationFrame(check)
+      }),
+  )
+}
+
+// Opens the dialog with a new size, ready to be confirmed.
+export async function askForSize(page: Page, size: Size) {
+  await menu(page, 'Resize canvas')
+  const form = dialog(page, 'Resize canvas')
+  await form.getByLabel('Width (px)').fill(String(size.width))
+  await form.getByLabel('Height (px)').fill(String(size.height))
+  // An earlier build has no choice: it always keeps the artwork at the top left.
+  const anchor = form.getByRole('radio', { name: 'Top left' })
+  if (await anchor.count()) await anchor.check()
+}
+
 // Sums the memory of the browser processes Playwright launched. On Windows
 // they are the processes whose executable lives in the ms-playwright folder.
 // Elsewhere this returns null and the host's used memory is used instead.
@@ -239,6 +323,38 @@ export function processMemoryReader() {
       )
       shell.stdin.write('next\n')
       return Promise.race([answer, failed])
+    },
+    close: () => void shell.kill(),
+  }
+}
+
+// Reads the private memory of the browser processes that run now about every 10 ms, fast
+// enough to see a short peak. `stop` returns what was read since the last `stop`.
+export async function watchProcessMemory() {
+  if (process.platform !== 'win32') return { stop: () => [], close() {} }
+  // One query for all processes at once is far faster than one for each.
+  const shell = spawn('powershell', [
+    '-NoProfile',
+    '-Command',
+    "$ids = @(Get-Process | Where-Object { $_.Path -like '*ms-playwright*' } | ForEach-Object Id); " +
+      'while ($true) { $sum = 0; ' +
+      'foreach ($p in [Diagnostics.Process]::GetProcesses()) { if ($ids -contains $p.Id) { $sum += $p.PrivateMemorySize64 } }; ' +
+      '[Console]::Out.WriteLine($sum); Start-Sleep -Milliseconds 5 }',
+  ])
+  let read: number[] = []
+  shell.stdout.setEncoding('utf8')
+  await new Promise<void>((started, failed) => {
+    shell.once('error', failed)
+    shell.stdout.on('data', (lines: string) => {
+      read.push(...lines.trim().split(/\s+/).map(Number))
+      started()
+    })
+  })
+  return {
+    stop() {
+      const values = read
+      read = []
+      return values
     },
     close: () => void shell.kill(),
   }

@@ -11,81 +11,21 @@ import {
 } from '../test-support/studio-actions'
 import { verdict } from './verdict.mjs'
 import {
+  askForSize,
+  changeBytes,
   counters,
   docBytes,
   guardHost,
-  importWorkload,
-  openStudio,
+  layerBytes,
+  openQuietly,
   record,
+  TARGETS,
+  WORKLOADS,
   type Mode,
-  type Workload,
+  type Size,
 } from './workloads'
 
-type Size = { width: number; height: number }
-
-const document = (width: number, height: number, layers: number): Workload => ({
-  width,
-  height,
-  layers,
-  fillBelow: true,
-})
-const WORKLOADS = {
-  W1: document(1280, 800, 1),
-  W2: document(2560, 1440, 4),
-  WA: document(2480, 3508, 5),
-  WM: document(3508, 2480, 4),
-  WG: document(2048, 2048, 4),
-  WL: document(4096, 4096, 4),
-  WX: document(4096, 4096, 7),
-}
-const TARGETS: Record<keyof typeof WORKLOADS, Size[]> = {
-  W1: [
-    { width: 1024, height: 640 },
-    { width: 1600, height: 1000 },
-  ],
-  W2: [
-    { width: 2048, height: 1152 },
-    { width: 3200, height: 1800 },
-  ],
-  WA: [
-    { width: 1984, height: 2806 },
-    { width: 2896, height: 4096 },
-  ],
-  WM: [{ width: 2480, height: 3508 }],
-  WG: [{ width: 4096, height: 4096 }],
-  WL: [{ width: 3276, height: 3276 }],
-  WX: [{ width: 3276, height: 3276 }],
-}
 const NAVIGATED = ['W1', 'W2', 'WA'] as const
-const layerBytes = ({ width, height }: Size) => width * height * 4
-
-// The document is saved, its pictures are made and nothing is waiting, so what follows
-// is only the work that is measured.
-async function openQuietly(page: Page, workload: Workload) {
-  await openStudio(page)
-  await importWorkload(page, workload)
-  await expect(page.getByAltText('Canvas preview')).toBeVisible()
-  await menu(page, 'Preferences')
-  await page.getByLabel('Autosave locally').uncheck()
-  await page.keyboard.press('Escape')
-  await isSaved(page)
-  await button(page, 'Close inspector').click()
-  await expect(page.getByLabel('Inspector', { exact: true })).toHaveCount(0)
-  await page.evaluate(
-    () =>
-      new Promise<void>((done) => {
-        let quietSince = performance.now()
-        let last = quietSince
-        const check = (now: number) => {
-          if (now - last > 34) quietSince = now
-          last = now
-          if (now - quietSince > 500) done()
-          else requestAnimationFrame(check)
-        }
-        requestAnimationFrame(check)
-      }),
-  )
-}
 
 type Input = 'pan' | 'wheel' | 'navigator' | 'fingers'
 const STEPS = 300
@@ -377,22 +317,10 @@ test.describe('changing the canvas size', () => {
       const id = `${name}-B1-${size.width}x${size.height}`
       test(id, async ({ page, browserName }) => {
         test.setTimeout(5 * 60000)
-        // The old and the new canvas exist side by side, with one layer to spare each.
-        const bytes =
-          docBytes(workload) +
-          docBytes({ ...workload, ...size }) +
-          layerBytes(workload) +
-          layerBytes(size)
-        guardHost(id, browserName, bytes)
+        guardHost(id, browserName, changeBytes(workload, size))
         await counters(page, 'timing')
         await openQuietly(page, workload)
-        await menu(page, 'Resize canvas')
-        const form = dialog(page, 'Resize canvas')
-        await form.getByLabel('Width (px)').fill(String(size.width))
-        await form.getByLabel('Height (px)').fill(String(size.height))
-        // An earlier build has no choice: it always keeps the artwork at the top left.
-        const anchor = form.getByRole('radio', { name: 'Top left' })
-        if (await anchor.count()) await anchor.check()
+        await askForSize(page, size)
         const change = await timeUntil(page, 'dialog button.primary', { size })
         const next = await timeEncoding(page)
         record(id, browserName, {
