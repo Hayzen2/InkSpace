@@ -1,0 +1,57 @@
+{
+  "env": {
+    "harness": 1,
+    "run": "4",
+    "browser": "chromium",
+    "when": "2026-12-30T19:36:49.721Z",
+    "platform": "win32 10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1260P",
+    "cores": 16,
+    "totalMemGiB": 15.62,
+    "freeMemGiBAtWrite": 0.44
+  },
+  "brush": "Canvas 2D",
+  "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "results": {
+    "canvas": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 968812,
+      "opacities": 256
+    },
+    "imageData": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 968812,
+      "opacities": 256
+    },
+    "bitmap": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 968812,
+      "opacities": 256
+    },
+    "png": {
+      "differences": {
+        "1": 0,
+        "12": 0,
+        "50": 0
+      },
+      "steady": true,
+      "bytes": 968812,
+      "opacities": 256
+    }
+  }
+}

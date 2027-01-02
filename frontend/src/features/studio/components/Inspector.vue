@@ -2,22 +2,32 @@
 import { computed } from 'vue'
 import { Brush, History, Layers, Palette, X } from 'lucide-vue-next'
 import {
+  documentMeta,
   engine,
   revision,
   sessionChanges,
 } from '../../../session/studio-session'
 import { inspectorOnLeft, inspectorWidth } from '../../../shared/preferences'
 import BrushPanel from './panels/BrushPanel.vue'
+import type { CanvasView } from '../composables/use-canvas-view'
+import CanvasNavigator from './CanvasNavigator.vue'
 import ColorPanel from './panels/ColorPanel.vue'
 import LayerPanel from './panels/LayerPanel.vue'
+import { stepText } from '../domain/step-text'
+import ViewControls from './ViewControls.vue'
 
 type PanelName = 'Brushes' | 'Colors' | 'Layers' | 'History'
 
 const MIN_WIDTH = 260
 const MAX_WIDTH = 420
 
-defineProps<{ panel: PanelName; resizable: boolean }>()
-const emit = defineEmits<{ select: [panel: PanelName]; close: []; fit: [] }>()
+defineProps<{
+  panel: PanelName
+  resizable: boolean
+  view: CanvasView
+  drawing: boolean
+}>()
+const emit = defineEmits<{ select: [panel: PanelName]; close: [] }>()
 
 const panels = { Brushes: Brush, Colors: Palette, Layers, History }
 
@@ -26,10 +36,10 @@ const preview = computed(() => {
   void sessionChanges.value
   return engine.value?.preview()
 })
-const strokes = computed(() => {
+const steps = computed(() => {
   void revision.value
   void sessionChanges.value
-  return engine.value?.strokes()
+  return (engine.value?.steps() ?? []).map(stepText)
 })
 
 function resize(width: number) {
@@ -61,7 +71,7 @@ function drag(event: PointerEvent) {
       @pointerdown="startDrag"
       @pointermove="drag"
     />
-    <nav>
+    <nav aria-label="Panels">
       <button
         v-for="(icon, name) in panels"
         :key="name"
@@ -80,18 +90,21 @@ function drag(event: PointerEvent) {
         v-else-if="panel === 'Layers'"
       /><ColorPanel v-else-if="panel === 'Colors'" />
       <template v-else
-        ><p>Last 12 strokes</p>
+        ><p>Last 12 steps</p>
         <ol>
-          <li v-for="(name, i) in strokes" :key="i">
-            {{ i + 1 }} · Stroke on {{ name }}
-          </li>
+          <li v-for="(text, i) in steps" :key="i">{{ i + 1 }} · {{ text }}</li>
         </ol></template
       >
       <details open class="navigator">
         <summary>Navigator</summary>
-        <button title="Fit artwork" @click="emit('fit')">
-          <img alt="Canvas preview" :src="preview" />
-        </button>
+        <CanvasNavigator
+          v-if="documentMeta"
+          :view="view"
+          :canvas="documentMeta"
+          :preview="preview"
+          :disabled="drawing"
+        />
+        <ViewControls :view="view" :disabled="drawing" />
       </details>
     </div>
   </aside>

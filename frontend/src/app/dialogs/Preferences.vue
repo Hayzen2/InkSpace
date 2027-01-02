@@ -31,6 +31,7 @@ const themeNames = ['System', 'Paper Studio', 'Midnight Ink']
     ><input type="checkbox" v-model="penOnly" /> Ignore touch drawing (pen or
     mouse only)</label
   >
+  <p>Two fingers still zoom and move the canvas.</p>
   <h3>Storage & recovery</h3>
   <label
     ><input type="checkbox" v-model="autosaveEnabled" /> Autosave locally</label

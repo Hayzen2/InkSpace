@@ -1,5 +1,8 @@
 import { reactive, shallowReactive } from 'vue'
-import type { DocumentMeta } from '../../editor/document/document-state'
+import type {
+  DocumentChange,
+  DocumentMeta,
+} from '../../editor/document/document-state'
 import type { DrawingDocument } from '../../editor/document/drawing-document'
 import type { EngineDocument } from '../../editor/engine/engine-document'
 import { steadyBytes } from '../../editor/raster/memory-budget'
@@ -27,6 +30,10 @@ import type { SavePreparation } from '../saving/save-preparation'
 import type { SaveQueue } from '../saving/save-queue'
 import { createThumbnailRepair } from '../saving/thumbnail-repair'
 import type { Size } from '../../editor/geometry'
+import {
+  afterBounds,
+  type ViewState,
+} from '../../editor/viewport/view-transform'
 
 const AUTOSAVE_DELAY_MS = 1200
 // Bytes the document has in use while it is shown.
@@ -35,15 +42,11 @@ export const bytesOf = ({ editor, meta }: WorkspaceDocument) =>
     width: meta.width,
     height: meta.height,
     layers: editor.content.layers.length,
-  })
+  }) + editor.history.keptBytes()
 
 export const LOCAL_ONLY = 'Local only'
 
-// Zoom in percent, and the position of the canvas in the viewport.
-export interface DocumentView {
-  zoom: number
-  x: number
-  y: number
+export interface DocumentView extends ViewState {
   // Whether the canvas was fitted into the viewport once.
   fitted: boolean
 }
@@ -77,7 +80,7 @@ export interface WorkspaceDocument extends SavedDocument {
   cloudStatus: string
   readonly view: DocumentView
   // The content changed.
-  changed(): void
+  changed(change?: DocumentChange): void
   save(): Promise<SaveOutcome>
   // Saves unsaved changes without waiting for the timer, if that is turned on.
   autosave(): void
@@ -123,7 +126,15 @@ export function createWorkspaceDocument<Content>(
     meta: editor.meta(),
     damaged: false,
     cloudStatus: LOCAL_ONLY,
-    view: reactive({ zoom: 100, x: 0, y: 0, fitted: false }),
+    view: reactive({
+      zoom: 100,
+      x: 0,
+      y: 0,
+      rotation: 0,
+      mirrorX: false,
+      mirrorY: false,
+      fitted: false,
+    }),
   })
   let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -172,8 +183,14 @@ export function createWorkspaceDocument<Content>(
 
   // Set while the document takes a title that is stored already.
   let adopting = false
-  function changed() {
+  function changed(change?: DocumentChange) {
     state.revision++
+    // In the same step as the new size, so what was kept never moves on the screen.
+    if (change?.kind === 'bounds')
+      Object.assign(
+        state.view,
+        afterBounds(state.view, state.meta, change.bounds),
+      )
     state.meta = editor.meta()
     if (adopting) return
     state.dirty = true

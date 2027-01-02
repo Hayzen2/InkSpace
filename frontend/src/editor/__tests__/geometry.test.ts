@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
   previewSize,
-  clientToDocument,
   clipRect,
   footprintBounds,
   isEmptyRect,
@@ -78,43 +77,6 @@ describe('unionRect and isEmptyRect', () => {
     expect(isEmptyRect({ x: 0, y: 0, width: 0, height: 1 })).toBe(true)
     expect(isEmptyRect({ x: 0, y: 0, width: 1, height: -1 })).toBe(true)
     expect(isEmptyRect({ x: 0, y: 0, width: 1, height: 1 })).toBe(false)
-  })
-})
-
-describe('clientToDocument', () => {
-  const size = { width: 1280, height: 800 }
-
-  it('maps zoomed and panned boxes', () => {
-    const box = { left: 100, top: 50, width: 640, height: 400 }
-    expect(clientToDocument({ x: 420, y: 250 }, box, size)).toEqual({
-      x: 640,
-      y: 400,
-    })
-  })
-
-  it('returns points outside the document unchanged in scale', () => {
-    const box = { left: 0, top: 0, width: 1280, height: 800 }
-    expect(clientToDocument({ x: -10, y: 900 }, box, size)).toEqual({
-      x: -10,
-      y: 900,
-    })
-  })
-
-  it('returns null for zero, negative or non-finite boxes', () => {
-    for (const [width, height] of [
-      [0, 400],
-      [640, 0],
-      [-640, 400],
-      [Infinity, 400],
-      [640, NaN],
-    ])
-      expect(
-        clientToDocument(
-          { x: 1, y: 1 },
-          { left: 0, top: 0, width, height },
-          size,
-        ),
-      ).toBeNull()
   })
 })
 

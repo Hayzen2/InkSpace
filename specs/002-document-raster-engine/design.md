@@ -567,7 +567,7 @@ export function clientToDocument(client: Point, box: BoxLike, size: Size): Point
 }
 ```
 
-`null` means "ignore this sample" (FR-CRD-04). The bounding box already includes CSS zoom and pan, so no zoom value enters the engine. F007 replaces this one function with an inverse view transform.
+`null` means "ignore this sample" (FR-CRD-04). The bounding box already includes CSS zoom and pan, so no zoom value enters the engine. *(Done: F007 replaced this function with the inverse of the view matrix.)*
 
 ## 11. Drawing input to raster update
 

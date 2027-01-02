@@ -6,6 +6,7 @@ import NewCanvasDialog from '../features/canvas-creation/components/NewCanvasDia
 import MockCloud from '../features/cloud/MockCloud.vue'
 import Gallery from '../features/library/components/Gallery.vue'
 import { useLibrary } from '../features/library/composables/use-library'
+import CanvasPropertiesForm from '../features/studio/components/CanvasPropertiesForm.vue'
 import ResizeCanvasForm from '../features/studio/components/ResizeCanvasForm.vue'
 import TabletDiagnostics from '../features/studio/components/TabletDiagnostics.vue'
 import UnavailableTools from '../features/studio/components/UnavailableTools.vue'
@@ -15,6 +16,7 @@ import {
   activeDialog,
   activeDocument,
   busy,
+  changeDocument,
   dialogDocument,
   notice,
   notify,
@@ -32,7 +34,9 @@ import {
   type WorkspaceDocument,
 } from '../session/documents/workspace-document'
 import { answerInTime } from '../session/saving/storage-answer'
+import type { Properties } from '../editor/engine/edit-history'
 import { CLOSED_MESSAGE } from '../editor/engine/engine-document'
+import type { Rect } from '../editor/geometry'
 import Modal from '../shared/Modal.vue'
 import { quotedTitle } from '../shared/shown-title'
 import ExportArtwork from './dialogs/ExportArtwork.vue'
@@ -192,7 +196,22 @@ function runMenuCommand(command: string) {
   if (command === 'Library' || command === 'Home') void goTo(command)
   else if (command === 'Save locally') saveLocally()
   else if (command === 'Account') openAccount()
-  else activeDialog.value = command
+  else if (command === 'Crop canvas') {
+    // Closing the dialog first, because an opening or closing one ends cropping.
+    activeDialog.value = ''
+    studio.value?.startCropping()
+  } else activeDialog.value = command
+}
+
+// The dialog stays after a refusal, which it shows with the values that were chosen.
+function changeProperties(change: Properties) {
+  if (changeDocument((engine) => engine.changeProperties(change)))
+    activeDialog.value = ''
+}
+
+function resizeCanvas(bounds: Rect) {
+  if (changeDocument((engine) => engine.changeBounds(bounds, 'resize')))
+    activeDialog.value = ''
 }
 
 function saveLocally() {
@@ -283,6 +302,7 @@ function signOut() {
     ref="studio"
     v-show="page === 'Studio'"
     :visible="page === 'Studio'"
+    :dialog-open="dialogOpen"
     @activate="documents.activate"
     @close="closing.close"
     @export="activeDocument && exporting.downloadProject(activeDocument)"
@@ -302,10 +322,15 @@ function signOut() {
       @close="dismiss"
       @show-documents="showStudio"
     />
+    <CanvasPropertiesForm
+      v-else-if="activeDialog === 'Canvas properties' && dialogDocument"
+      :meta="dialogDocument.meta"
+      @submit="changeProperties"
+    />
     <ResizeCanvasForm
       v-else-if="activeDialog === 'Resize canvas' && dialogDocument"
       :meta="dialogDocument.meta"
-      @submit="(...size) => documents.openResizedCopy(dialogDocument!, ...size)"
+      @submit="resizeCanvas"
     />
     <StudioMenu
       v-else-if="activeDialog === 'Studio menu'"

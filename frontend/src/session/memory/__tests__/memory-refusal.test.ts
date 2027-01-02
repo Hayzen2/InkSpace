@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { RasterBudgetError } from '../../../editor/raster/memory-budget'
+import {
+  RasterBudgetError,
+  type CapacityEstimate,
+} from '../../../editor/raster/memory-budget'
 import {
   closingHelps,
   explainRefusal,
+  explainStepRefusal,
   refusalText,
   wouldFit,
 } from '../memory-refusal'
@@ -49,5 +53,51 @@ describe('a refusal for lack of memory', () => {
     const error = new Error('Broken')
     expect(explainRefusal(error, { open: 2, closable: 1 })).toBe(error)
     expect(closingHelps(error)).toBe(false)
+  })
+})
+
+describe('a refused undo or redo', () => {
+  const MIB = 1024 ** 2
+  // Needs 40 MiB more than is in use, and 10 are free.
+  const refusal = new RasterBudgetError({
+    live: 90 * MIB,
+    steady: 130 * MIB,
+    peak: 130 * MIB,
+    budget: 100 * MIB,
+    over: true,
+  } as CapacityEstimate)
+  const explain = (documents: {
+    open: number
+    closable: number
+    kept: number
+  }) =>
+    explainStepRefusal(refusal, 'Undo of “Crop to 80 × 60”', documents) as Error
+  const facts =
+    'Undo of “Crop to 80 × 60” needs about 40 MiB of canvas memory, and 10 MiB are free. Nothing was changed. '
+
+  it('says whether closing other documents makes enough room', () => {
+    const helps = explain({ open: 3, closable: 2, kept: 60 * MIB })
+    expect(helps.message).toBe(
+      facts + '3 documents are open. Close one or more and try again.',
+    )
+    expect(closingHelps(helps)).toBe(true)
+    const notEnough = explain({ open: 2, closable: 1, kept: 61 * MIB })
+    expect(notEnough.message).toBe(
+      facts +
+        'Closing other documents would not be enough. Drawing, saving and exporting still work.',
+    )
+    expect(closingHelps(notEnough)).toBe(false)
+    const alone = explain({ open: 1, closable: 0, kept: 0 })
+    expect(alone.message).toBe(
+      facts +
+        'No other document is open that could be closed. Drawing, saving and exporting still work.',
+    )
+  })
+
+  it('passes other errors on', () => {
+    const error = new Error('Something else')
+    expect(
+      explainStepRefusal(error, 'Undo', { open: 1, closable: 0, kept: 0 }),
+    ).toBe(error)
   })
 })

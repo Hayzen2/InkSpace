@@ -1,0 +1,24 @@
+{
+  "env": {
+    "harness": 1,
+    "run": "2",
+    "browser": "chromium",
+    "when": "2026-12-31T04:37:09.288Z",
+    "platform": "win32 10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1260P",
+    "cores": 16,
+    "totalMemGiB": 15.62,
+    "freeMemGiBAtWrite": 1.12
+  },
+  "workload": {
+    "name": "WA-stroke-undo",
+    "width": 2480,
+    "height": 3508,
+    "layers": 5,
+    "fillBelow": true
+  },
+  "mode": "timing",
+  "flag": "off",
+  "operationMs": 55.5,
+  "longestGapMs": 51.70000000298023
+}

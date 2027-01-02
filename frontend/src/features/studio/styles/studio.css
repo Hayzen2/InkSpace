@@ -180,27 +180,43 @@ output {
   margin-top: 12px;
 }
 .viewport {
+  position: relative;
   flex: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  place-items: center;
   min-width: 0;
   background: var(--stage);
   overflow: hidden;
   touch-action: none;
   user-select: none;
+  /* Inside, because the panels around it would cover the ring. */
+  outline-offset: -2px;
 }
-.viewport canvas {
+/* As large as the document. Its matrix scales everything inside, so what must keep its
+   size on the screen is divided by the scale. */
+.sheet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  /* Browsers round the width of an outline up to a whole pixel, which would be six on
+     the screen at the largest zoom. */
+  box-shadow: 0 0 0 calc(1px / var(--scale)) rgb(0 0 0 / 14%);
+}
+.sheet canvas {
+  display: block;
   max-width: none;
-  flex: none;
-  outline: 1px solid rgb(0 0 0 / 14%);
 }
 .status {
   border-top: 1px solid var(--line);
   height: 40px;
   font-size: 12px;
   color: var(--muted);
+}
+.status .zoom {
+  padding: 0;
+}
+.status .turned {
+  gap: 6px;
+  color: var(--selection-text);
 }
 /* Only there while the user has something to decide. */
 .status [role='status'] button {
@@ -330,14 +346,62 @@ aside > nav {
   border-top: 1px solid var(--line);
   padding-top: 8px;
 }
-.navigator button {
-  width: 100%;
-  --rest: var(--stage);
+.navigator-map {
+  display: grid;
+  place-items: center;
   padding: 8px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--stage);
+  touch-action: none;
+  cursor: move;
 }
-.navigator img {
-  height: 104px;
-  object-fit: contain;
+.navigator-map > div {
+  position: relative;
+}
+.navigator-map img {
+  width: 100%;
+  height: 100%;
+}
+.navigator-map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.navigator-map polygon {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+/* Keeps the outline visible on artwork of its own color. */
+.navigator-map .edge {
+  stroke: var(--panel);
+  stroke-width: 4;
+}
+.view-controls > div {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+}
+/* Gives way in the narrowest inspector, so its row stays together. */
+.view-controls .angle {
+  position: relative;
+  flex: 0 1 68px;
+}
+.studio .view-controls .angle input {
+  width: 100%;
+  margin: 0;
+  padding: 0 18px 0 8px;
+  text-align: right;
+}
+.view-controls .angle span {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
 }
 .channel {
   display: grid;
@@ -396,6 +460,61 @@ aside > nav {
 .slide-leave-to {
   transform: translateX(12px);
   opacity: 0;
+}
+.crop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.crop .outside {
+  fill: rgb(11 21 25 / 55%);
+}
+/* A dark line under a light one is visible on every artwork. */
+.crop-frame polygon {
+  fill: transparent;
+  stroke: white;
+  stroke-width: 1.5;
+}
+.crop-frame .edge {
+  stroke: rgb(0 0 0 / 60%);
+  stroke-width: 3.5;
+}
+.crop-frame rect {
+  fill: white;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.crop-frame:focus {
+  outline: none;
+}
+.crop-frame:focus-visible polygon:not(.edge) {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+/* Lies over the canvas, so the view does not move when cropping starts. One line of it
+   fits below a fitted canvas and its handles. */
+.crop-hint {
+  position: absolute;
+  inset: auto 0 0;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 1px 10px;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 15px;
+  text-align: center;
+  pointer-events: none;
+}
+.crop-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.studio .crop-bar input {
+  width: 88px;
 }
 @media (max-width: 1050px) {
   .studio {
@@ -516,6 +635,49 @@ aside > nav {
   }
   .studio .status output {
     min-width: 36px;
+  }
+  /* Leaves room for the button that appears while the view is turned. */
+  .studio .status {
+    padding: 0;
+  }
+  .studio .status .zoom {
+    min-width: 44px;
+    justify-content: center;
+  }
+  /* The name of the button still tells how the view is turned. */
+  .status .turned span {
+    display: none;
+  }
+  .crop-hint {
+    padding-block: 6px;
+  }
+  .studio .crop-bar {
+    gap: 2px;
+  }
+  .studio .crop-bar label {
+    flex: 0 1 52px;
+    min-width: 0;
+    padding: 0;
+    text-align: center;
+  }
+  .crop-bar label .mobile {
+    display: block;
+    line-height: 14px;
+  }
+  .studio .crop-bar input {
+    width: 100%;
+    height: 30px;
+    padding: 0 2px;
+    /* iOS zooms into a field with smaller text. */
+    font-size: 16px;
+    text-align: center;
+    appearance: textfield;
+  }
+  .studio .crop-bar button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
   }
 }
 @media (max-height: 500px) {

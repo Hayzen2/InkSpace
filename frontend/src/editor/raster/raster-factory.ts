@@ -9,7 +9,7 @@ import {
 export const ALLOCATION_MESSAGE =
   'Not enough memory for this canvas. Close other tabs or use fewer or smaller layers.'
 
-export type RasterPurpose = 'layer' | 'temp'
+export type RasterPurpose = 'layer' | 'temp' | 'cut' | 'display'
 
 // A pixel buffer. Its owner must release it when it is no longer needed; using
 // it afterwards throws.
@@ -22,6 +22,8 @@ export interface RasterSurface {
   readonly ctx: CanvasRenderingContext2D
   readonly released: boolean
   release(): void
+  // Ends the counting without freeing the canvas, which now belongs to the caller.
+  handOver(): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }
 }
 
 export class RasterAllocationError extends Error {
@@ -83,7 +85,7 @@ function hasBackingStore(
 
 // Setting a canvas to 0 × 0 frees its pixels without waiting for garbage
 // collection.
-function freeCanvas(canvas: HTMLCanvasElement) {
+export function freeCanvas(canvas: HTMLCanvasElement) {
   canvas.width = canvas.height = 0
 }
 
@@ -127,6 +129,12 @@ export function createRasterFactory(options: {
     const assertUsable = () => {
       if (released) throw new Error('This raster was released')
     }
+    const stopCounting = () => {
+      released = true
+      live--
+      liveBytes -= bytes
+      factory.onChange?.()
+    }
     return {
       width,
       height,
@@ -145,11 +153,13 @@ export function createRasterFactory(options: {
       },
       release() {
         if (released) return
-        released = true
-        live--
-        liveBytes -= bytes
         freeCanvas(canvas)
-        factory.onChange?.()
+        stopCounting()
+      },
+      handOver() {
+        assertUsable()
+        stopCounting()
+        return { canvas, ctx }
       },
     }
   }

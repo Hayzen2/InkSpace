@@ -22,17 +22,12 @@ export interface PixelCanvas {
   encodes: number
   toDataURL(type?: string): string
   toBlob(callback: (blob: Blob | null) => void, type?: string): void
+  getContext(): PixelContext
+  remove(): void
+  replaceWith(next: PixelCanvas): void
   classList: {
     contains(name: string): boolean
     toggle(name: string, on?: boolean): boolean
-  }
-  // The on-screen box used for pointer conversion; tests may change it.
-  box: { left: number; top: number; width: number; height: number }
-  getBoundingClientRect(): {
-    left: number
-    top: number
-    width: number
-    height: number
   }
 }
 
@@ -183,10 +178,9 @@ export class PixelContext {
   }
   private write(i: number, px: ArrayLike<number>) {
     const d = this.canvas.data
-    d[i] = px[0]
-    d[i + 1] = px[1]
-    d[i + 2] = px[2]
-    d[i + 3] = px[3]
+    // As in browsers, a pixel keeps no color once it is fully transparent.
+    const seen = Math.round(px[3]) > 0
+    for (let part = 0; part < 4; part++) d[i + part] = seen ? px[part] : 0
   }
   private op(): Op {
     const op = this.state.globalCompositeOperation
@@ -350,6 +344,20 @@ export class PixelContext {
   }
 }
 
+// A place in the page for canvases.
+export function canvasContainer() {
+  const children: PixelCanvas[] = []
+  return {
+    children,
+    append(canvas: PixelCanvas) {
+      canvas.remove()
+      children.push(canvas)
+      containers.set(canvas, children)
+    },
+  }
+}
+const containers = new WeakMap<PixelCanvas, PixelCanvas[]>()
+
 // Pixels behind every URL a fake canvas produced, so a fake decoder can turn
 // them back into images.
 export const encodedImages = new Map<
@@ -383,8 +391,21 @@ export function pixelCanvas(width: number, height: number): PixelCanvas {
     },
   })
   canvas.ctx = new PixelContext(canvas)
-  canvas.box = { left: 0, top: 0, width, height }
-  canvas.getBoundingClientRect = () => ({ ...canvas.box })
+  canvas.getContext = () => canvas.ctx
+  canvas.remove = () => {
+    const siblings = containers.get(canvas)
+    siblings?.splice(siblings.indexOf(canvas), 1)
+    containers.delete(canvas)
+  }
+  // As in a page, a canvas without a place there cannot be replaced.
+  canvas.replaceWith = (next) => {
+    const siblings = containers.get(canvas)
+    if (!siblings) return
+    next.remove()
+    siblings.splice(siblings.indexOf(canvas), 1, next)
+    containers.set(next, siblings)
+    containers.delete(canvas)
+  }
   canvas.encodes = 0
   canvas.toDataURL = (type = 'image/png') => {
     canvas.encodes++
@@ -415,6 +436,8 @@ export function pixelCanvas(width: number, height: number): PixelCanvas {
 
 // Treats a fake as the DOM types the engine is written against.
 export const asCanvas = (c: PixelCanvas) => c as unknown as HTMLCanvasElement
+export const asContainer = (c: ReturnType<typeof canvasContainer>) =>
+  c as unknown as HTMLElement
 export const asContext = (c: PixelContext) =>
   c as unknown as CanvasRenderingContext2D
 

@@ -1,5 +1,8 @@
 import { loadWasmBrush } from '../../editor/brush/wasm-brush'
-import { DrawingEngine } from '../../editor/engine/drawing-engine'
+import {
+  DrawingEngine,
+  type EngineOptions,
+} from '../../editor/engine/drawing-engine'
 import { ENGINE_MISSING_MESSAGE } from '../../session/documents/open-document'
 import {
   documentChanged,
@@ -12,12 +15,13 @@ import {
 // Connects a new engine to the studio session. Drawing works at once with Canvas
 // 2D; the Rust brush takes over when it has loaded.
 export function startEngine(
-  canvas: HTMLCanvasElement,
+  sheet: HTMLElement,
+  toDocument: EngineOptions['toDocument'],
   onBrushMode: (mode: 'wasm' | 'canvas') => void,
 ) {
   let started: DrawingEngine
   try {
-    started = new DrawingEngine(canvas)
+    started = new DrawingEngine(sheet, { toDocument })
   } catch (error) {
     // The library keeps working; opening a document repeats this message.
     console.warn('Inkspace drawing engine unavailable.', error)
@@ -25,7 +29,7 @@ export function startEngine(
     return
   }
   engine.value = started
-  started.onDocumentChange = (_change, document) => documentChanged(document)
+  started.onDocumentChange = documentChanged
   started.onSessionChange = (change, document) => {
     sessionChanged(change, document)
     if (change === 'brush-mode') onBrushMode(started.brushMode())

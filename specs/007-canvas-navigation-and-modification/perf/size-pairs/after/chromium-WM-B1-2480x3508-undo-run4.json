@@ -1,0 +1,24 @@
+{
+  "env": {
+    "harness": 1,
+    "run": "4",
+    "browser": "chromium",
+    "when": "2027-01-01T06:33:34.067Z",
+    "platform": "win32 10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1260P",
+    "cores": 16,
+    "totalMemGiB": 15.62,
+    "freeMemGiBAtWrite": 2.77
+  },
+  "workload": {
+    "name": "WM-B1-2480x3508-undo",
+    "width": 3508,
+    "height": 2480,
+    "layers": 4,
+    "fillBelow": true
+  },
+  "mode": "timing",
+  "flag": "off",
+  "operationMs": 149.79999999701977,
+  "longestGapMs": 129.79999999701977
+}

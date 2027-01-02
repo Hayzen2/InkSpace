@@ -43,12 +43,14 @@ function attempt(action: () => void) {
     notify(err)
   }
 }
+const CLEARS_STEPS =
+  'This clears all undo steps, so resizing and cropping cannot be undone.'
 function remove() {
-  if (confirm('Delete this layer and clear stroke history?'))
+  if (confirm(`Delete this layer? ${CLEARS_STEPS}`))
     e.removeLayer(active.value.id)
 }
 function merge() {
-  if (confirm('Merge down and clear stroke history?')) attempt(() => e.merge())
+  if (confirm(`Merge down? ${CLEARS_STEPS}`)) attempt(() => e.merge())
 }
 </script>
 <template>

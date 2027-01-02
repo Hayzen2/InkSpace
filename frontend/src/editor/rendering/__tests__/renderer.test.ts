@@ -5,7 +5,9 @@ import { Renderer } from '../renderer'
 import type { BlendMode, LayerProps } from '../../document/drawing-document'
 import {
   asCanvas,
+  asContainer,
   asContext,
+  canvasContainer,
   pixelCanvas,
   type PixelCanvas,
 } from '../../test-support/pixel-canvas'
@@ -46,14 +48,16 @@ function setup(
       raster: factory.create(md.width, md.height),
     })),
   )
-  const display = pixelCanvas(1, 1)
+  const container = canvasContainer()
   const scheduler = manualScheduler()
-  const renderer = new Renderer(asCanvas(display), asContext(display.ctx), {
+  const renderer = new Renderer(asContainer(container), {
     factory,
     scheduler,
+    createDisplay: () => asCanvas(pixelCanvas(1, 1)),
     ...opts,
   })
-  return { factory, doc, display, scheduler, renderer }
+  const display = container.children[0]
+  return { factory, doc, container, display, scheduler, renderer }
 }
 const fake = (doc: DocumentState, i: number) =>
   doc.layers[i].raster.canvas as unknown as PixelCanvas

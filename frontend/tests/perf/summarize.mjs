@@ -4,6 +4,7 @@
 // difference from the reference build counts only above max(10 %, 2 × variation).
 import fs from 'node:fs'
 import path from 'node:path'
+import { verdict } from './verdict.mjs'
 
 const [dir, refDir] = process.argv.slice(2)
 if (!dir) {
@@ -47,6 +48,7 @@ const SHARED = [
   'strokeEndMs',
   'compositedPixels',
   'encodes',
+  'operationMs',
 ]
 
 function perRun(r) {
@@ -60,6 +62,10 @@ function perRun(r) {
     compositeMs: r.composites?.length ? r.compositeMs : null,
     busyUnionMs: r.busyUnionMs,
     strokeEndMs: r.strokeEndMs,
+    operationMs: r.operationMs,
+    longestGapMs: r.longestGapMs,
+    encodeMs: r.encodeMs,
+    peakBytes: r.peakBytes,
     compositedPixels: r.mode === 'counting' ? r.compositedPixels : null,
     encodes: r.mode === 'counting' ? r.encodes : null,
     heapAfterGcMb: r.heapAfterGcMb,
@@ -116,12 +122,7 @@ function compare(current, reference, keys) {
         current: a,
         change,
         n,
-        verdict:
-          change > n
-            ? 'worse beyond noise'
-            : change < -n
-              ? 'better beyond noise'
-              : 'within noise',
+        verdict: verdict(m, a, b, n),
       })
     }
   }

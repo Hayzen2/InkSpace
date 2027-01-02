@@ -14,7 +14,7 @@ import {
 
 export async function openStudio() {
   const t = setup()
-  t.engine.onDocumentChange = (_, editor) => documentChanged(editor)
+  t.engine.onDocumentChange = documentChanged
   engine.value = t.engine
   return {
     ...t,

@@ -128,7 +128,7 @@ describe('DrawingEngine opening', () => {
     expect(t.rasters.live).toBe(1)
   })
 
-  it('refuses an image that decodes to another size, but not in a resized copy', async () => {
+  it('refuses an image that decodes to another size', async () => {
     const t = setup()
     await openNow(t, project('a', ['#ff0000']))
     const other = project('b', ['', '#00ff00'])
@@ -141,9 +141,6 @@ describe('DrawingEngine opening', () => {
     await refused
     expect(t.engine.activeDocument?.meta()?.id).toBe('a')
     expect(t.rasters.live).toBe(1)
-    const copy = t.engine.open(other, { growth: true })
-    await t.decoder.drain()
-    await expect(copy).resolves.toBe('opened')
   })
 
   it('rejects an invalid project before allocating anything', async () => {

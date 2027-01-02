@@ -1,12 +1,19 @@
 import { DocumentState, type DocumentChange } from '../document/document-state'
 import {
   clipRect,
-  clientToDocument,
   footprintBounds,
   unionRect,
   type Point,
   type Rect,
+  type Size,
 } from '../geometry'
+import {
+  assertBounds,
+  cutBytes,
+  isSameCanvas,
+  movedArea,
+  reversed,
+} from '../document/canvas-bounds'
 import {
   MAX_LAYERS,
   normalizeLayer,
@@ -40,6 +47,7 @@ import {
   countImages,
   rasterBytes,
   steadyBytes,
+  type BoundsRequest,
   type CapacityEstimate,
   type CapacityRequest,
   type DocSize,
@@ -51,7 +59,11 @@ import {
   type RasterSurface,
 } from '../raster/raster-factory'
 import { compositeRegion } from '../rendering/compositor'
-import { Renderer, type FrameScheduler } from '../rendering/renderer'
+import {
+  Renderer,
+  type DisplayContainer,
+  type FrameScheduler,
+} from '../rendering/renderer'
 import { toMeta, toNewLayer } from './document-conversion'
 import {
   BUSY_MESSAGE,
@@ -60,6 +72,13 @@ import {
   type DocumentHost,
   type Integrity,
 } from './engine-document'
+import { commitBounds, prepareBounds } from './bounds-change'
+import type {
+  BoundsAction,
+  BoundsStep,
+  EditStep,
+  Properties,
+} from './edit-history'
 
 export { BUSY_MESSAGE, type Integrity }
 
@@ -84,16 +103,30 @@ type Stroke = {
   last: BrushSample
   // Everything painted so far; null while the stroke painted nothing.
   region: Rect | null
+  // The painted area of the layer before the stroke.
+  paintedBefore: Rect | null
 }
 
+// One undo step, as the history panel names it.
+export type StepInfo =
+  | { kind: 'stroke'; layer?: string }
+  | { kind: BoundsAction; to: Size }
+  | ({ kind: 'properties' } & Properties)
+
+// A position in the window, as pointer events have it.
+type ClientPosition = { clientX: number; clientY: number }
+
 export interface EngineOptions {
+  // Null while the document is not shown, so nothing is painted at a wrong position.
+  toDocument: (client: ClientPosition) => Point | null
   rasters?: RasterFactory
   scheduler?: FrameScheduler
   decode?: ImageDecoder
   // '1' records performance entries; 'full' also redraws everything each frame,
   // for comparison. Defaults to the `inkspace:perf` local storage flag.
   instrument?: 'off' | '1' | 'full'
-  context?: CanvasRenderingContext2D
+  // Makes the canvas on the screen. Tests replace it.
+  createDisplay?: () => HTMLCanvasElement
   // On by default in development.
   checkInvariants?: boolean
 }
@@ -149,11 +182,10 @@ function createDefaultFactory() {
 // asynchronous operation takes a new generation number and stops, changing nothing,
 // once a newer one started.
 export class DrawingEngine {
-  private readonly viewer: HTMLCanvasElement
-  private readonly display: CanvasRenderingContext2D
   private readonly rasters: RasterFactory
   private readonly renderer: Renderer
   private readonly decode: ImageDecoder
+  private readonly toDocument: EngineOptions['toDocument']
   private readonly checksInvariants: boolean
   private readonly held = new Set<EngineDocument>()
   private active: EngineDocument | null = null
@@ -181,21 +213,20 @@ export class DrawingEngine {
   // memory again, so the notifications would never end.
   onMemoryChange: (() => void) | null = null
 
-  constructor(viewer: HTMLCanvasElement, options: EngineOptions = {}) {
-    this.viewer = viewer
-    const ctx = options.context ?? viewer.getContext('2d')
-    if (!ctx) throw new Error('Canvas 2D not available')
-    this.display = ctx
+  // The engine puts its canvas into the container, and may exchange it later.
+  constructor(container: DisplayContainer, options: EngineOptions) {
     this.rasters = options.rasters ?? createDefaultFactory()
     this.rasters.onChange = () => this.reportMemory()
     this.decode = options.decode ?? decodeImage
+    this.toDocument = options.toDocument
     this.checksInvariants = options.checkInvariants ?? !!import.meta.env?.DEV
     const flag = options.instrument ?? readInstrumentFlag()
-    this.renderer = new Renderer(viewer, ctx, {
+    this.renderer = new Renderer(container, {
       factory: this.rasters,
       scheduler: options.scheduler,
       fullFrames: flag === 'full',
       instrument: flag !== 'off',
+      createDisplay: options.createDisplay,
     })
     this.host = {
       rasters: this.rasters,
@@ -275,9 +306,9 @@ export class DrawingEngine {
     if (this.active && !this.held.has(this.active))
       throw new Error('The shown document was closed')
     let expected = this.inflight?.length ?? 0
-    for (const { content } of this.held) {
+    for (const { content, history } of this.held) {
       content.checkInvariants(this.rasters)
-      expected += content.layers.length
+      expected += content.layers.length + history.keptRasters()
     }
     if (
       (this._state === 'idle' || this._state === 'empty') &&
@@ -396,10 +427,8 @@ export class DrawingEngine {
         inflight.push(raster)
         const image = layer.png ? await this.decode(layer.png) : null
         if (this.isStale(generation)) return this.staleResult()
-        // Only a resized copy may hold layers of another size than its canvas.
         if (
           image &&
-          !options.growth &&
           (image.width !== data.width || image.height !== data.height)
         )
           throw new Error(UNDECODABLE_LAYER)
@@ -493,11 +522,17 @@ export class DrawingEngine {
     this.reserveDisplay()
   }
   private reserveDisplay() {
-    const sizes = this.documents().map((document) => {
-      const { width, height } = document.meta()
-      return rasterBytes(width, height)
-    })
-    this.rasters.reserveDisplay(Math.max(0, ...sizes))
+    this.rasters.reserveDisplay(this.largestDisplay())
+  }
+  // Bytes of the display that the largest open document needs.
+  private largestDisplay(except?: EngineDocument) {
+    const sizes = this.documents()
+      .filter((document) => document !== except)
+      .map((document) => {
+        const { width, height } = document.meta()
+        return rasterBytes(width, height)
+      })
+    return Math.max(0, ...sizes)
   }
 
   private assertHeld(document: EngineDocument) {
@@ -523,12 +558,22 @@ export class DrawingEngine {
   canRedo() {
     return this._state === 'idle' && !!this.active?.history.canRedo
   }
-  strokes() {
+  // The steps that undo can take back, the oldest first.
+  steps(): StepInfo[] {
     if (!this.active) return []
-    const { history, content } = this.active
-    return history.entries.map(
-      ({ layerId }) => content.layers.find((l) => l.id === layerId)?.name,
-    )
+    return this.active.history.entries.map((step) => this.describe(step))
+  }
+  // What undo or redo would do next.
+  nextStep(way: 'undo' | 'redo'): StepInfo | null {
+    const history = this.active?.history
+    const step = way === 'undo' ? history?.nextUndo() : history?.nextRedo()
+    return step ? this.describe(step) : null
+  }
+  private describe(step: EditStep): StepInfo {
+    if (step.kind === 'properties') return { kind: step.kind, ...step.after }
+    if (step.kind === 'bounds') return { kind: step.action, to: step.to }
+    const layer = this.shown.content.layers.find((l) => l.id === step.layerId)
+    return { kind: step.kind, layer: layer?.name }
   }
 
   preview(id?: string, width?: number): string | undefined {
@@ -539,11 +584,10 @@ export class DrawingEngine {
   pick(event: PointerEvent): string | undefined {
     if (this._state === 'disposed') throw new Error(DISPOSED_MESSAGE)
     if (!this.active) return undefined
-    this.renderer.flush()
     const point = this.toDocument(event) ?? { x: 0, y: 0 }
     const x = Math.min(this.width - 1, Math.max(0, Math.floor(point.x)))
     const y = Math.min(this.height - 1, Math.max(0, Math.floor(point.y)))
-    const rgb = this.display.getImageData(x, y, 1, 1).data.slice(0, 3)
+    const rgb = this.renderer.pixel(x, y).slice(0, 3)
     return (
       '#' + Array.from(rgb, (v) => v.toString(16).padStart(2, '0')).join('')
     )
@@ -627,11 +671,15 @@ export class DrawingEngine {
     if (had) this.emitSession('history')
   }
 
-  private insertAboveActive(props: LayerProps, raster: RasterSurface) {
+  private insertAboveActive(
+    props: LayerProps,
+    raster: RasterSurface,
+    painted: Rect | null,
+  ) {
     const doc = this.document
     const index = doc.layers.findIndex((l) => l.id === doc.activeLayer.id) + 1
     const id = crypto.randomUUID()
-    const change = doc.insertLayer({ id, props, raster }, index)
+    const change = doc.insertLayer({ id, props, raster, painted }, index)
     doc.setActive(id)
     this.renderer.invalidate()
     this.emitDocument(change)
@@ -654,6 +702,7 @@ export class DrawingEngine {
         blend: 'source-over',
       },
       raster,
+      null,
     )
   }
 
@@ -674,6 +723,7 @@ export class DrawingEngine {
         blend: source.blend,
       },
       raster,
+      source.painted,
     )
   }
 
@@ -727,7 +777,11 @@ export class DrawingEngine {
       result.release()
       throw error
     }
-    const { old } = doc.replaceRaster(lower.id, result)
+    const painted =
+      lower.painted && top.painted
+        ? unionRect(lower.painted, top.painted)
+        : (lower.painted ?? top.painted)
+    const { old } = doc.replaceRaster(lower.id, result, { painted })
     doc.updateLayer(lower.id, { opacity: 1 })
     const { change, removed } = doc.removeLayer(top.id)
     doc.setActive(lower.id)
@@ -740,21 +794,133 @@ export class DrawingEngine {
     this.emitSession('active-layer')
   }
 
+  // Changes the resolution or the color behind the layers, as one undo step. Returns
+  // false if both already have these values.
+  changeProperties(next: Properties): boolean {
+    this.allow('structural')
+    const document = this.shown
+    const { dpi, background } = document.content.meta
+    const change = document.content.updateMeta(next)
+    if (!change) return false
+    const before: Properties = {}
+    const after: Properties = {}
+    if (change.keys.includes('dpi')) {
+      before.dpi = dpi
+      after.dpi = next.dpi
+    }
+    if (change.keys.includes('background')) {
+      before.background = background
+      after.background = next.background
+    }
+    document.history.add({ kind: 'properties', before, after })
+    this.showProperties(document, change)
+    return true
+  }
+  private showProperties(
+    document: EngineDocument,
+    change: ReturnType<DocumentState['updateMeta']>,
+  ) {
+    if (change?.keys.includes('background')) this.renderer.backgroundChanged()
+    if (change) this.announceStep(document, change)
+  }
+
+  // What changing the canvas to these bounds would need. They are the new canvas in
+  // pixels of the present one.
+  estimateBounds(bounds: Rect): CapacityEstimate {
+    return this.rasters.estimate(this.boundsRequest(bounds, true))
+  }
+
+  // Resizes or crops all layers as one undo step, or changes nothing. Returns false for
+  // the present canvas.
+  changeBounds(bounds: Rect, action: BoundsAction): boolean {
+    this.allow('structural')
+    const { content, history } = this.shown
+    assertBounds(content.meta, bounds)
+    if (isSameCanvas(content.meta, bounds)) return false
+    const to = { width: bounds.width, height: bounds.height }
+    this.exchangeCanvas(this.boundsRequest(bounds, true), bounds, (wayBack) =>
+      history.add({ kind: 'bounds', action, to, ...wayBack }),
+    )
+    return true
+  }
+
+  // A new step is only accepted together with its undo. Undo and redo were accepted
+  // already, so they are only checked for themselves.
+  private boundsRequest(bounds: Rect, withUndo = false): BoundsRequest {
+    const { meta, layers } = this.document
+    const next = { width: bounds.width, height: bounds.height }
+    const moved = layers.map(({ painted }) => ({
+      painted: movedArea(painted, meta, bounds),
+    }))
+    return {
+      kind: 'bounds',
+      layers: layers.length,
+      current: { width: meta.width, height: meta.height },
+      next,
+      cut: cutBytes(layers, meta, bounds),
+      ...(withUndo && {
+        cutBack: cutBytes(moved, next, reversed(meta, bounds)),
+      }),
+      otherDisplay: this.largestDisplay(this.shown),
+    }
+  }
+
+  // Nothing here waits, so no save, preview or input can see a half-changed document.
+  // `record` stores the step with the way back.
+  private exchangeCanvas(
+    request: BoundsRequest,
+    bounds: Rect,
+    record: (wayBack: Pick<BoundsStep, 'bounds' | 'cut' | 'painted'>) => void,
+    returning?: BoundsStep,
+  ) {
+    this.lastPeak = this.rasters.check(request).peak
+    const document = this.shown
+    const { content } = document
+    const painted = new Map(content.layers.map((l) => [l.id, l.painted]))
+    const back = reversed(content.meta, bounds)
+    const prepared = prepareBounds(
+      this.rasters,
+      this.renderer,
+      content,
+      bounds,
+      returning,
+    )
+    commitBounds(this.renderer, content, prepared, () =>
+      record({ bounds: back, cut: prepared.cut, painted }),
+    )
+    this.reserveDisplay()
+    this.announceStep(document, { kind: 'bounds', bounds })
+  }
+  private repeatBounds(
+    step: BoundsStep,
+    confirm: (reverse: BoundsStep) => void,
+  ) {
+    this.exchangeCanvas(
+      this.boundsRequest(step.bounds),
+      step.bounds,
+      (wayBack) => confirm({ ...step, ...wayBack }),
+      step,
+    )
+  }
+
+  // The change is already complete, so a listener that fails must not make it look
+  // failed, or keep the others from hearing of it.
+  private announceStep(document: EngineDocument, change: DocumentChange) {
+    for (const tell of [
+      () => this.emitDocument(change, document),
+      () => this.emitSession('history', document),
+    ])
+      try {
+        tell()
+      } catch (error) {
+        console.error(error)
+      }
+  }
+
   setRasterBrush(brush: RasterBrush | null) {
     if (this.rasterBrush === brush) return
     this.rasterBrush = brush
     this.emitSession('brush-mode')
-  }
-
-  private toDocument(event: {
-    clientX: number
-    clientY: number
-  }): Point | null {
-    return clientToDocument(
-      { x: event.clientX, y: event.clientY },
-      this.viewer.getBoundingClientRect(),
-      { width: this.width, height: this.height },
-    )
   }
 
   private sample(
@@ -787,6 +953,7 @@ export class DrawingEngine {
       settings,
       last: point,
       region: null,
+      paintedBefore: layer.painted,
     }
     this.activeStroke = stroke
     this.setState('drawing')
@@ -824,9 +991,12 @@ export class DrawingEngine {
         (l) => l.id === stroke.layerId,
       )!
       document.history.add({
+        kind: 'stroke',
         layerId: layer.id,
         before: stroke.before,
         after: encodeLayer(layer.raster),
+        region: stroke.region,
+        paintedBefore: stroke.paintedBefore,
       })
       this.emitDocument({
         kind: 'pixels',
@@ -863,7 +1033,8 @@ export class DrawingEngine {
         this.rasterBrush = null
         this.emitSession('brush-mode')
         if (!(error instanceof BrushComputeError)) {
-          // The layer may hold a partial write.
+          // The layer may hold a partial write, and nobody knows where.
+          doc.markPixels(layer.id, this.wholeCanvas())
           void this.abortStroke(stroke)
           return false
         }
@@ -885,7 +1056,12 @@ export class DrawingEngine {
     let restored = false
     let failed = false
     try {
-      restored = await this.restore(document, stroke.layerId, stroke.before)
+      restored = await this.restore(
+        document,
+        stroke.layerId,
+        stroke.before,
+        () => stroke.paintedBefore,
+      )
     } catch {
       failed = true
     }
@@ -899,11 +1075,12 @@ export class DrawingEngine {
 
   // Puts earlier pixels back on a layer. They are drawn into a new raster first,
   // so a failure leaves the layer as it was. Returns false when a newer operation
-  // took over.
+  // took over. `painted` gives the painted area that belongs to these pixels.
   private async restore(
     document: EngineDocument,
     layerId: string,
     png: string,
+    painted: (present: Rect | null) => Rect | null,
   ): Promise<boolean> {
     const doc = document.content
     const generation = ++this.generation
@@ -931,7 +1108,11 @@ export class DrawingEngine {
       this.setState('idle')
       throw error
     }
-    const { old } = doc.replaceRaster(layerId, temp, { restore: true })
+    const layer = doc.layers.find((l) => l.id === layerId)!
+    const { old } = doc.replaceRaster(layerId, temp, {
+      restore: true,
+      painted: painted(layer.painted),
+    })
     old.release()
     this.setState('idle')
     this.renderer.invalidate()
@@ -941,21 +1122,41 @@ export class DrawingEngine {
   async undo() {
     if (!this.allow('undo')) return
     const document = this.shown
-    const entry = document.history.nextUndo()
-    if (!entry) return
-    if (!(await this.restore(document, entry.layerId, entry.before))) return
-    document.history.confirmUndo()
-    this.emitRestored(document, entry.layerId)
+    const { history } = document
+    const step = history.nextUndo()
+    if (!step) return
+    if (step.kind === 'properties') {
+      const change = document.content.updateMeta(step.before)
+      history.confirmUndo()
+      return this.showProperties(document, change)
+    }
+    if (step.kind === 'bounds')
+      return this.repeatBounds(step, (reverse) => history.confirmUndo(reverse))
+    const { layerId, before, paintedBefore } = step
+    if (!(await this.restore(document, layerId, before, () => paintedBefore)))
+      return
+    history.confirmUndo()
+    this.emitRestored(document, layerId)
   }
 
   async redo() {
     if (!this.allow('undo')) return
     const document = this.shown
-    const entry = document.history.nextRedo()
-    if (!entry) return
-    if (!(await this.restore(document, entry.layerId, entry.after))) return
-    document.history.confirmRedo()
-    this.emitRestored(document, entry.layerId)
+    const { history } = document
+    const step = history.nextRedo()
+    if (!step) return
+    if (step.kind === 'properties') {
+      const change = document.content.updateMeta(step.after)
+      history.confirmRedo()
+      return this.showProperties(document, change)
+    }
+    if (step.kind === 'bounds')
+      return this.repeatBounds(step, (reverse) => history.confirmRedo(reverse))
+    const { layerId, after, region } = step
+    const painted = (present: Rect | null) => unionRect(present, region)
+    if (!(await this.restore(document, layerId, after, painted))) return
+    history.confirmRedo()
+    this.emitRestored(document, layerId)
   }
 
   private emitRestored(document: EngineDocument, layerId: string) {

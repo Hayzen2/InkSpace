@@ -151,6 +151,9 @@ Pure logic changes with Vitest coverage, and backend-only or Rust-only changes, 
 | Moving the keyboard focus after a click, on every page | `keyboard-focus` on all browsers |
 | Drawing, erasing, undo/redo, layers, viewport, export, local recovery, library, account states, mobile drawer, theme | `studio` |
 | Storage failures, motion, pinch/touch navigation | `recovery` |
+| Moving, zooming, turning and mirroring the view, its keys and touches, the navigator | `navigation`, plus the opt-in `tests/perf/navigation.spec.ts` for its speed |
+| Resizing and cropping the open canvas, their undo and memory limits | `canvas-bounds`, `workspace`, `workspace-storage`, `engine` |
+| DPI and background of the open canvas | `canvas-properties` |
 | Library and gallery layout stability | `stability` |
 | API client, service adapters, backend status in the Mock cloud dialog, offline drawing without a backend | `foundation` |
 | Drawing engine: compositing, partial redraws, stroke regions, coordinates, memory budget, open and save ordering | `engine` |

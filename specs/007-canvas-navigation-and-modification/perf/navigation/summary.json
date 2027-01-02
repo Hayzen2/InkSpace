@@ -1,0 +1,4010 @@
+{
+  "metrics": {
+    "W1-V1 chromium timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.700000000000728,
+        "cv": 9.742238183353904e-14,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16.799999999999272,
+        "cv": 0.003268034352608594,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W1-V2 chromium timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.69999999999891,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16.799999999999272,
+        "cv": 0.0026651584951934548,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W1-V3 chromium timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.700000000000728,
+        "cv": 1.1931758621564704e-13,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16.799999999999272,
+        "cv": 0.003268034352608594,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W1-V4 chromium timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.69999999999709,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16.700000000004366,
+        "cv": 0.002674722460890197,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W1-V5 chromium timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.69999999999709,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16.700000000004366,
+        "cv": 0.0032719388139624554,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W2-V1 chromium timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.69999999999891,
+        "cv": 1.0892152117041769e-13,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16.700000000000728,
+        "cv": 0.002674722461085158,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W2-V2 chromium timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.69999999999891,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16.700000000000728,
+        "cv": 0.003271938814200663,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W2-V3 chromium timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.700000000000728,
+        "cv": 1.1931758621564704e-13,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16.700000000000728,
+        "cv": 0.002674722461085158,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W2-V4 chromium timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.69999999999709,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16.799999999995634,
+        "cv": 0.002665158494999886,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W2-V5 chromium timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.69999999999709,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16.700000000004366,
+        "cv": 0.0032719388139624554,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "WA-V1 chromium timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.69999999999709,
+        "cv": 1.1931758621565221e-13,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16.799999999999272,
+        "cv": 0.003268034352608594,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "WA-V2 chromium timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.69999999999891,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16.700000000000728,
+        "cv": 0.002674722461085158,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "WA-V3 chromium timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.69999999999709,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16.799999999995634,
+        "cv": 0.0032680343524499325,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "WA-V4 chromium timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.69999999999709,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16.700000000004366,
+        "cv": 0.0032719388139624554,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "WA-V5 chromium timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16.69999999999709,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16.700000000004366,
+        "cv": 0.002674722460890197,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W1-V1 firefox timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 11.119999999998981,
+        "cv": 0.0008046304344531769,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 11.1200000000008,
+        "cv": 0,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W1-V2 firefox timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 11.119999999998981,
+        "cv": 0.0008046304344714457,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 11.1200000000008,
+        "cv": 0,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W1-V3 firefox timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 11.119999999998981,
+        "cv": 0.390727531382209,
+        "n": 0.781455062764418
+      },
+      "frameP95": {
+        "median": 22.220000000001164,
+        "cv": 0.000492822167912088,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W1-V4 firefox timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 11.119999999998981,
+        "cv": 0.391063085075675,
+        "n": 0.78212617015135
+      },
+      "frameP95": {
+        "median": 22.220000000001164,
+        "cv": 0.00040246003908239877,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 2.23606797749979,
+        "n": 4.47213595499958
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W1-V5 firefox timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 11.119999999995343,
+        "cv": 0.0008046304343802331,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 11.12000000000262,
+        "cv": 0,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W2-V1 firefox timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 11.119999999998981,
+        "cv": 0.0008046304344531769,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 11.1200000000008,
+        "cv": 0,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W2-V2 firefox timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 11.119999999998981,
+        "cv": 0.0008046304344714457,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 11.1200000000008,
+        "cv": 0,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W2-V3 firefox timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 22.19999999999709,
+        "cv": 0.26275378096551827,
+        "n": 0.5255075619310365
+      },
+      "frameP95": {
+        "median": 22.239999999997963,
+        "cv": 0.20307141514981839,
+        "n": 0.40614283029963677
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W2-V4 firefox timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 11.12000000000262,
+        "cv": 0.39072753138211763,
+        "n": 0.7814550627642353
+      },
+      "frameP95": {
+        "median": 22.239999999997963,
+        "cv": 0.0004927334990258065,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 2.23606797749979,
+        "n": 4.47213595499958
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W2-V5 firefox timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 11.119999999995343,
+        "cv": 0.0008046304343802331,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 11.12000000000262,
+        "cv": 0,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "WA-V1 firefox timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 11.119999999998981,
+        "cv": 0.000985821737679746,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 11.1200000000008,
+        "cv": 0,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "WA-V2 firefox timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 11.119999999998981,
+        "cv": 0.0009858217377021771,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 11.1200000000008,
+        "cv": 0,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "WA-V3 firefox timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 11.1200000000008,
+        "cv": 0.37211925862441597,
+        "n": 0.7442385172488319
+      },
+      "frameP95": {
+        "median": 22.220000000001164,
+        "cv": 0.0004928221679120878,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "WA-V4 firefox timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 11.12000000000262,
+        "cv": 0.37211925862433987,
+        "n": 0.7442385172486797
+      },
+      "frameP95": {
+        "median": 22.220000000001164,
+        "cv": 0.00040246003908239877,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "WA-V5 firefox timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 11.119999999995343,
+        "cv": 0.0009858217374333262,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 11.12000000000262,
+        "cv": 0,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W1-V1 webkit timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 17,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 26,
+        "cv": 0.020747066572165383,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W1-V2 webkit timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 21,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 30,
+        "cv": 0.014808397201985362,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 1,
+        "cv": 1.0686324478706304,
+        "n": 2.1372648957412608
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W1-V3 webkit timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16,
+        "cv": 0,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W1-V4 webkit timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 17,
+        "cv": 0.051403861551719304,
+        "n": 0.10280772310343861
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W1-V5 webkit timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 19,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 24,
+        "cv": 0.023208582945134153,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 1.629800601300662,
+        "n": 3.259601202601324
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W2-V1 webkit timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 18,
+        "cv": 0.02976753029919381,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 27,
+        "cv": 0.016441676305145512,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W2-V2 webkit timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 21,
+        "cv": 0.021094980919809336,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 31,
+        "cv": 0.017899429983828957,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 3,
+        "cv": 0.3912303982179758,
+        "n": 0.7824607964359516
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W2-V3 webkit timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 17,
+        "cv": 0.03299533478946783,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W2-V4 webkit timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 25,
+        "cv": 0.04898979485566356,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "W2-V5 webkit timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 20,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 25,
+        "cv": 0.05439282932204212,
+        "n": 0.10878565864408424
+      },
+      "framesOver33": {
+        "median": 1,
+        "cv": 0.5590169943749473,
+        "n": 1.1180339887498947
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "WA-V1 webkit timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 16,
+        "cv": 0.03339771692104671,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "WA-V2 webkit timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 24,
+        "cv": 0.041666666666666664,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "WA-V3 webkit timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 24,
+        "cv": 0.11546372723167778,
+        "n": 0.23092745446335555
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "WA-V4 webkit timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 19,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 27,
+        "cv": 0.026189140043946207,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 2.23606797749979,
+        "n": 4.47213595499958
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    },
+    "WA-V5 webkit timing flagoff": {
+      "runs": 5,
+      "frameMedian": {
+        "median": 16,
+        "cv": 0,
+        "n": 0.1
+      },
+      "frameP95": {
+        "median": 17,
+        "cv": 0.026619856874997495,
+        "n": 0.1
+      },
+      "framesOver33": {
+        "median": 0,
+        "cv": 0,
+        "n": 0.1
+      },
+      "longTaskMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMedian": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "busyUnionMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "strokeEndMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "operationMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "longestGapMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodeMs": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "peakBytes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "compositedPixels": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "encodes": {
+        "median": null,
+        "cv": null,
+        "n": null
+      },
+      "heapAfterGcMb": {
+        "median": null,
+        "cv": null,
+        "n": null
+      }
+    }
+  },
+  "fullVersusIncremental": [],
+  "capacity": {
+    "browsers": {},
+    "complete": false,
+    "proposedBMaxBytes": null,
+    "proposedBMaxMiB": null,
+    "note": "not every browser has capacity results"
+  },
+  "versusReference": [
+    {
+      "key": "W1-V1 chromium timing flagoff",
+      "metric": "frameMedian",
+      "reference": 16.700000000000728,
+      "current": 16.700000000000728,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W1-V1 chromium timing flagoff",
+      "metric": "frameP95",
+      "reference": 16.700000000000728,
+      "current": 16.799999999999272,
+      "change": 0.00598802395200841,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W1-V1 chromium timing flagoff",
+      "metric": "framesOver33",
+      "reference": 0,
+      "current": 0,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W1-V2 chromium timing flagoff",
+      "metric": "frameMedian",
+      "reference": 16.69999999999891,
+      "current": 16.69999999999891,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W1-V2 chromium timing flagoff",
+      "metric": "frameP95",
+      "reference": 16.700000000000728,
+      "current": 16.799999999999272,
+      "change": 0.00598802395200841,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W1-V2 chromium timing flagoff",
+      "metric": "framesOver33",
+      "reference": 0,
+      "current": 0,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W2-V1 chromium timing flagoff",
+      "metric": "frameMedian",
+      "reference": 16.700000000000728,
+      "current": 16.69999999999891,
+      "change": -1.0892152117040582e-13,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W2-V1 chromium timing flagoff",
+      "metric": "frameP95",
+      "reference": 16.700000000000728,
+      "current": 16.700000000000728,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W2-V1 chromium timing flagoff",
+      "metric": "framesOver33",
+      "reference": 0,
+      "current": 0,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W2-V2 chromium timing flagoff",
+      "metric": "frameMedian",
+      "reference": 16.69999999999891,
+      "current": 16.69999999999891,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W2-V2 chromium timing flagoff",
+      "metric": "frameP95",
+      "reference": 16.700000000000728,
+      "current": 16.700000000000728,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W2-V2 chromium timing flagoff",
+      "metric": "framesOver33",
+      "reference": 0,
+      "current": 0,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "WA-V1 chromium timing flagoff",
+      "metric": "frameMedian",
+      "reference": 16.69999999999709,
+      "current": 16.69999999999709,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "WA-V1 chromium timing flagoff",
+      "metric": "frameP95",
+      "reference": 16.700000000000728,
+      "current": 16.799999999999272,
+      "change": 0.00598802395200841,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "WA-V1 chromium timing flagoff",
+      "metric": "framesOver33",
+      "reference": 0,
+      "current": 0,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "WA-V2 chromium timing flagoff",
+      "metric": "frameMedian",
+      "reference": 16.69999999999891,
+      "current": 16.69999999999891,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "WA-V2 chromium timing flagoff",
+      "metric": "frameP95",
+      "reference": 16.799999999999272,
+      "current": 16.700000000000728,
+      "change": -0.0059523809522945914,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "WA-V2 chromium timing flagoff",
+      "metric": "framesOver33",
+      "reference": 0,
+      "current": 0,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W1-V1 firefox timing flagoff",
+      "metric": "frameMedian",
+      "reference": 11.119999999998981,
+      "current": 11.119999999998981,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W1-V1 firefox timing flagoff",
+      "metric": "frameP95",
+      "reference": 11.1200000000008,
+      "current": 11.1200000000008,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W1-V1 firefox timing flagoff",
+      "metric": "framesOver33",
+      "reference": 0,
+      "current": 0,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W1-V2 firefox timing flagoff",
+      "metric": "frameMedian",
+      "reference": 11.11999999999989,
+      "current": 11.119999999998981,
+      "change": -8.17890918860555e-14,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W1-V2 firefox timing flagoff",
+      "metric": "frameP95",
+      "reference": 11.1200000000008,
+      "current": 11.1200000000008,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W1-V2 firefox timing flagoff",
+      "metric": "framesOver33",
+      "reference": 0,
+      "current": 0,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W2-V1 firefox timing flagoff",
+      "metric": "frameMedian",
+      "reference": 11.119999999998981,
+      "current": 11.119999999998981,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W2-V1 firefox timing flagoff",
+      "metric": "frameP95",
+      "reference": 11.1200000000008,
+      "current": 11.1200000000008,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W2-V1 firefox timing flagoff",
+      "metric": "framesOver33",
+      "reference": 0,
+      "current": 0,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W2-V2 firefox timing flagoff",
+      "metric": "frameMedian",
+      "reference": 11.11999999999989,
+      "current": 11.119999999998981,
+      "change": -8.17890918860555e-14,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W2-V2 firefox timing flagoff",
+      "metric": "frameP95",
+      "reference": 11.1200000000008,
+      "current": 11.1200000000008,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W2-V2 firefox timing flagoff",
+      "metric": "framesOver33",
+      "reference": 0,
+      "current": 0,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "WA-V1 firefox timing flagoff",
+      "metric": "frameMedian",
+      "reference": 11.119999999998981,
+      "current": 11.119999999998981,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "WA-V1 firefox timing flagoff",
+      "metric": "frameP95",
+      "reference": 11.1200000000008,
+      "current": 11.1200000000008,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "WA-V1 firefox timing flagoff",
+      "metric": "framesOver33",
+      "reference": 0,
+      "current": 0,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "WA-V2 firefox timing flagoff",
+      "metric": "frameMedian",
+      "reference": 11.119999999998981,
+      "current": 11.119999999998981,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "WA-V2 firefox timing flagoff",
+      "metric": "frameP95",
+      "reference": 11.1200000000008,
+      "current": 11.1200000000008,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "WA-V2 firefox timing flagoff",
+      "metric": "framesOver33",
+      "reference": 0,
+      "current": 0,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W1-V1 webkit timing flagoff",
+      "metric": "frameMedian",
+      "reference": 17,
+      "current": 17,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W1-V1 webkit timing flagoff",
+      "metric": "frameP95",
+      "reference": 27,
+      "current": 26,
+      "change": -0.037037037037037035,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W1-V1 webkit timing flagoff",
+      "metric": "framesOver33",
+      "reference": 0,
+      "current": 0,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W1-V2 webkit timing flagoff",
+      "metric": "frameMedian",
+      "reference": 21,
+      "current": 21,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W1-V2 webkit timing flagoff",
+      "metric": "frameP95",
+      "reference": 26,
+      "current": 30,
+      "change": 0.15384615384615385,
+      "n": 0.1,
+      "verdict": "worse beyond noise"
+    },
+    {
+      "key": "W1-V2 webkit timing flagoff",
+      "metric": "framesOver33",
+      "reference": 0,
+      "current": 1,
+      "change": null,
+      "n": 4.4721359549995805,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W2-V1 webkit timing flagoff",
+      "metric": "frameMedian",
+      "reference": 18,
+      "current": 18,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W2-V1 webkit timing flagoff",
+      "metric": "frameP95",
+      "reference": 27,
+      "current": 27,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W2-V1 webkit timing flagoff",
+      "metric": "framesOver33",
+      "reference": 0,
+      "current": 0,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W2-V2 webkit timing flagoff",
+      "metric": "frameMedian",
+      "reference": 21,
+      "current": 21,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W2-V2 webkit timing flagoff",
+      "metric": "frameP95",
+      "reference": 28,
+      "current": 31,
+      "change": 0.10714285714285714,
+      "n": 0.128694559856103,
+      "verdict": "within noise"
+    },
+    {
+      "key": "W2-V2 webkit timing flagoff",
+      "metric": "framesOver33",
+      "reference": 1,
+      "current": 3,
+      "change": 2,
+      "n": 0.7824607964359516,
+      "verdict": "within noise"
+    },
+    {
+      "key": "WA-V1 webkit timing flagoff",
+      "metric": "frameMedian",
+      "reference": 16,
+      "current": 16,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "WA-V1 webkit timing flagoff",
+      "metric": "frameP95",
+      "reference": 16,
+      "current": 16,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "WA-V1 webkit timing flagoff",
+      "metric": "framesOver33",
+      "reference": 0,
+      "current": 0,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "WA-V2 webkit timing flagoff",
+      "metric": "frameMedian",
+      "reference": 16,
+      "current": 16,
+      "change": 0,
+      "n": 0.1,
+      "verdict": "within noise"
+    },
+    {
+      "key": "WA-V2 webkit timing flagoff",
+      "metric": "frameP95",
+      "reference": 25,
+      "current": 24,
+      "change": -0.04,
+      "n": 0.10347940325718491,
+      "verdict": "within noise"
+    },
+    {
+      "key": "WA-V2 webkit timing flagoff",
+      "metric": "framesOver33",
+      "reference": 0,
+      "current": 0,
+      "change": 0,
+      "n": 4.4721359549995805,
+      "verdict": "within noise"
+    }
+  ]
+}

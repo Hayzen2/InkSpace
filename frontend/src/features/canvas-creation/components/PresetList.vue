@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { Check, Pencil, Search, Trash2, TriangleAlert } from 'lucide-vue-next'
 import Dropdown from '../../../shared/Dropdown.vue'
-import { inspect, ratio, sizeText } from '../domain/canvas-dimensions'
+import { inspect, ratio, sizeText } from '../../../shared/canvas-dimensions'
 import { sameSettings } from '../domain/canvas-draft'
 import {
   catalog,

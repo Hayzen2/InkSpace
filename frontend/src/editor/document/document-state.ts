@@ -1,4 +1,4 @@
-import { clipRect, type Rect } from '../geometry'
+import { clipRect, unionRect, type Rect, type Size } from '../geometry'
 import {
   BLEND_MODES,
   MAX_DIMENSION,
@@ -26,15 +26,34 @@ export interface Layer extends Readonly<LayerProps> {
   readonly raster: RasterSurface
   // Increases when the layer looks different, so cached previews can refresh.
   readonly version: number
+  // Outside this area the layer is certainly transparent. It can be larger than what was
+  // painted, but never smaller: a change of the canvas keeps no pixels outside it.
+  readonly painted: Rect | null
 }
 
-export type NewLayer = { id: string; props: LayerProps; raster: RasterSurface }
+export type NewLayer = {
+  id: string
+  props: LayerProps
+  raster: RasterSurface
+  // The whole canvas if it is left out, which is always safe.
+  painted?: Rect | null
+}
 
 export type DocumentChange =
   | { kind: 'pixels'; layerId: string; rect: Rect }
   | { kind: 'layer'; layerId: string; keys: (keyof LayerProps)[] }
   | { kind: 'structure' }
-  | { kind: 'meta'; keys: ('title' | 'cloudId')[] }
+  | { kind: 'meta'; keys: MetaKey[] }
+  // The canvas became this rectangle of the earlier one.
+  | { kind: 'bounds'; bounds: Rect }
+
+type MetaKey = 'title' | 'cloudId' | 'dpi' | 'background'
+export interface MetaPatch {
+  title?: string
+  cloudId?: string | null
+  dpi?: number
+  background?: Background
+}
 
 export class InvariantError extends Error {
   constructor(readonly breaches: string[]) {
@@ -55,6 +74,13 @@ const PROP_KEYS: (keyof LayerProps)[] = [
 const VISUAL_KEYS = new Set<keyof LayerProps>(['visible', 'opacity', 'blend'])
 const NAME_LIMIT = 100
 
+const wholeCanvas = ({ width, height }: Size): Rect => ({
+  x: 0,
+  y: 0,
+  width,
+  height,
+})
+
 function cleanName(name: string) {
   return name.trim().slice(0, NAME_LIMIT).trim() || 'Layer'
 }
@@ -65,6 +91,12 @@ function validBackground(b: unknown): b is Background {
   )
 }
 
+// Any positive value, because files may hold more than a dialog accepts.
+const validDpi = (dpi: unknown) => Number.isFinite(dpi) && (dpi as number) > 0
+
+const INVALID_DPI = 'Invalid document resolution'
+const INVALID_BACKGROUND = 'Invalid canvas background'
+
 function assertValidMeta(meta: DocumentMeta) {
   const okSize = (n: number) =>
     Number.isInteger(n) && n >= 1 && n <= MAX_DIMENSION
@@ -73,10 +105,8 @@ function assertValidMeta(meta: DocumentMeta) {
   if (typeof meta.title !== 'string') throw new Error('Invalid document title')
   if (!okSize(meta.width) || !okSize(meta.height))
     throw new Error('Canvas dimensions exceed the supported limit')
-  if (!Number.isFinite(meta.dpi) || meta.dpi <= 0)
-    throw new Error('Invalid document resolution')
-  if (!validBackground(meta.background))
-    throw new Error('Invalid canvas background')
+  if (!validDpi(meta.dpi)) throw new Error(INVALID_DPI)
+  if (!validBackground(meta.background)) throw new Error(INVALID_BACKGROUND)
 }
 
 // The open document. Each method applies a whole change and describes it, or
@@ -114,7 +144,13 @@ export class DocumentState {
       ...DocumentState.cleanProps(layer.props),
       raster: layer.raster,
       version: 0,
+      painted: DocumentState.paintedArea(meta, layer.painted),
     }
+  }
+
+  private static paintedArea(meta: DocumentMeta, area?: Rect | null) {
+    if (area === undefined) return wholeCanvas(meta)
+    return area && clipRect(area, meta.width, meta.height)
   }
 
   private static assertRasterFits(meta: DocumentMeta, raster: RasterSurface) {
@@ -208,11 +244,8 @@ export class DocumentState {
     return { kind: 'layer', layerId: id, keys }
   }
 
-  updateMeta(patch: {
-    title?: string
-    cloudId?: string | null
-  }): DocumentChange | null {
-    const next: { title?: string; cloudId?: string | null } = {}
+  updateMeta(patch: MetaPatch): { kind: 'meta'; keys: MetaKey[] } | null {
+    const next: MetaPatch = {}
     for (const [key, value] of Object.entries(patch)) {
       if (key === 'title') {
         if (typeof value !== 'string') throw new Error('A title must be text')
@@ -223,9 +256,15 @@ export class DocumentState {
         if (value !== null && (typeof value !== 'string' || !value))
           throw new Error('Invalid cloud id')
         next.cloudId = value as string | null
+      } else if (key === 'dpi') {
+        if (!validDpi(value)) throw new Error(INVALID_DPI)
+        next.dpi = value as number
+      } else if (key === 'background') {
+        if (!validBackground(value)) throw new Error(INVALID_BACKGROUND)
+        next.background = value
       } else throw new Error(`Unknown document property ${key}`)
     }
-    const keys: ('title' | 'cloudId')[] = []
+    const keys: MetaKey[] = []
     const meta: { -readonly [K in keyof DocumentMeta]: DocumentMeta[K] } = {
       ...this._meta,
     }
@@ -241,6 +280,19 @@ export class DocumentState {
         meta.cloudId = next.cloudId
         keys.push('cloudId')
       }
+    }
+    if (next.dpi !== undefined && next.dpi !== meta.dpi) {
+      meta.dpi = next.dpi
+      keys.push('dpi')
+    }
+    // The same color can be written with other letters.
+    if (
+      next.background?.toLowerCase() !== meta.background.toLowerCase() &&
+      next.background
+    ) {
+      meta.background = next.background
+      keys.push('background')
+      this._visualVersion++
     }
     if (!keys.length) return null
     this._meta = meta
@@ -303,11 +355,11 @@ export class DocumentState {
   }
 
   // A locked layer is refused, except to restore its earlier pixels: it may have
-  // been locked since the stroke.
+  // been locked since the stroke. Without a stated painted area the whole canvas counts.
   replaceRaster(
     id: string,
     raster: RasterSurface,
-    options: { restore?: boolean } = {},
+    options: { restore?: boolean; painted?: Rect | null } = {},
   ): { change: DocumentChange; old: RasterSurface } {
     const layer = this.find(id)
     if (layer.locked && !options.restore)
@@ -315,20 +367,59 @@ export class DocumentState {
     DocumentState.assertRasterFits(this._meta, raster)
     const old = layer.raster
     layer.raster = raster
+    layer.painted = DocumentState.paintedArea(this._meta, options.painted)
     layer.version++
     this._visualVersion++
     return {
       change: {
         kind: 'pixels',
         layerId: id,
-        rect: {
-          x: 0,
-          y: 0,
-          width: this._meta.width,
-          height: this._meta.height,
-        },
+        rect: wholeCanvas(this._meta),
       },
       old,
+    }
+  }
+
+  // Gives the canvas another size, with new rasters for all layers at once. Until the old
+  // ones are released, `goBack` returns to them.
+  replaceCanvas(
+    { width, height }: Size,
+    layers: ReadonlyMap<
+      string,
+      { raster: RasterSurface; painted: Rect | null }
+    >,
+  ): { old: RasterSurface[]; goBack: () => void } {
+    const meta = { ...this._meta, width, height }
+    assertValidMeta(meta)
+    const next = this._layers.map(({ id }) => {
+      const layer = layers.get(id)
+      if (!layer) throw new Error('Unknown layer')
+      DocumentState.assertRasterFits(meta, layer.raster)
+      return {
+        raster: layer.raster,
+        painted: DocumentState.paintedArea(meta, layer.painted),
+      }
+    })
+    const earlier = {
+      meta: this._meta,
+      visualVersion: this._visualVersion,
+      layers: this._layers.map((layer) => ({ ...layer })),
+    }
+    this._meta = meta
+    this._layers.forEach((layer, i) => {
+      Object.assign(layer, next[i])
+      layer.version++
+    })
+    this._visualVersion++
+    return {
+      old: earlier.layers.map(({ raster }) => raster),
+      goBack: () => {
+        this._meta = earlier.meta
+        this._visualVersion = earlier.visualVersion
+        this._layers.forEach((layer, i) =>
+          Object.assign(layer, earlier.layers[i]),
+        )
+      },
     }
   }
 
@@ -338,6 +429,7 @@ export class DocumentState {
     const layer = this.find(id)
     const clipped = clipRect(rect, this._meta.width, this._meta.height)
     if (!clipped) return null
+    layer.painted = unionRect(layer.painted, clipped)
     layer.version++
     this._visualVersion++
     return { kind: 'pixels', layerId: id, rect: clipped }
@@ -370,6 +462,14 @@ export class DocumentState {
         l.raster.height !== this._meta.height
       )
         breaches.push(`layer ${l.id} raster size`)
+      const inside =
+        l.painted && clipRect(l.painted, this._meta.width, this._meta.height)
+      if (
+        l.painted &&
+        (inside?.width !== l.painted.width ||
+          inside.height !== l.painted.height)
+      )
+        breaches.push(`layer ${l.id} painted area`)
       if (!(Number.isFinite(l.opacity) && l.opacity >= 0 && l.opacity <= 1))
         breaches.push(`layer ${l.id} opacity ${l.opacity}`)
       if (typeof l.visible !== 'boolean' || typeof l.locked !== 'boolean')

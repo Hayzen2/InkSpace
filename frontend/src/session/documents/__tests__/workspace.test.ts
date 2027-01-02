@@ -74,7 +74,15 @@ describe('the workspace', () => {
     const a = await t.openStored('a')
     Object.assign(a.view, { zoom: 53, x: 10, y: -4, fitted: true })
     const b = await t.open('b')
-    expect(b.view).toEqual({ zoom: 100, x: 0, y: 0, fitted: false })
+    expect(b.view).toEqual({
+      zoom: 100,
+      x: 0,
+      y: 0,
+      rotation: 0,
+      mirrorX: false,
+      mirrorY: false,
+      fitted: false,
+    })
     t.engine.activeDocument!.updateMeta({ title: 'Renamed' })
     expect([a.meta.title, b.meta.title]).toEqual(['Project a', 'Renamed'])
     expect([a.dirty, b.dirty]).toEqual([false, true])

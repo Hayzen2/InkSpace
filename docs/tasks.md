@@ -41,6 +41,7 @@ Each top-level checkbox represents one specification. The nested scope items pre
 - [ ] **F007 — Canvas Navigation and Modification**
   - Canvas Navigation: Zoom, pan, rotation, mirroring, navigator. (Original F010)
   - Canvas Resizing and Cropping: Dimension changes and pixel preservation. (Original F011)
+  - Canvas Properties: Changing the DPI and background of an open document, without resampling. Assigned here by F003.
 
 - [ ] **F008 — Local Autosave and Recovery**
   - Local Autosave and Recovery: Automatic saving, checkpoints, crash recovery. (Original F012)
@@ -75,6 +76,7 @@ Each top-level checkbox represents one specification. The nested scope items pre
 - [ ] **F014 — Undo, Redo and Document History**
   - Undo, Redo and History: Reversible drawing and document operations. (Original F025)
   - Incremental History Storage: Pixel deltas and bounded undo/redo memory. (Original F070)
+  - Follow-up from F007: undo of a canvas resize can be refused for lack of memory when a layer was duplicated after painting in the added area, because duplicating is not an undo step. The step and its pixels are kept, and older steps wait behind it. Accepted until F014 (see F007 `spec.md` §8.3).
 
 - [ ] **F015 — Advanced Layer Management**
   - Layer Blending Modes: Multiply, Screen, Overlay and other supported modes. (Original F027)
@@ -91,6 +93,9 @@ Each top-level checkbox represents one specification. The nested scope items pre
   - Fill Bucket and Gradient Tools: Flood fill, tolerance, gap closing, gradients, reference layers. (Original F034)
   - Geometric Drawing Tools: Lines, rectangles, ellipses, polygons. (Original F035)
   - Text Tool: Text editing, fonts, formatting, rasterization. (Original F036)
+
+- [ ] **F031 — Image Scaling**
+  - Image Scaling: Change the pixel size of the whole artwork by resampling, with a choice of quality, DPI rules and undo. New, not one of the 77 original features. F007 changes only the canvas and never stretches artwork (see `specs/007-canvas-navigation-and-modification/spec.md`).
 
 - [ ] **F018 — Image Import and Export**
   - Image Import and Export: PNG, JPEG, WebP, transparency, image quality. (Original F037)
@@ -183,7 +188,7 @@ Each top-level checkbox represents one specification. The nested scope items pre
   - Production Deployment: Docker, HTTPS, monitoring, deployment configurations. (Original F077)
   - Follow-up from F001: the storage and database timeouts are starting values for local use, and the first readiness check after a cold start took 3.9 s against the browser's 5 s limit. Measure real latency and tune both.
 
-**Total: 30 feature specifications (covering all 77 original feature areas).**
+**Total: 31 feature specifications (30 cover all 77 original feature areas, and F031 was added later).**
 
 Advanced storage and rendering work may need to move earlier if benchmarks reveal that the initial raster engine cannot meet the agreed canvas-size or performance requirements. Baseline memory safeguards, authorization, safe file validation, and security checks must be implemented with the relevant features rather than deferred until production. Configure revision-safe writes before enabling automatic synchronization.
 

@@ -1,0 +1,39 @@
+{
+  "env": {
+    "harness": 1,
+    "run": "1",
+    "browser": "chromium",
+    "when": "2026-12-30T19:07:13.389Z",
+    "platform": "win32 10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1260P",
+    "cores": 16,
+    "totalMemGiB": 15.62,
+    "freeMemGiBAtWrite": 1.2
+  },
+  "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "workload": {
+    "name": "W2",
+    "width": 2560,
+    "height": 1440,
+    "layers": 4
+  },
+  "candidate": "imageData",
+  "allowedPeak": 142147584,
+  "takeMs": 17.299999997019768,
+  "restoreMs": 77.40000000596046,
+  "crop": {
+    "ms": 129.40000000596046,
+    "longest": 122.39999999999998,
+    "longestTask": 127
+  },
+  "undo": {
+    "ms": 144.3999999910593,
+    "longest": 133.4000000000001,
+    "longestTask": 138
+  },
+  "peak": 142147584,
+  "keptBytes": 21233664,
+  "returned": true,
+  "clean": true,
+  "calculatedBytes": 21233664
+}

@@ -1,0 +1,39 @@
+{
+  "env": {
+    "harness": 1,
+    "run": "1",
+    "browser": "webkit",
+    "when": "2026-12-30T19:00:51.240Z",
+    "platform": "win32 10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1260P",
+    "cores": 16,
+    "totalMemGiB": 15.62,
+    "freeMemGiBAtWrite": 2.41
+  },
+  "renderer": "Apple GPU",
+  "workload": {
+    "name": "WA",
+    "width": 2480,
+    "height": 3508,
+    "layers": 5
+  },
+  "candidate": "canvas",
+  "allowedPeak": 405061376,
+  "takeMs": 86,
+  "restoreMs": 77,
+  "crop": {
+    "ms": 404,
+    "longest": 382,
+    "longestTask": 0
+  },
+  "undo": {
+    "ms": 454,
+    "longest": 437,
+    "longestTask": 0
+  },
+  "peak": 405061376,
+  "keptBytes": 62654720,
+  "returned": true,
+  "clean": true,
+  "calculatedBytes": 62654720
+}

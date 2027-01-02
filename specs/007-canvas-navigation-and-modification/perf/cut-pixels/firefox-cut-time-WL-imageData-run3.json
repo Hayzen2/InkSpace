@@ -1,0 +1,15 @@
+{
+  "env": {
+    "harness": 1,
+    "run": "3",
+    "browser": "firefox",
+    "when": "2026-12-30T19:21:22.072Z",
+    "platform": "win32 10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1260P",
+    "cores": 16,
+    "totalMemGiB": 15.62,
+    "freeMemGiBAtWrite": 1.33
+  },
+  "skipped": true,
+  "reason": "host memory: about 1.21 GiB needed, 1.34 GiB available"
+}

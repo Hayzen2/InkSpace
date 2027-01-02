@@ -99,11 +99,11 @@ describe('without enough memory', () => {
     const before = t.engine.documents().map((d) => d.serialize())
     const figures = [t.rasters.live, t.engine.usage()]
     const made = t.rasters.fake.count()
-    const current = { width: W, height: H, layers: 2 }
     const attempts: (() => unknown)[] = [
       () => t.engine.open(project('d', [''])),
       () => t.engine.open(blankDocument({ width: W, height: H })),
-      () => t.engine.checkCapacity({ kind: 'resize', current, next: current }),
+      () =>
+        t.engine.changeBounds({ x: 1, y: 0, width: W, height: H }, 'resize'),
     ]
     for (let round = 0; round < 3; round++)
       for (const attempt of attempts)

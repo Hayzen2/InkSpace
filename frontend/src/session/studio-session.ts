@@ -3,7 +3,11 @@ import type {
   DrawingEngine,
   SessionChange,
 } from '../editor/engine/drawing-engine'
-import type { EngineDocument } from '../editor/engine/engine-document'
+import {
+  CLOSED_MESSAGE,
+  type EngineDocument,
+} from '../editor/engine/engine-document'
+import type { DocumentChange } from '../editor/document/document-state'
 import type { DrawingDocument } from '../editor/document/drawing-document'
 import { onChangeElsewhere } from '../persistence/storage/project-changes'
 import { isNewerDatabase } from '../persistence/storage/project-database'
@@ -87,14 +91,16 @@ watch(
 )
 export const busy = ref(false)
 
+// For explaining a refusal. The active document needs the memory itself.
+export const documentsBesideActive = () => ({
+  open: workspace.documents.value.length,
+  closable: workspace.documents.value.length - 1,
+  kept: activeDocument.value ? bytesOf(activeDocument.value) : 0,
+})
+
 let noticeTimer: number
 export function notify(message: unknown) {
-  const error = explainRefusal(message, {
-    open: workspace.documents.value.length,
-    // The active document needs the memory itself.
-    closable: workspace.documents.value.length - 1,
-    kept: activeDocument.value ? bytesOf(activeDocument.value) : 0,
-  })
+  const error = explainRefusal(message, documentsBesideActive())
   notice.value = error instanceof Error ? error.message : String(error)
   noticeLeadsToDocuments.value = closingHelps(error)
   clearTimeout(noticeTimer)
@@ -250,9 +256,29 @@ export function storeNewProject(content: ProjectContent) {
 export const packInPlace = (data: DrawingDocument, preview?: string) =>
   savePreparation.run(() => pack(data, preview))
 
-export function documentChanged(editor: EngineDocument) {
+export function documentChanged(
+  change: DocumentChange,
+  editor: EngineDocument,
+) {
   revision.value++
-  workspace.byEditor(editor)?.changed()
+  workspace.byEditor(editor)?.changed(change)
+}
+
+// Changes the document that the open dialog is about, or else the shown one. Returns
+// whether that worked, and reports a refusal.
+export function changeDocument(change: (engine: DrawingEngine) => unknown) {
+  try {
+    const document = dialogDocument.value ?? activeDocument.value
+    // The document of a dialog can be closed from another tab. The engine would then
+    // change the one that is shown instead.
+    if (!document || document !== activeDocument.value)
+      throw new Error(CLOSED_MESSAGE)
+    change(engine.value!)
+    return true
+  } catch (error) {
+    notify(error)
+    return false
+  }
 }
 
 export function sessionChanged(

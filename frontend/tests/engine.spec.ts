@@ -339,7 +339,7 @@ test.describe('memory budget', () => {
     await button(p, 'Resize canvas').click()
     await p.getByLabel('Width (px)').fill('4096')
     await p.getByLabel('Height (px)').fill('4096')
-    await button(p, 'Resize copy').click()
+    await button(p, 'Resize canvas').click()
     await expect(
       p.getByText(/^This needs about \d+ MiB of canvas memory/),
     ).toBeVisible()
@@ -824,8 +824,8 @@ test.describe('strokes and layers', () => {
     for (let i = 0; i < 3; i++) await p.mouse.wheel(0, -100)
     await expect(zoom).not.toHaveText(before!)
     const after = (await canvas(p).boundingBox())!
-    // The canvas grows around its centre, so a point near the corner moves
-    // far in document pixels.
+    // The canvas grows around the pointer, so a point far from it moves far in
+    // document pixels.
     const end = { x: box.x + box.width * 0.85, y: box.y + box.height * 0.85 }
     await p.mouse.move(end.x, end.y, { steps: 6 })
     await p.mouse.up()

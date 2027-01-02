@@ -1,3 +1,5 @@
+import type { Size } from '../geometry'
+
 // Estimates count pixel buffers only (4 bytes per pixel). Browsers also use
 // memory that cannot be measured here, so the budget lowers the risk of running
 // out of memory but cannot rule it out.
@@ -10,8 +12,22 @@ export const RASTER_BUDGET_CEILING = 1024 * MiB
 export type DocSize = { width: number; height: number; layers: number }
 export type CapacityRequest =
   | { kind: 'open' | 'new'; next: DocSize }
-  | { kind: 'resize'; current: DocSize; next: DocSize }
   | { kind: 'grow' | 'restore' | 'export'; current: DocSize }
+  | BoundsRequest
+
+// All layers of a document get another size at once.
+export interface BoundsRequest {
+  kind: 'bounds'
+  layers: number
+  current: Size
+  next: Size
+  // Bytes of the cut pixels to keep: of this change, and of its undo. Undo and redo leave
+  // the second one out, because their way back was already accepted.
+  cut: number
+  cutBack?: number
+  // Bytes of the display of the largest other open document.
+  otherDisplay: number
+}
 
 export interface CapacityEstimate {
   // Bytes in use now: every unreleased raster of all open documents, plus the
@@ -69,6 +85,24 @@ export function countImages(...groups: Iterable<string>[]): number[] {
   })
 }
 
+// The new layers, the cut pixels and the new display exist beside everything old until
+// the change is complete. A change is only accepted if its undo fits too, which can need
+// more: its new display is the larger one when the canvas shrinks.
+function boundsRequirements(request: BoundsRequest) {
+  const { layers, cut, cutBack, otherDisplay } = request
+  const before = rasterBytes(request.current.width, request.current.height)
+  const after = rasterBytes(request.next.width, request.next.height)
+  const change = (layers + 1) * after + cut
+  if (cutBack === undefined) return { steady: change, added: change }
+  const left =
+    layers * (after - before) +
+    cut +
+    Math.max(after, otherDisplay) -
+    Math.max(before, otherDisplay)
+  const undo = left + (layers + 1) * before + cutBack
+  return { steady: change, added: Math.max(change, undo) }
+}
+
 // Bytes a request leaves in use, and the most it adds to what is in use now.
 function requirements(request: CapacityRequest) {
   switch (request.kind) {
@@ -77,14 +111,6 @@ function requirements(request: CapacityRequest) {
       // One layer-sized buffer to spare: the decoded image, when opening.
       const steady = steadyBytes(request.next)
       return { steady, added: steady + layerBytes(request.next) }
-    }
-    case 'resize': {
-      // Each current layer is also read back once to encode it.
-      const steady = steadyBytes(request.next)
-      return {
-        steady,
-        added: layerBytes(request.current) + steady + layerBytes(request.next),
-      }
     }
     case 'grow': {
       const added = layerBytes(request.current)
@@ -101,6 +127,8 @@ function requirements(request: CapacityRequest) {
         steady: steadyBytes(request.current),
         added: layerBytes(request.current),
       }
+    case 'bounds':
+      return boundsRequirements(request)
   }
 }
 

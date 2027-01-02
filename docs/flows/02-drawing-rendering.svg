@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="986" viewBox="0 0 1600 986" font-family="Segoe UI, Arial, sans-serif" role="img" aria-labelledby="title desc">
-<title id="title">Inkspace · Drawing and rendering</title><desc id="desc">All brush processing and rendering run in the browser. Each segment marks only its footprint, and one scheduled frame composites that region. Tablet brands are compatibility targets. If the WASM module is missing or its compute step fails, the TypeScript brush paints that segment with Canvas 2D.</desc><defs>
+<title id="title">Inkspace · Drawing and rendering</title><desc id="desc">All brush processing and rendering run in the browser. Each segment marks only its footprint, and one scheduled frame composites that region. Changing the view changes one matrix and draws no pixel. Tablet brands are compatibility targets. Without a working WASM step, the TypeScript brush paints the segment.</desc><defs>
 <marker id="a225cc9" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#225cc9"/></marker>
 <marker id="a007c70" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#007c70"/></marker>
 <marker id="abb4c0a" markerWidth="10" markerHeight="11" refX="9" refY="5.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5.5 0 11Z" fill="#bb4c0a"/></marker>
@@ -90,7 +90,7 @@
 <g id="device">
 <rect x="179" y="187" width="194" height="96" rx="13" fill="white" stroke="#225cc9" stroke-width="1.8"/>
 <g transform="translate(264 197) scale(1)"><path d="M3 21l2-7L17 2l5 5-12 12z M14 5l5 5M5 14l5 5" fill="none" stroke="#225cc9" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="276" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Pen or mouse</text>
+<text x="276" y="242" text-anchor="middle" font-size="16" font-weight="700" fill="#142941">Pen, mouse or finger</text>
 <text x="276" y="266" text-anchor="middle" font-size="14.5" font-weight="500" fill="#475d74">Wacom · XP-Pen · Huion</text>
 </g>
 <g id="pointer">
@@ -103,7 +103,7 @@
 <rect x="651" y="187" width="194" height="96" rx="13" fill="white" stroke="#7442be" stroke-width="1.8"/>
 <g transform="translate(736 197) scale(1)"><path d="M4 3l16 9-7 1 4 7-3 2-4-8-5 5z" fill="none" stroke="#7442be" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="748" y="242" text-anchor="middle" font-size="18" font-weight="700" fill="#142941">Normalize input</text>
-<text x="748" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Document coordinates</text>
+<text x="748" y="266" text-anchor="middle" font-size="16" font-weight="500" fill="#475d74">Inverse view matrix</text>
 </g>
 <g id="smooth">
 <rect x="887" y="187" width="194" height="96" rx="13" fill="white" stroke="#7442be" stroke-width="1.8"/>
@@ -203,5 +203,5 @@
 <text x="1466" y="343.5" text-anchor="start" font-size="15" font-weight="700" fill="#225cc9">Yes</text>
 <text x="1338" y="322" text-anchor="middle" font-size="15" font-weight="700" fill="#49627d">No · compute fails</text>
 <text x="1230" y="725" text-anchor="start" font-size="15" font-weight="700" fill="#49627d">Write fails</text>
-<text x="36" y="962" text-anchor="start" font-size="17" font-weight="500" fill="#475d74">Tablet brands are compatibility targets. If the WASM module is missing or its compute step fails, the TypeScript brush paints that segment with Canvas 2D.</text>
+<text x="36" y="962" text-anchor="start" font-size="17" font-weight="500" fill="#475d74">Changing the view changes one matrix and draws no pixel. Tablet brands are compatibility targets. Without a working WASM step, the TypeScript brush paints the segment.</text>
 </svg>
