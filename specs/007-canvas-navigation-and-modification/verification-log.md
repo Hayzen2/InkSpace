@@ -896,8 +896,9 @@ No retry and no longer timeout was added for any of them. Details are in T16, un
 | Firefox, second run | `navigation` "moving the pointer reads no layout" | Caused by the trace recorder. It fails only with page snapshots | – |
 | WebKit, first run | `project-storage` "a start reads no project file …" | The test allows 5 s and had little to spare on a slow machine. Same time before this feature. 10 of 10 repeats pass | It can fail again on a slow machine |
 | Firefox with the Rust module | `engine` "… offline without a backend" | A race in the test, see 1 | – |
+| Chromium, on GitHub | `navigation` "each document keeps its own view" | A race in the test, see *First runs on GitHub* | It could not be reproduced on this machine |
 
-The full runs after the restart of the computer and the one below have no failure.
+The local full runs after the restart of the computer, and the one below, have no failure.
 
 ### Checks of the final code
 
@@ -910,6 +911,18 @@ The full runs after the restart of the computer and the one below have no failur
 | Job `stack`, from a clean export | All services healthy, readiness `UP`. 7 passed with the real Rust brush |
 
 Backend, Rust and workflow files are the same as in the runs of T17.
+
+### First runs on GitHub
+
+The branch was pushed with `c157ca9`. Of its three runs, the full-stack run passed in all five jobs. In the other two, every job passed except `e2e`, where the same test failed both times: 521 passed, 1 failed.
+
+- *Failure:* `navigation` "each document keeps its own view". After the way back from the library it found no matrix on the canvas.
+- *Cause:* the viewport has no size while the library covers it. When the studio comes back, the browser reports the size in the next frame, and the matrix follows from it. The test read the matrix before that frame.
+- *Does a user see the canvas in the wrong place?* No. A trial looked at each frame after it was painted, 15 returns in each of three browsers. Before the first frame the matrix was missing every time. In all 180 painted frames it was right.
+- *Correction:* the test waits for the frame before it compares. The comparison is the same, and exact. The app was not changed.
+- *Limitation:* the failure could not be made to happen here. The uncorrected test passed 180 of 180 times in the CI image, also with a busy processor.
+
+The test passed in every local run, so this shows that a local run in the CI image does not find every race.
 
 ### Known limitations
 
