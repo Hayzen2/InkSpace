@@ -389,6 +389,8 @@ test('each document keeps its own view', async ({ page: p }) => {
   await expect(p.getByRole('heading', { name: 'Library' })).toBeVisible()
   await button(p, 'Studio').click()
   await expect(canvas(p)).toBeVisible()
+  // The view follows the size of the viewport, which is known with the next frame.
+  await nextFrames(p)
   expect(await matrixOf(p)).toEqual(second)
   await switchTo(p, 'Untitled illustration')
   expect(await matrixOf(p)).toEqual(first)
